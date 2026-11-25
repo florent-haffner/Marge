@@ -30,7 +30,6 @@ pub fn suggestion(k: Kind) -> &'static str {
         Kind::UncompressedMedia => ph::MUSIC_NOTES,
         Kind::LargeLogs => ph::FILE_TEXT,
         Kind::TempFiles => ph::BROOM,
-        Kind::Empty => ph::FOLDER_DASHED,
     }
 }
 

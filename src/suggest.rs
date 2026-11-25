@@ -29,7 +29,6 @@ pub enum Kind {
     UncompressedMedia,
     LargeLogs,
     TempFiles,
-    Empty,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -136,6 +135,37 @@ fn with_suffix(p: &Path, suffix: &str, ext: &str) -> std::path::PathBuf {
     p.with_file_name(format!("{stem}{suffix}.{ext}"))
 }
 
+/// Smallest file a suggestion may propose. Small files are rarely worth the
+/// risk: they are often markers, locks or caches that an application or the
+/// system expects to find.
+pub const MIN_ITEM_SIZE: u64 = 1 << 20;
+
+/// Is `id` inside a hidden folder (name starting with a dot) below the scan
+/// root? Hidden folders hold application state (`~/.ollama`, `~/.vagrant.d`,
+/// `.git`…), never touched by suggestions. With `include_self`, the item's own
+/// name counts too.
+fn in_hidden_folder(tree: &Tree, id: NodeId, include_self: bool) -> bool {
+    let chain = tree.ancestry(id);
+    let end = if include_self {
+        chain.len()
+    } else {
+        chain.len() - 1
+    };
+    chain[..end]
+        .iter()
+        .filter(|&&a| a != ROOT)
+        .any(|&a| tree.node(a).name.starts_with('.'))
+}
+
+/// May this item be proposed at all?
+fn proposable(tree: &Tree, kind: Kind, id: NodeId) -> bool {
+    // Regenerable caches such as `.venv` or `.gradle` are hidden by name.
+    let include_self = kind != Kind::BuildArtifacts;
+    tree.node(id).size >= MIN_ITEM_SIZE
+        && !in_hidden_folder(tree, id, include_self)
+        && crate::safety::protected(&tree.path(id)).is_none()
+}
+
 /// Run every detector. `cancel` stops the expensive ones early.
 pub fn analyze(tree: &Tree, cfg: &Config, cancel: &AtomicBool) -> Vec<Suggestion> {
     let mut out = Vec::new();
@@ -152,12 +182,12 @@ pub fn analyze(tree: &Tree, cfg: &Config, cancel: &AtomicBool) -> Vec<Suggestion
     out.extend(uncompressed_media(tree, &files));
     out.extend(large_logs(tree, &files, cfg));
     out.extend(temp_files(tree, &files, cfg));
-    out.extend(empty(tree, &files));
 
-    // Never propose anything inside system or application folders.
+    // Never propose small files, hidden application folders, or anything
+    // inside system or application folders.
     for s in &mut out {
-        s.items
-            .retain(|i| crate::safety::protected(&tree.path(i.node)).is_none());
+        let kind = s.kind;
+        s.items.retain(|i| proposable(tree, kind, i.node));
         s.refresh();
     }
     out.retain(|s| !s.items.is_empty());
@@ -709,11 +739,12 @@ fn temp_files(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<Suggestion>
         .filter_map(|&id| {
             let n = tree.node(id);
             let ext = n.extension().unwrap_or_default();
-            let name = &*n.name;
+            // Editor swap files (.swp) and Office owner files (~$…) are left
+            // alone: they belong to documents that may still be open.
             let temp = matches!(
                 ext.as_str(),
-                "tmp" | "temp" | "part" | "crdownload" | "partial" | "download" | "swp" | "bak"
-            ) || name.starts_with("~$");
+                "tmp" | "temp" | "part" | "crdownload" | "partial" | "download" | "bak"
+            );
             (temp && cfg.now - n.mtime > 7 * DAY).then(|| Item {
                 node: id,
                 note: "fichier temporaire ou téléchargement interrompu".into(),
@@ -726,44 +757,7 @@ fn temp_files(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<Suggestion>
     Some(Suggestion::new(
         Kind::TempFiles,
         "Fichiers temporaires",
-        ".tmp, .part, .crdownload, ~$… de plus d'une semaine.".into(),
-        Action::Trash,
-        items,
-    ))
-}
-
-// ---------------------------------------------------------------------------
-// Empty files and directories
-
-fn empty(tree: &Tree, files: &[NodeId]) -> Option<Suggestion> {
-    let mut items: Vec<Item> = files
-        .iter()
-        .filter(|&&id| {
-            let n = tree.node(id);
-            n.size == 0 && !n.name.starts_with('.') && !n.name.starts_with("__init__")
-        })
-        .map(|&id| Item {
-            node: id,
-            note: "fichier vide".into(),
-            savings: 0,
-            command: None,
-        })
-        .collect();
-    tree.walk(ROOT, |id, n| {
-        if id != ROOT && n.is_dir && n.children.is_empty() {
-            items.push(Item {
-                node: id,
-                note: "dossier vide".into(),
-                savings: 0,
-                command: None,
-            });
-        }
-    });
-    items.truncate(2000);
-    Some(Suggestion::new(
-        Kind::Empty,
-        "Fichiers et dossiers vides",
-        "Rien à gagner en place, mais du désordre en moins.".into(),
+        ".tmp, .part, .crdownload, .bak de plus d'une semaine et d'au moins 1 Mo.".into(),
         Action::Trash,
         items,
     ))
@@ -796,10 +790,8 @@ mod tests {
         fs::write(r.join("a.bin"), &data).unwrap();
         fs::write(r.join("b.bin"), &data).unwrap();
         // Temp file, a week old.
-        fs::write(r.join("dl.crdownload"), b"partial").unwrap();
+        fs::write(r.join("dl.crdownload"), vec![1u8; 2 << 20]).unwrap();
         age(&r.join("dl.crdownload"), 10);
-        // Empty dir.
-        fs::create_dir(r.join("vide")).unwrap();
 
         let tree = scan(r, &ScanOptions::default(), Arc::default()).unwrap();
         let cfg = Config {
@@ -812,11 +804,45 @@ mod tests {
         assert!(kinds.contains(&Kind::BuildArtifacts), "{kinds:?}");
         assert!(kinds.contains(&Kind::Duplicates), "{kinds:?}");
         assert!(kinds.contains(&Kind::TempFiles), "{kinds:?}");
-        assert!(kinds.contains(&Kind::Empty), "{kinds:?}");
 
         let dup = s.iter().find(|s| s.kind == Kind::Duplicates).unwrap();
         assert_eq!(dup.items.len(), 1);
         assert_eq!(dup.savings, 3_000_000);
+    }
+
+    #[test]
+    fn small_files_and_hidden_folders_are_never_proposed() {
+        let dir = crate::util::test_dir();
+        let r = dir.path();
+        // Old temporary files: one tiny, one inside a hidden app folder.
+        fs::write(r.join("petit.tmp"), b"lock").unwrap();
+        age(&r.join("petit.tmp"), 30);
+        fs::create_dir_all(r.join(".appdata")).unwrap();
+        fs::write(r.join(".appdata/gros.tmp"), vec![1u8; 2 << 20]).unwrap();
+        age(&r.join(".appdata/gros.tmp"), 30);
+        // Same content twice, but small: not a duplicate worth proposing.
+        fs::write(r.join("a.cfg"), vec![3u8; 1000]).unwrap();
+        fs::write(r.join("b.cfg"), vec![3u8; 1000]).unwrap();
+        // A regenerable cache hidden by name is still proposed.
+        fs::create_dir_all(r.join(".venv/lib")).unwrap();
+        fs::write(r.join(".venv/lib/big.so"), vec![2u8; 60 << 20]).unwrap();
+
+        let tree = scan(r, &ScanOptions::default(), Arc::default()).unwrap();
+        let cfg = Config {
+            now: crate::util::now(),
+            probe_videos: false,
+            hash_duplicates: true,
+        };
+        let s = analyze(&tree, &cfg, &AtomicBool::new(false));
+        let kinds: Vec<Kind> = s.iter().map(|s| s.kind).collect();
+        assert!(!kinds.contains(&Kind::TempFiles), "{kinds:?}");
+        assert!(!kinds.contains(&Kind::Duplicates), "{kinds:?}");
+        assert!(kinds.contains(&Kind::BuildArtifacts), "{kinds:?}");
+        for sugg in &s {
+            for item in &sugg.items {
+                assert!(tree.node(item.node).size >= MIN_ITEM_SIZE);
+            }
+        }
     }
 
     #[test]

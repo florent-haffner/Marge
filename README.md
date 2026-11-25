@@ -33,7 +33,7 @@ oubliés, caches régénérables…
   - valeurs aberrantes (> 3 écarts-types en taille logarithmique dans leur catégorie, inutilisées depuis 6 mois) ;
   - caches et artefacts régénérables (`node_modules`, `target/`, `.venv`, `__pycache__`, DerivedData…) ;
   - installeurs et images disque déjà utilisés ; WAV/AIFF/BMP/TIFF à convertir sans perte ; gros journaux et CSV
-    à compresser ; fichiers temporaires et téléchargements interrompus ; fichiers et dossiers vides.
+    à compresser ; fichiers temporaires et téléchargements interrompus.
 - **Nettoyage** : taille de la corbeille, des caches des navigateurs (Chrome, Safari, Firefox, Edge, Brave, Arc)
   et des outils de développement (Homebrew, pip/uv, npm, Cargo, Xcode), vidage en un clic avec confirmation.
 - **Interface** : police du système, icônes vectorielles, thème clair / sombre qui suit le système (ou forcé
@@ -52,6 +52,9 @@ Strata ne fait jamais de bêtise sur le système :
 - **aucune donnée d'application** : dans `~/Library` (macOS), `AppData` (Windows) ou `~/.config` (Linux), seuls
   les caches listés peuvent être vidés ; `.ssh`, `.gnupg`, `.aws`, `.kube`… et les applications installées
   (`.app`) sont exclus ;
+- **aucun petit fichier** n'est proposé par les suggestions (moins de 1 Mo : marqueurs, verrous, caches que
+  le système ou une application s'attend à trouver), ni rien dans un dossier caché (`~/.ollama`, `.git`…), sauf les
+  caches de build régénérables comme `.venv` ;
 - ces règles (`src/safety.rs`) s'appliquent à **chaque** action : elles filtrent les suggestions, et un clic sur
   « Corbeille » dans l'arbre ou le tableau est refusé pour un chemin protégé ;
 - la suppression passe **par la corbeille du système**, après une confirmation qui liste les éléments ; seul le
