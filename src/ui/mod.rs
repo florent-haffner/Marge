@@ -7,3 +7,6 @@ pub mod views;
 pub mod widgets;
 
 pub use app::StrataApp;
+
+#[cfg(test)]
+mod tests;
