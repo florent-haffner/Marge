@@ -36,7 +36,11 @@ oubliés, caches régénérables…
     à compresser ; fichiers temporaires et téléchargements interrompus ; fichiers et dossiers vides.
 - **Nettoyage** : taille de la corbeille, des caches des navigateurs (Chrome, Safari, Firefox, Edge, Brave, Arc)
   et des outils de développement (Homebrew, pip/uv, npm, Cargo, Xcode), vidage en un clic avec confirmation.
-- **Thème** clair / sombre qui suit le système, ou forcé depuis la barre latérale.
+- **Interface** : police du système, icônes vectorielles, thème clair / sombre qui suit le système (ou forcé
+  depuis la barre latérale), barre latérale repliable, barre de titre intégrée sur macOS. Au lancement, Strata
+  analyse le dossier personnel ; le sélecteur en haut de la fenêtre change de dossier à tout moment.
+- **Raccourcis** : ⌘1 à ⌘5 pour les vues, ⌘O choisir un dossier, ⌘R réanalyser, ⌘F filtrer les fichiers,
+  ⌘B barre latérale, ⌫ ou ⌘↑ dossier parent, Échap désélectionner (Ctrl à la place de ⌘ sous Linux et Windows).
 
 ## Garde-fous
 
@@ -88,7 +92,7 @@ Sous Linux, la compilation demande aussi les en-têtes GTK pour la boîte de dia
 ```bash
 make run                     # lance l'application
 make run DIR=/Volumes/NAS    # analyse directement un dossier
-make release                 # binaire optimisé dans target/release/strata
+make release                 # binaire optimisé dans target/release/Strata
 make app-macos               # paquet dist/Strata.app
 make dmg UNIVERSAL=1         # image disque macOS universelle (Apple Silicon + Intel)
 make dist                    # archive du binaire pour la plateforme courante
@@ -99,7 +103,7 @@ Le Makefile trouve `cargo` même quand rustup (installé par Homebrew) n'est pas
 En ligne de commande :
 
 ```text
-strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup] [--theme system|light|dark]
+Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup] [--theme system|light|dark]
 ```
 
 `--screenshot FICHIER.png` enregistre la fenêtre une fois l'analyse terminée puis quitte (sert aux captures
@@ -122,7 +126,10 @@ make fmt
 | `src/cleanup.rs`    | corbeille et caches connus (navigateurs, outils de développement)    |
 | `src/safety.rs`     | chemins protégés, vérifiés avant toute suppression                   |
 | `src/places.rs`     | emplacements rapides, volumes et montages réseau                     |
-| `src/ui/`           | interface egui : thème, widgets (anneau, treemap), vues              |
+| `src/ui/app.rs`     | état, tâches de fond, fenêtre (barre latérale, barre du haut, dialogues) |
+| `src/ui/views/`     | une vue par fichier : vue d'ensemble, explorateur, fichiers, suggestions, nettoyage |
+| `src/ui/widgets.rs` | cartes, boutons, anneau, barres, squelettes, treemap                 |
+| `src/ui/fonts.rs`, `icons.rs`, `theme.rs` | police système, icônes (et icône d'app), palettes      |
 
 Les tailles affichées sont les tailles apparentes (un fichier creux ou des liens physiques peuvent donc compter
 plus que l'espace réellement occupé). Sur les volumes montés en `noatime` et sur beaucoup de partages réseau,

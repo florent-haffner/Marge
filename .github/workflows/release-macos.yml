@@ -57,9 +57,9 @@ jobs:
 
       - name: Contrôle du paquet
         run: |
-          lipo -info dist/Strata.app/Contents/MacOS/strata
+          lipo -info dist/Strata.app/Contents/MacOS/Strata
           codesign --verify --deep --strict dist/Strata.app
-          ./dist/Strata.app/Contents/MacOS/strata --version
+          ./dist/Strata.app/Contents/MacOS/Strata --version
 
       - name: Publication dans la release
         env:

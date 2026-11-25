@@ -7,8 +7,17 @@
 - [ ] Release Linux (`.tar.gz` et AppImage) et Windows (`.zip` ou installeur `.msi`) : un job par plateforme
       qui dépose ses fichiers dans la même release que macOS.
 - [ ] Signature et notarisation macOS (sinon Gatekeeper bloque au premier lancement), signature Windows.
-- [ ] Icône de l'application (`.icns`, `.ico`, icône de fenêtre egui).
+- [ ] Icône Windows (`.ico` dans l'exécutable) et entrée de bureau Linux.
 - [ ] CI sur chaque push : `make check` sur les trois plateformes.
+
+## Premier lancement et autorisations
+
+- [ ] Demander les autorisations nécessaires dès le premier lancement, avec un écran d'accueil qui explique
+      pourquoi : accès complet au disque sur macOS (corbeille, caches de Safari, `~/Library`), accès aux
+      volumes réseau et amovibles ; sans blocage si l'utilisateur refuse (analyse partielle signalée).
+- [ ] `make reset-first-run` : simuler une première utilisation en effaçant tout ce que Strata a posé sur le
+      système — autorisations TCC sur macOS (`tccutil reset All <bundle id>`), préférences et caches de
+      l'application, marqueur de premier lancement — avec confirmation avant d'effacer.
 
 ## Nettoyage
 
@@ -34,18 +43,20 @@
 Objectif : le niveau d'une application soignée utilisée au quotidien par des gens exigeants (références :
 Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais pas encore à ce niveau.
 
-- [ ] Revue de design complète : grille d'espacement 4/8 px, hiérarchie typographique, densité, alignements,
-      cohérence des rayons et des ombres, contrastes AA vérifiés en clair et en sombre.
-- [ ] Police d'interface embarquée (Inter ou la police système) avec chiffres tabulaires pour les tailles.
-- [ ] Jeu d'icônes vectorielles cohérent (Phosphor ou Lucide) à la place des emojis.
-- [ ] Barre de titre intégrée sur macOS (contenu sous la barre, boutons de fenêtre natifs) et équivalent Windows.
-- [ ] Animations discrètes : transitions de vue, zoom de la treemap, apparition des cartes, progression.
-- [ ] États soignés : écran d'accueil, chargement (squelettes), vide, erreur, accès refusé avec l'action à faire.
-- [ ] Treemap : fil d'Ariane intégré, légende, libellés lisibles, survol plus riche, retour arrière au clavier.
-- [ ] Mise en page adaptative aux petites fenêtres ; barre latérale repliable.
-- [ ] Icône d'application dessinée et écran « À propos ».
+- [x] Police système en plusieurs graisses (SF Pro, Segoe UI Variable, Inter), icônes vectorielles Phosphor.
+- [x] Barre de titre intégrée sur macOS, barre latérale repliable (⌘B, automatique sur fenêtre étroite).
+- [x] Dossier personnel analysé au lancement, sélecteur de dossier permanent dans la barre du haut.
+- [x] Animations discrètes : sélection de la navigation, fondu des vues, apparition de la treemap, toasts.
+- [x] États : progression de l'analyse, squelettes de chargement, états vides, accès refusé avec l'action à faire.
+- [x] Treemap avec légende ; dossier parent au clavier (⌫, ⌘↑) ; raccourcis ⌘1–5, ⌘O, ⌘R, ⌘F.
+- [x] Icône d'application dessinée (fenêtre et `.app`) et fenêtre « À propos ».
+- [ ] Revue de design complète : grille d'espacement 4/8 px, contrastes AA vérifiés en clair et en sombre,
+      densité des tableaux, comportement en très petite fenêtre.
+- [ ] Chiffres tabulaires pour aligner les tailles (egui n'active pas encore les variantes OpenType).
+- [ ] Barre de titre intégrée sous Windows.
+- [ ] Zoom animé de la treemap (agrandissement de la tuile cliquée) et retour arrière animé.
 - [ ] Traduction selon la langue du système (français par défaut aujourd'hui, anglais en premier), détectée
       au lancement (`LANG` / `LC_ALL`, préférences macOS, `GetUserDefaultLocaleName` sous Windows), avec choix
       manuel dans la barre latérale ; textes extraits dans des fichiers de traduction (Fluent ou `rust-i18n`).
-- [ ] Recherche globale (Cmd/Ctrl+F) et raccourcis clavier.
+- [ ] Recherche globale dans tout l'arbre (pas seulement le tableau de fichiers).
 - [ ] Ignorer une suggestion ou un élément de façon durable.

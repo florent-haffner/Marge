@@ -1,5 +1,5 @@
 //! Application state, background jobs and the window shell
-//! (sidebar, top bar, home and progress screens).
+//! (sidebar, top bar, location picker, progress screen, dialogs, shortcuts).
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -9,11 +9,14 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use egui::{
-    Align, Color32, CornerRadius, Layout, Margin, RichText, Stroke, ThemePreference, Ui, vec2,
+    Align, Align2, Color32, CornerRadius, Key, KeyboardShortcut, Layout, Margin, Modifiers, Rect,
+    Sense, Stroke, ThemePreference, Ui, vec2,
 };
 
+use super::fonts::{self, Weight, font, icon as ph, text};
+use super::icons;
 use super::theme::{self, palette};
-use super::widgets::card;
+use super::widgets::{self, caption, card, icon_button, primary_button, secondary_button};
 use crate::cleanup::{self, Target};
 use crate::model::{Category, NodeId, ROOT, Tree};
 use crate::places::{self, Place};
@@ -22,6 +25,13 @@ use crate::scan::{self, Progress, ScanOptions, ScanOutcome};
 use crate::stats::Stats;
 use crate::suggest::{self, Suggestion};
 use crate::util;
+
+/// Space left for the macOS traffic lights when the content runs under the
+/// transparent title bar.
+pub const TITLEBAR_INSET: f32 = if cfg!(target_os = "macos") { 28.0 } else { 0.0 };
+
+const SIDEBAR_WIDE: f32 = 236.0;
+const SIDEBAR_NARROW: f32 = 64.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum View {
@@ -33,6 +43,14 @@ pub enum View {
 }
 
 impl View {
+    pub const ALL: [View; 5] = [
+        View::Overview,
+        View::Explorer,
+        View::Files,
+        View::Suggestions,
+        View::Cleanup,
+    ];
+
     pub fn parse(s: &str) -> Option<View> {
         match s {
             "overview" => Some(View::Overview),
@@ -42,6 +60,31 @@ impl View {
             "cleanup" => Some(View::Cleanup),
             _ => None,
         }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            View::Overview => "Vue d'ensemble",
+            View::Explorer => "Explorateur",
+            View::Files => "Fichiers",
+            View::Suggestions => "Suggestions",
+            View::Cleanup => "Nettoyage",
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            View::Overview => ph::CHART_DONUT,
+            View::Explorer => ph::SQUARES_FOUR,
+            View::Files => ph::LIST_BULLETS,
+            View::Suggestions => ph::SPARKLE,
+            View::Cleanup => ph::BROOM,
+        }
+    }
+
+    /// Needs a scanned tree to be shown.
+    fn needs_tree(self) -> bool {
+        self != View::Cleanup
     }
 }
 
@@ -103,7 +146,6 @@ pub struct StrataApp {
     pub view: View,
     pub phase: Phase,
     pub theme_pref: ThemePreference,
-    pub target_input: String,
     pub opts: ScanOptions,
     pub places: Vec<Place>,
     tx: Sender<Msg>,
@@ -113,6 +155,8 @@ pub struct StrataApp {
     pub tree: Option<Arc<Tree>>,
     pub scan_elapsed: Duration,
     pub focus: NodeId,
+    /// When the focus last changed (drives the treemap fade-in).
+    pub focus_changed: Instant,
     pub selected: Option<NodeId>,
     pub expanded: HashSet<NodeId>,
     pub stats: Option<Stats>,
@@ -127,12 +171,17 @@ pub struct StrataApp {
 
     pub filter: FileFilter,
     pub files_cache: Option<(FileFilter, NodeId, Vec<NodeId>)>,
+    pub focus_filter: bool,
 
     pub pending_trash: Option<PendingTrash>,
     pub cleanup: Option<Vec<Target>>,
     pub cleanup_busy: bool,
     pub pending_clean: Option<Target>,
     pub toast: Option<(String, bool, Instant)>,
+    pub sidebar_collapsed: bool,
+    pub show_about: bool,
+    view_changed: Instant,
+    logo: egui::TextureHandle,
     ctx: egui::Context,
     /// `--screenshot FILE`: save the window once everything is loaded, then quit.
     pub screenshot: Option<PathBuf>,
@@ -146,28 +195,32 @@ impl StrataApp {
         view: Option<View>,
         theme_pref: ThemePreference,
     ) -> Self {
+        fonts::install(&cc.egui_ctx);
         theme::install(&cc.egui_ctx);
         cc.egui_ctx.set_theme(theme_pref);
+        let logo = {
+            let size = 256;
+            let img = egui::ColorImage::from_rgba_unmultiplied(
+                [size, size],
+                &icons::app_icon_rgba(size as u32),
+            );
+            cc.egui_ctx
+                .load_texture("strata-logo", img, egui::TextureOptions::LINEAR)
+        };
         let (tx, rx) = unbounded();
-        let places = places::discover();
-        let target_input = target
-            .clone()
-            .or_else(places::home)
-            .map(|p| p.display().to_string())
-            .unwrap_or_default();
         let mut app = StrataApp {
             view: view.unwrap_or(View::Overview),
             phase: Phase::Home,
             theme_pref,
-            target_input,
             opts: ScanOptions::default(),
-            places,
+            places: places::discover(),
             tx,
             rx,
             error: None,
             tree: None,
             scan_elapsed: Duration::ZERO,
             focus: ROOT,
+            focus_changed: Instant::now(),
             selected: None,
             expanded: HashSet::new(),
             stats: None,
@@ -180,16 +233,22 @@ impl StrataApp {
             checked: HashMap::new(),
             filter: FileFilter::default(),
             files_cache: None,
+            focus_filter: false,
             pending_trash: None,
             cleanup: None,
             cleanup_busy: false,
             pending_clean: None,
             toast: None,
+            sidebar_collapsed: false,
+            show_about: false,
+            view_changed: Instant::now(),
+            logo,
             ctx: cc.egui_ctx.clone(),
             screenshot: None,
             ready_since: None,
         };
-        if let Some(t) = target {
+        // Start on the user's home folder unless a target was given.
+        if let Some(t) = target.or_else(places::home) {
             app.start_scan(t);
         }
         if app.view == View::Cleanup {
@@ -201,6 +260,9 @@ impl StrataApp {
     // -- background jobs -----------------------------------------------------
 
     pub fn start_scan(&mut self, target: PathBuf) {
+        if let Phase::Scanning { progress, .. } = &self.phase {
+            progress.cancel();
+        }
         self.analysis_cancel.store(true, Ordering::Relaxed);
         let progress = Arc::new(Progress::default());
         let tx = self.tx.clone();
@@ -215,12 +277,23 @@ impl StrataApp {
             },
         );
         self.error = None;
-        self.target_input = target.display().to_string();
         self.phase = Phase::Scanning {
             target,
             progress,
             started: Instant::now(),
         };
+    }
+
+    pub fn pick_folder(&mut self) {
+        let start = self
+            .tree
+            .as_ref()
+            .map(|t| t.root_path.clone())
+            .or_else(places::home)
+            .unwrap_or_default();
+        if let Some(dir) = rfd::FileDialog::new().set_directory(start).pick_folder() {
+            self.start_scan(dir);
+        }
     }
 
     fn start_analysis(&mut self) {
@@ -292,10 +365,16 @@ impl StrataApp {
             match msg {
                 Msg::Scan(out) => {
                     self.scan_elapsed = out.elapsed;
+                    let fallback = if self.tree.is_some() {
+                        Phase::Ready
+                    } else {
+                        Phase::Home
+                    };
                     match out.result {
                         Ok(tree) if !out.cancelled => {
                             self.tree = Some(Arc::new(tree));
                             self.focus = ROOT;
+                            self.focus_changed = Instant::now();
                             self.selected = None;
                             self.expanded = HashSet::from([ROOT]);
                             self.invalidate();
@@ -305,27 +384,16 @@ impl StrataApp {
                             self.phase = Phase::Ready;
                             self.start_analysis();
                         }
-                        Ok(_) => {
-                            self.phase = if self.tree.is_some() {
-                                Phase::Ready
-                            } else {
-                                Phase::Home
-                            };
-                        }
+                        Ok(_) => self.phase = fallback,
                         Err(e) => {
                             self.error = Some(format!("Analyse impossible : {e}"));
-                            self.phase = if self.tree.is_some() {
-                                Phase::Ready
-                            } else {
-                                Phase::Home
-                            };
+                            self.phase = fallback;
                         }
                     }
                 }
                 Msg::Analysis(generation, s) if generation == self.analysis_gen => {
                     self.suggestions = s;
                     self.analyzing = false;
-                    // Drop items trashed while the analysis was running.
                     self.prune_suggestions();
                 }
                 Msg::Analysis(..) => {}
@@ -340,7 +408,13 @@ impl StrataApp {
                             true,
                         );
                     } else {
-                        self.toast(format!("{label} : {} libérés, {failed} élément(s) en cours d'utilisation ou protégés", util::size(freed)), false);
+                        self.toast(
+                            format!(
+                                "{label} : {} libérés, {failed} élément(s) en cours d'utilisation ou protégés",
+                                util::size(freed)
+                            ),
+                            false,
+                        );
                     }
                 }
             }
@@ -368,9 +442,28 @@ impl StrataApp {
             self.selected = Some(id);
             return;
         }
-        self.focus = id;
+        if id != self.focus {
+            self.focus = id;
+            self.focus_changed = Instant::now();
+        }
         for a in tree.ancestry(id) {
             self.expanded.insert(a);
+        }
+    }
+
+    pub fn set_view(&mut self, view: View) {
+        if view.needs_tree() && self.tree.is_none() {
+            return;
+        }
+        if view != self.view {
+            self.view = view;
+            self.view_changed = Instant::now();
+        }
+        if view == View::Cleanup && self.cleanup.is_none() {
+            self.refresh_cleanup();
+        }
+        if matches!(self.phase, Phase::Home) && self.tree.is_some() {
+            self.phase = Phase::Ready;
         }
     }
 
@@ -390,11 +483,13 @@ impl StrataApp {
             .partition(|&n| safety::protected(&tree.path(n)).is_none());
         if let Some(&first) = refused.first() {
             let why = safety::protected(&tree.path(first)).unwrap_or("protégé");
-            let msg = format!(
-                "{} élément(s) protégé(s) exclu(s) ({why}) : Strata ne touche jamais aux fichiers système ni aux données d'applications.",
-                refused.len()
+            self.toast(
+                format!(
+                    "{} élément(s) protégé(s) exclu(s) ({why}) : Strata ne touche jamais aux fichiers système ni aux données d'applications.",
+                    refused.len()
+                ),
+                false,
             );
-            self.toast(msg, false);
         }
         if nodes.is_empty() {
             return;
@@ -452,8 +547,7 @@ impl StrataApp {
         } else {
             self.toast(
                 format!(
-                    "{} élément(s) à la corbeille, {failed} échec(s) : {last_err}. \
-                     Les volumes réseau n'ont souvent pas de corbeille.",
+                    "{} élément(s) à la corbeille, {failed} échec(s) : {last_err}. Les volumes réseau n'ont souvent pas de corbeille.",
                     done.len()
                 ),
                 false,
@@ -470,170 +564,204 @@ impl StrataApp {
         for set in self.checked.values_mut() {
             set.retain(|&n| tree.node(n).alive);
         }
-        // Indices of `checked` / `open_suggestion` stay valid because empty
-        // suggestions are kept until the next analysis.
     }
 
-    // -- shell -------------------------------------------------------------
+    // -- shell: sidebar ------------------------------------------------------
 
-    fn sidebar(&mut self, ui: &mut Ui) {
+    fn nav_item(
+        &mut self,
+        ui: &mut Ui,
+        view: View,
+        badge: &str,
+        collapsed: bool,
+        active_rect: &mut Option<Rect>,
+    ) {
         let p = palette(ui.ctx());
-        ui.add_space(18.0);
-        ui.horizontal(|ui| {
-            ui.add_space(6.0);
-            let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::hover());
-            let painter = ui.painter();
-            painter.rect_filled(r, CornerRadius::same(9), p.accent);
-            for (k, h) in [(0, 0.45), (1, 0.7), (2, 1.0)] {
-                let w = r.width() * 0.6;
-                let y = r.top() + 7.0 + k as f32 * 6.0;
-                let bar = egui::Rect::from_min_size(
-                    egui::pos2(r.center().x - w / 2.0, y),
-                    vec2(w * h, 3.5),
-                );
-                painter.rect_filled(bar, CornerRadius::same(2), Color32::WHITE);
-            }
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(RichText::new("Strata").size(19.0).strong().color(p.text));
-                ui.label(
-                    RichText::new("analyse de stockage")
-                        .size(11.0)
-                        .color(p.muted),
-                );
-            });
-        });
-        ui.add_space(22.0);
+        let enabled = !view.needs_tree() || self.tree.is_some();
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+        let active = self.view == view
+            && !matches!(self.phase, Phase::Scanning { .. } | Phase::Home)
+            || self.view == view && view == View::Cleanup;
+        if active {
+            *active_rect = Some(rect);
+        }
+        let hover = ui
+            .ctx()
+            .animate_bool_responsive(resp.id, resp.hovered() && enabled && !active);
+        if hover > 0.0 {
+            ui.painter().rect_filled(
+                rect,
+                CornerRadius::same(8),
+                p.surface_hover.gamma_multiply(hover),
+            );
+        }
+        let color = if !enabled {
+            p.faint
+        } else if active {
+            p.accent
+        } else {
+            p.text
+        };
+        let icon_x = if collapsed {
+            rect.center().x
+        } else {
+            rect.left() + 18.0
+        };
+        ui.painter().text(
+            egui::pos2(icon_x, rect.center().y),
+            Align2::CENTER_CENTER,
+            view.icon(),
+            font(17.0, Weight::Regular),
+            color,
+        );
+        if !collapsed {
+            ui.painter().text(
+                rect.left_center() + vec2(36.0, 0.0),
+                Align2::LEFT_CENTER,
+                view.label(),
+                font(
+                    13.5,
+                    if active {
+                        Weight::Semibold
+                    } else {
+                        Weight::Medium
+                    },
+                ),
+                color,
+            );
+        }
+        if !badge.is_empty() {
+            let (c, w) = if collapsed {
+                (rect.center() + vec2(11.0, -9.0), 16.0)
+            } else {
+                (rect.right_center() - vec2(20.0, 0.0), 24.0)
+            };
+            ui.painter().rect_filled(
+                Rect::from_center_size(c, vec2(w, 16.0)),
+                CornerRadius::same(8),
+                p.accent,
+            );
+            ui.painter().text(
+                c,
+                Align2::CENTER_CENTER,
+                badge,
+                font(10.5, Weight::Semibold),
+                Color32::WHITE,
+            );
+        }
+        let n = View::ALL.iter().position(|v| *v == view).unwrap_or(0) + 1;
+        let tip = if enabled {
+            format!("{}  ⌘{n}", view.label())
+        } else {
+            "Disponible une fois l'analyse terminée".to_owned()
+        };
+        if resp.on_hover_text(tip).clicked() && enabled {
+            self.set_view(view);
+        }
+    }
 
-        let ready = self.tree.is_some();
+    fn sidebar(&mut self, ui: &mut Ui, collapsed: bool) {
+        let p = palette(ui.ctx());
+        ui.add_space(TITLEBAR_INSET + 14.0);
+
+        // Brand.
+        ui.horizontal(|ui| {
+            ui.add_space(if collapsed { 9.0 } else { 6.0 });
+            let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
+            app_mark(ui.painter(), r, &self.logo);
+            if !collapsed {
+                ui.add_space(2.0);
+                ui.label(text("Strata", 16.0, Weight::Bold).color(p.text));
+            }
+        });
+        ui.add_space(18.0);
+
         let n_sugg = self
             .suggestions
             .iter()
             .filter(|s| !s.items.is_empty())
             .count();
-        let items = [
-            (View::Overview, "📊", "Vue d'ensemble", String::new()),
-            (View::Explorer, "🗺", "Explorateur", String::new()),
-            (View::Files, "📄", "Fichiers", String::new()),
-            (
-                View::Suggestions,
-                "✨",
-                "Suggestions",
-                if self.analyzing {
-                    "…".into()
-                } else if n_sugg > 0 {
-                    n_sugg.to_string()
-                } else {
-                    String::new()
-                },
-            ),
-            (View::Cleanup, "🧹", "Nettoyage", String::new()),
-        ];
-        for (view, icon, label, badge) in items {
-            let ready = ready || view == View::Cleanup;
-            let active = self.view == view
-                && (matches!(self.phase, Phase::Ready)
-                    || view == View::Cleanup && !matches!(self.phase, Phase::Scanning { .. }));
-            let (rect, resp) =
-                ui.allocate_exact_size(vec2(ui.available_width(), 36.0), egui::Sense::click());
-            let resp = resp.on_disabled_hover_text("Lance d'abord une analyse");
-            if active {
-                ui.painter()
-                    .rect_filled(rect, CornerRadius::same(10), p.accent_soft);
-            } else if resp.hovered() && ready {
-                ui.painter()
-                    .rect_filled(rect, CornerRadius::same(10), p.surface_hover);
-            }
-            let color = if !ready {
-                p.muted.gamma_multiply(0.6)
-            } else if active {
-                p.accent
-            } else {
-                p.text
+        let mut active_rect = None;
+        // Selection pill, painted under the items and slid between them.
+        let pill_slot = ui.painter().add(egui::Shape::Noop);
+        let nav_top = ui.cursor().top();
+        for view in View::ALL {
+            let badge = match view {
+                View::Suggestions if self.analyzing => "…".to_owned(),
+                View::Suggestions if n_sugg > 0 => n_sugg.to_string(),
+                _ => String::new(),
             };
-            ui.painter().text(
-                rect.left_center() + vec2(14.0, 0.0),
-                egui::Align2::LEFT_CENTER,
-                icon,
-                egui::FontId::proportional(15.0),
-                color,
+            self.nav_item(ui, view, &badge, collapsed, &mut active_rect);
+            ui.add_space(-4.0);
+        }
+        if let Some(r) = active_rect {
+            let y = ui.ctx().animate_value_with_time(
+                egui::Id::unique("nav-pill"),
+                r.top() - nav_top,
+                0.2,
             );
-            ui.painter().text(
-                rect.left_center() + vec2(40.0, 0.0),
-                egui::Align2::LEFT_CENTER,
-                label,
-                egui::FontId::proportional(14.0),
-                color,
+            let pill = Rect::from_min_size(egui::pos2(r.left(), nav_top + y), r.size());
+            ui.painter().set(
+                pill_slot,
+                egui::Shape::rect_filled(pill, CornerRadius::same(8), p.accent_soft),
             );
-            if !badge.is_empty() {
-                let c = rect.right_center() - vec2(22.0, 0.0);
-                ui.painter().rect_filled(
-                    egui::Rect::from_center_size(c, vec2(26.0, 18.0)),
-                    CornerRadius::same(9),
-                    p.accent,
-                );
-                ui.painter().text(
-                    c,
-                    egui::Align2::CENTER_CENTER,
-                    badge,
-                    egui::FontId::proportional(11.0),
-                    Color32::WHITE,
-                );
-            }
-            if resp.clicked() && ready {
-                self.view = view;
-                if view == View::Cleanup && self.cleanup.is_none() {
-                    self.refresh_cleanup();
-                }
-                if matches!(self.phase, Phase::Home) && self.tree.is_some() {
-                    self.phase = Phase::Ready;
-                }
-            }
         }
 
-        ui.add_space(18.0);
-        ui.label(
-            RichText::new("EMPLACEMENTS")
-                .size(10.5)
-                .color(p.muted)
-                .strong(),
-        );
-        ui.add_space(2.0);
+        // Places.
+        ui.add_space(20.0);
+        if !collapsed {
+            ui.horizontal(|ui| {
+                ui.add_space(10.0);
+                ui.label(text("EMPLACEMENTS", 10.5, Weight::Semibold).color(p.faint));
+            });
+        }
         let mut clicked = None;
+        let current_root = self.tree.as_ref().map(|t| t.root_path.clone());
         egui::ScrollArea::vertical()
             .id_salt("places")
-            .max_height(ui.available_height() - 120.0)
+            .max_height((ui.available_height() - 70.0).max(60.0))
             .show(ui, |ui| {
                 for place in &self.places {
-                    let current = self
-                        .tree
-                        .as_ref()
-                        .is_some_and(|t| t.root_path == place.path);
-                    let (rect, resp) = ui.allocate_exact_size(
-                        vec2(ui.available_width(), 28.0),
-                        egui::Sense::click(),
-                    );
-                    if resp.hovered() {
-                        ui.painter()
-                            .rect_filled(rect, CornerRadius::same(8), p.surface_hover);
+                    let current = current_root.as_ref() == Some(&place.path);
+                    let (rect, resp) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+                    let hover = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
+                    if hover > 0.0 {
+                        ui.painter().rect_filled(
+                            rect,
+                            CornerRadius::same(8),
+                            p.surface_hover.gamma_multiply(hover),
+                        );
                     }
-                    let color = if current { p.accent } else { p.text };
-                    let painter = ui.painter_at(rect);
-                    painter.text(
-                        rect.left_center() + vec2(14.0, 0.0),
-                        egui::Align2::LEFT_CENTER,
-                        place.icon,
-                        egui::FontId::proportional(13.0),
-                        color,
+                    let icon_x = if collapsed {
+                        rect.center().x
+                    } else {
+                        rect.left() + 18.0
+                    };
+                    ui.painter().text(
+                        egui::pos2(icon_x, rect.center().y),
+                        Align2::CENTER_CENTER,
+                        icons::place(place.kind),
+                        font(16.0, Weight::Regular),
+                        if current { p.accent } else { p.muted },
                     );
-                    painter.text(
-                        rect.left_center() + vec2(40.0, 0.0),
-                        egui::Align2::LEFT_CENTER,
-                        &place.label,
-                        egui::FontId::proportional(13.5),
-                        color,
-                    );
-                    let resp = resp.on_hover_text(format!(
+                    if !collapsed {
+                        ui.painter_at(rect.shrink2(vec2(4.0, 0.0))).text(
+                            rect.left_center() + vec2(36.0, 0.0),
+                            Align2::LEFT_CENTER,
+                            &place.label,
+                            font(
+                                13.0,
+                                if current {
+                                    Weight::Medium
+                                } else {
+                                    Weight::Regular
+                                },
+                            ),
+                            if current { p.accent } else { p.text },
+                        );
+                    }
+                    let tip = format!(
                         "{}{}",
                         place.path.display(),
                         if place.network {
@@ -641,164 +769,299 @@ impl StrataApp {
                         } else {
                             ""
                         }
-                    ));
-                    if resp.clicked() {
+                    );
+                    if resp.on_hover_text(tip).clicked() {
                         clicked = Some(place.path.clone());
                     }
                 }
             });
-        if let Some(p) = clicked {
-            self.start_scan(p);
+        if let Some(path) = clicked {
+            self.start_scan(path);
         }
 
-        ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for (pref, icon, tip) in [
-                    (ThemePreference::System, "💻", "Suivre le système"),
-                    (ThemePreference::Light, "☀", "Clair"),
-                    (ThemePreference::Dark, "🌙", "Sombre"),
-                ] {
-                    let sel = self.theme_pref == pref;
-                    if ui.selectable_label(sel, icon).on_hover_text(tip).clicked() {
-                        self.theme_pref = pref;
-                        ui.ctx().set_theme(pref);
-                    }
+        // Footer: theme and about.
+        ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+            ui.add_space(14.0);
+            if collapsed {
+                if icon_button(ui, ph::INFO, "À propos de Strata").clicked() {
+                    self.show_about = true;
                 }
+                return;
+            }
+            ui.horizontal(|ui| {
+                ui.add_space(4.0);
+                let idx = match self.theme_pref {
+                    ThemePreference::System => 0,
+                    ThemePreference::Light => 1,
+                    ThemePreference::Dark => 2,
+                };
+                if let Some(i) = widgets::segmented(
+                    ui,
+                    &[
+                        (ph::DESKTOP, "Suivre le système"),
+                        (ph::SUN, "Clair"),
+                        (ph::MOON, "Sombre"),
+                    ],
+                    idx,
+                ) {
+                    self.theme_pref = [
+                        ThemePreference::System,
+                        ThemePreference::Light,
+                        ThemePreference::Dark,
+                    ][i];
+                    ui.ctx().set_theme(self.theme_pref);
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if icon_button(ui, ph::INFO, "À propos de Strata").clicked() {
+                        self.show_about = true;
+                    }
+                });
             });
-            ui.label(RichText::new("Thème").size(10.5).color(p.muted).strong());
         });
+    }
+
+    // -- shell: top bar ----------------------------------------------------------
+
+    fn location_picker(&mut self, ui: &mut Ui) {
+        let p = palette(ui.ctx());
+        let (label, sub) = match (&self.phase, &self.tree) {
+            (Phase::Scanning { target, .. }, _) => {
+                (folder_name(target), "Analyse en cours…".to_owned())
+            }
+            (_, Some(t)) => (
+                folder_name(&t.root_path),
+                format!(
+                    "{} · {} fichiers",
+                    util::size(t.root().size),
+                    util::count(t.root().files)
+                ),
+            ),
+            _ => ("Choisir un dossier".to_owned(), String::new()),
+        };
+        let galley =
+            ui.painter()
+                .layout_no_wrap(label.clone(), font(13.0, Weight::Semibold), p.text);
+        let sub_w = ui
+            .painter()
+            .layout_no_wrap(sub.clone(), font(11.0, Weight::Regular), p.muted)
+            .size()
+            .x;
+        let width = (galley.size().x.max(sub_w) + 70.0).clamp(170.0, 340.0);
+        let (rect, resp) = ui.allocate_exact_size(vec2(width, 38.0), Sense::click());
+        let hover = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(9),
+            p.surface.lerp_to_gamma(p.surface_hover, hover),
+            Stroke::new(1.0, p.border),
+            egui::StrokeKind::Inside,
+        );
+        ui.painter().text(
+            rect.left_center() + vec2(17.0, 0.0),
+            Align2::CENTER_CENTER,
+            ph::FOLDER_OPEN,
+            font(17.0, Weight::Regular),
+            p.accent,
+        );
+        let clip = ui.painter_at(rect.shrink2(vec2(28.0, 0.0)));
+        let has_sub = !sub.is_empty();
+        clip.text(
+            rect.left_center() + vec2(34.0, if has_sub { -7.5 } else { 0.0 }),
+            Align2::LEFT_CENTER,
+            &label,
+            font(13.0, Weight::Semibold),
+            p.text,
+        );
+        if has_sub {
+            clip.text(
+                rect.left_center() + vec2(34.0, 8.0),
+                Align2::LEFT_CENTER,
+                &sub,
+                font(11.0, Weight::Regular),
+                p.muted,
+            );
+        }
+        ui.painter().text(
+            rect.right_center() - vec2(14.0, 0.0),
+            Align2::CENTER_CENTER,
+            ph::CARET_UP_DOWN,
+            font(13.0, Weight::Regular),
+            p.muted,
+        );
+
+        let mut chosen = None;
+        let mut browse = false;
+        egui::Popup::menu(&resp).width(300.0).show(|ui| {
+            ui.set_min_width(300.0);
+            ui.add_space(2.0);
+            ui.label(text("  EMPLACEMENTS", 10.5, Weight::Semibold).color(p.faint));
+            for place in &self.places {
+                let txt = format!("{}   {}", icons::place(place.kind), place.label);
+                if ui
+                    .add(
+                        egui::Button::new(text(txt, 13.0, Weight::Regular))
+                            .frame(false)
+                            .min_size(vec2(290.0, 28.0)),
+                    )
+                    .on_hover_text(place.path.display().to_string())
+                    .clicked()
+                {
+                    chosen = Some(place.path.clone());
+                }
+            }
+            ui.separator();
+            if ui
+                .add(
+                    egui::Button::new(text(
+                        format!("{}   Choisir un dossier…", ph::FOLDER_PLUS),
+                        13.0,
+                        Weight::Medium,
+                    ))
+                    .frame(false)
+                    .shortcut_text("⌘O")
+                    .min_size(vec2(290.0, 28.0)),
+                )
+                .clicked()
+            {
+                browse = true;
+            }
+        });
+        if let Some(path) = chosen {
+            self.start_scan(path);
+        }
+        if browse {
+            self.pick_folder();
+        }
     }
 
     fn topbar(&mut self, ui: &mut Ui) {
         let p = palette(ui.ctx());
-        let Some(tree) = self.tree.clone() else {
-            return;
-        };
-        ui.horizontal(|ui| {
-            ui.set_min_height(44.0);
-            let chain = tree.ancestry(self.focus);
-            for (i, &id) in chain.iter().enumerate() {
-                if i > 0 {
-                    ui.label(RichText::new("›").color(p.muted));
-                }
-                let name = if id == ROOT {
-                    tree.root_path.display().to_string()
-                } else {
-                    tree.node(id).name.to_string()
-                };
-                let last = i + 1 == chain.len();
-                let text = RichText::new(name).color(if last { p.text } else { p.muted });
-                if ui
-                    .add(egui::Button::new(if last { text.strong() } else { text }).frame(false))
-                    .clicked()
-                {
-                    self.focus = id;
+        // The empty part of the bar moves the window (transparent title bar on macOS).
+        let drag = ui.interact(
+            ui.max_rect(),
+            egui::Id::unique("titlebar-drag"),
+            Sense::click_and_drag(),
+        );
+        if drag.drag_started() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+        }
+        if drag.double_clicked() {
+            let max = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
+        }
+        ui.horizontal_centered(|ui| {
+            let tip = if self.sidebar_collapsed {
+                "Afficher la barre latérale  ⌘B"
+            } else {
+                "Masquer la barre latérale  ⌘B"
+            };
+            if icon_button(ui, ph::SIDEBAR_SIMPLE, tip).clicked() {
+                self.sidebar_collapsed = !self.sidebar_collapsed;
+            }
+            ui.add_space(4.0);
+            self.location_picker(ui);
+
+            // Breadcrumb within the scanned tree.
+            if let (Some(tree), Phase::Ready, true) =
+                (self.tree.clone(), &self.phase, self.view.needs_tree())
+            {
+                let chain = tree.ancestry(self.focus);
+                if chain.len() > 1 {
+                    ui.add_space(6.0);
+                    let shown = if chain.len() > 4 {
+                        ui.label(text("›   …", 13.0, Weight::Regular).color(p.faint));
+                        &chain[chain.len() - 3..]
+                    } else {
+                        &chain[1..]
+                    };
+                    for (i, &id) in shown.iter().enumerate() {
+                        ui.label(text("›", 13.0, Weight::Regular).color(p.faint));
+                        let last = i + 1 == shown.len();
+                        let t = text(
+                            tree.node(id).name.to_string(),
+                            13.0,
+                            if last {
+                                Weight::Semibold
+                            } else {
+                                Weight::Regular
+                            },
+                        )
+                        .color(if last { p.text } else { p.muted });
+                        if ui.add(egui::Button::new(t).frame(false)).clicked() {
+                            self.set_focus(id);
+                        }
+                    }
                 }
             }
+
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("⟳  Réanalyser").clicked() {
-                    self.start_scan(tree.root_path.clone());
-                }
-                if ui.button("📂  Autre dossier…").clicked() {
-                    self.phase = Phase::Home;
-                }
-                ui.label(
-                    RichText::new(format!(
-                        "{} · {} fichiers · analysé en {:.1} s{}",
-                        util::size(tree.root().size),
-                        util::count(tree.root().files),
+                if let Some(t) = self.tree.clone()
+                    && matches!(self.phase, Phase::Ready)
+                {
+                    if icon_button(ui, ph::ARROWS_CLOCKWISE, "Réanalyser  ⌘R").clicked() {
+                        self.start_scan(t.root_path.clone());
+                    }
+                    let info = format!(
+                        "analysé en {:.1} s{}",
                         self.scan_elapsed.as_secs_f32(),
-                        if tree.errors > 0 {
-                            format!(" · {} inaccessibles", util::count(tree.errors))
+                        if t.errors > 0 {
+                            format!(" · {} inaccessibles", util::count(t.errors))
                         } else {
                             String::new()
                         }
-                    ))
-                    .size(12.0)
-                    .color(p.muted),
-                );
+                    );
+                    caption(ui, info).on_hover_text(
+                        "Les éléments inaccessibles sont protégés par le système ou par leurs permissions.",
+                    );
+                }
             });
         });
     }
 
+    // -- screens -------------------------------------------------------------
+
     fn home(&mut self, ui: &mut Ui) {
         let p = palette(ui.ctx());
         ui.vertical_centered(|ui| {
-            ui.add_space((ui.available_height() * 0.12).max(20.0));
-            ui.label(RichText::new("Où passe ton espace disque ?").size(30.0).strong().color(p.text));
+            ui.add_space((ui.available_height() * 0.16).max(20.0));
+            let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
+            app_mark(ui.painter(), r, &self.logo);
+            ui.add_space(14.0);
+            ui.label(text("Où passe ton espace disque ?", 28.0, Weight::Bold).color(p.text));
+            ui.label(
+                text(
+                    "Choisis un dossier, un disque ou un partage réseau : Strata en dresse la carte et propose quoi optimiser.",
+                    14.0,
+                    Weight::Regular,
+                )
+                .color(p.muted),
+            );
+            ui.add_space(20.0);
+            if let Some(err) = &self.error {
+                ui.label(
+                    text(format!("{}  {err}", ph::WARNING), 13.0, Weight::Medium).color(p.danger),
+                );
+                ui.add_space(10.0);
+            }
+            if primary_button(ui, &format!("{}  Choisir un dossier…", ph::FOLDER_OPEN)).clicked()
+            {
+                self.pick_folder();
+            }
             ui.add_space(6.0);
-            ui.label(RichText::new("Choisis un dossier, un disque ou un partage réseau : Strata en dresse la carte et propose quoi optimiser.").size(14.0).color(p.muted));
-            ui.add_space(24.0);
-            ui.allocate_ui(vec2(ui.available_width().min(720.0), 0.0), |ui| {
-                card(ui).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        let edit = ui.add_sized(
-                            [ui.available_width() - 250.0, 34.0],
-                            egui::TextEdit::singleline(&mut self.target_input)
-                                .hint_text("/chemin/vers/un/dossier")
-                                .margin(Margin::symmetric(10, 8)),
-                        );
-                        if ui.add_sized([110.0, 34.0], egui::Button::new("Parcourir…")).clicked()
-                            && let Some(dir) = rfd::FileDialog::new().set_directory(&self.target_input).pick_folder() {
-                                self.target_input = dir.display().to_string();
-                            }
-                        let go = ui.add_sized(
-                            [120.0, 34.0],
-                            egui::Button::new(RichText::new("Analyser").strong().color(Color32::WHITE)).fill(p.accent),
-                        );
-                        if go.clicked() || (edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
-                            let t = PathBuf::from(self.target_input.trim());
-                            self.start_scan(t);
-                        }
-                    });
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.opts.skip_hidden, "Ignorer les fichiers cachés");
-                        if cfg!(unix) {
-                            ui.checkbox(&mut self.opts.same_filesystem, "Rester sur le même volume");
-                        }
-                    });
-                });
-                if let Some(err) = &self.error {
-                    ui.add_space(8.0);
-                    ui.label(RichText::new(err).color(p.danger));
-                }
-                ui.add_space(20.0);
-                let mut clicked = None;
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-                    for place in &self.places {
-                        let resp = card(ui)
-                            .inner_margin(Margin::symmetric(14, 10))
-                            .show(ui, |ui| {
-                                ui.set_width(156.0);
-                                ui.label(RichText::new(place.icon).size(20.0));
-                                ui.label(RichText::new(&place.label).strong().color(p.text));
-                                ui.add(egui::Label::new(RichText::new(place.path.display().to_string()).size(11.0).color(p.muted)).truncate());
-                            })
-                            .response
-                            .interact(egui::Sense::click());
-                        if resp.hovered() {
-                            ui.painter().rect_stroke(resp.rect, CornerRadius::same(14), Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
-                        }
-                        if resp.clicked() {
-                            clicked = Some(place.path.clone());
-                        }
-                    }
-                });
-                if let Some(path) = clicked {
-                    self.start_scan(path);
+            if let Some(h) = places::home()
+                && secondary_button(ui, ph::HOUSE, "Analyser mon dossier personnel").clicked()
+            {
+                self.start_scan(h);
+            }
+            ui.add_space(18.0);
+            ui.horizontal(|ui| {
+                ui.add_space((ui.available_width() - 420.0).max(0.0) / 2.0);
+                ui.checkbox(&mut self.opts.skip_hidden, "Ignorer les fichiers cachés");
+                if cfg!(unix) {
+                    ui.checkbox(&mut self.opts.same_filesystem, "Rester sur le même volume");
                 }
             });
-            ui.add_space(16.0);
-            let ff = if self.ffprobe {
-                RichText::new("✔ ffprobe détecté : analyse fine des vidéos activée").color(p.good)
-            } else {
-                RichText::new("ffprobe introuvable : les suggestions vidéo se basent sur l'extension (installe ffmpeg pour mieux faire)").color(p.muted)
-            };
-            ui.label(ff.size(12.0));
         });
     }
 
@@ -813,50 +1076,73 @@ impl StrataApp {
             return;
         };
         let (target, progress, started) = (target.clone(), progress.clone(), *started);
+        let ld = |a: &std::sync::atomic::AtomicU64| a.load(Ordering::Relaxed);
         ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.22);
-            ui.add(egui::Spinner::new().size(42.0).color(p.accent));
-            ui.add_space(16.0);
-            ui.label(
-                RichText::new(format!("Analyse de {}", target.display()))
-                    .size(20.0)
-                    .strong()
-                    .color(p.text),
-            );
-            ui.add_space(14.0);
-            let ld = |a: &std::sync::atomic::AtomicU64| a.load(Ordering::Relaxed);
-            ui.allocate_ui(vec2(ui.available_width().min(640.0), 0.0), |ui| {
-                ui.columns(4, |cols| {
-                    let items = [
-                        ("Fichiers", util::count(ld(&progress.files))),
-                        ("Dossiers", util::count(ld(&progress.dirs))),
-                        ("Volume", util::size(ld(&progress.bytes))),
-                        ("Durée", format!("{:.1} s", started.elapsed().as_secs_f32())),
-                    ];
-                    for (col, (k, v)) in cols.iter_mut().zip(items) {
-                        col.vertical_centered(|ui| {
-                            ui.label(RichText::new(v).size(20.0).strong().color(p.accent));
-                            ui.label(RichText::new(k).size(12.0).color(p.muted));
+            ui.add_space(ui.available_height() * 0.18);
+            ui.allocate_ui(vec2(ui.available_width().min(560.0), 0.0), |ui| {
+                card(ui).inner_margin(Margin::same(28)).show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        widgets::icon_badge(ui, ph::MAGNIFYING_GLASS, p.accent, 40.0);
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            ui.label(text(
+                                format!("Analyse de {}", folder_name(&target)),
+                                17.0,
+                                Weight::Semibold,
+                            ));
+                            caption(ui, target.display().to_string());
                         });
+                    });
+                    ui.add_space(18.0);
+                    widgets::indeterminate_bar(ui, ui.available_width());
+                    ui.add_space(18.0);
+                    ui.columns(4, |cols| {
+                        let items = [
+                            ("Fichiers", util::count(ld(&progress.files))),
+                            ("Dossiers", util::count(ld(&progress.dirs))),
+                            ("Volume", util::size(ld(&progress.bytes))),
+                            ("Durée", format!("{:.1} s", started.elapsed().as_secs_f32())),
+                        ];
+                        for (col, (k, v)) in cols.iter_mut().zip(items) {
+                            col.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 0.0;
+                                ui.label(text(v, 18.0, Weight::Semibold).color(p.text));
+                                caption(ui, k);
+                            });
+                        }
+                    });
+                    ui.add_space(14.0);
+                    let current = progress
+                        .current
+                        .lock()
+                        .map(|c| c.clone())
+                        .unwrap_or_default();
+                    ui.add(
+                        egui::Label::new(text(current, 11.5, Weight::Regular).color(p.faint))
+                            .truncate(),
+                    );
+                    ui.add_space(12.0);
+                    if secondary_button(ui, ph::X, "Annuler").clicked() {
+                        progress.cancel();
                     }
                 });
             });
-            ui.add_space(12.0);
-            let current = progress
-                .current
-                .lock()
-                .map(|c| c.clone())
-                .unwrap_or_default();
-            ui.add(
-                egui::Label::new(RichText::new(current).size(11.5).color(p.muted).monospace())
-                    .truncate(),
-            );
-            ui.add_space(18.0);
-            if ui.button("Annuler").clicked() {
-                progress.cancel();
-            }
         });
         ui.ctx().request_repaint_after(Duration::from_millis(100));
+    }
+
+    // -- dialogs -------------------------------------------------------------
+
+    fn dialog_header(ui: &mut Ui, glyph: &str, color: Color32, title: &str, sub: &str) {
+        ui.horizontal(|ui| {
+            widgets::icon_badge(ui, glyph, color, 38.0);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(text(title, 17.0, Weight::Semibold));
+                caption(ui, sub);
+            });
+        });
     }
 
     fn trash_modal(&mut self, ctx: &egui::Context) {
@@ -865,37 +1151,65 @@ impl StrataApp {
         };
         let Some(tree) = &self.tree else { return };
         let p = palette(ctx);
-        let mut confirm = false;
-        let mut cancel = false;
+        let (mut confirm, mut cancel) = (false, false);
         let resp = egui::Modal::new(egui::Id::unique("trash-modal")).show(ctx, |ui| {
-            ui.set_width(520.0);
-            ui.label(RichText::new("Mettre à la corbeille ?").size(18.0).strong());
-            ui.add_space(4.0);
-            ui.label(format!(
-                "{} — {} élément(s), {}.",
-                pending.label,
-                pending.nodes.len(),
-                util::size(pending.bytes)
-            ));
-            ui.label(RichText::new("Les éléments vont dans la corbeille du système : tu peux les restaurer tant qu'elle n'est pas vidée.").color(p.muted).size(12.5));
+            ui.set_width(500.0);
+            Self::dialog_header(
+                ui,
+                ph::TRASH,
+                p.danger,
+                "Mettre à la corbeille ?",
+                &format!(
+                    "{} — {} élément(s), {}",
+                    pending.label,
+                    pending.nodes.len(),
+                    util::size(pending.bytes)
+                ),
+            );
             ui.add_space(8.0);
-            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-                for &id in pending.nodes.iter().take(200) {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(util::size(tree.node(id).size)).monospace().color(p.muted));
-                        ui.add(egui::Label::new(tree.display_path(id)).truncate());
+            caption(
+                ui,
+                "Les éléments vont dans la corbeille du système : tu peux les restaurer tant qu'elle n'est pas vidée.",
+            );
+            ui.add_space(6.0);
+            egui::Frame::new()
+                .fill(p.surface_hover)
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(Margin::same(10))
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        for &id in pending.nodes.iter().take(200) {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    text(
+                                        format!("{:>9}", util::size(tree.node(id).size)),
+                                        12.0,
+                                        Weight::Medium,
+                                    )
+                                    .color(p.muted),
+                                );
+                                ui.add(
+                                    egui::Label::new(text(
+                                        tree.display_path(id),
+                                        12.5,
+                                        Weight::Regular,
+                                    ))
+                                    .truncate(),
+                                );
+                            });
+                        }
+                        if pending.nodes.len() > 200 {
+                            caption(ui, format!("… et {} autres", pending.nodes.len() - 200));
+                        }
                     });
-                }
-                if pending.nodes.len() > 200 {
-                    ui.label(format!("… et {} autres", pending.nodes.len() - 200));
-                }
-            });
-            ui.add_space(10.0);
+                });
+            ui.add_space(14.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Mettre à la corbeille").color(Color32::WHITE).strong()).fill(p.danger)).clicked() {
+                if widgets::danger_button(ui, "Mettre à la corbeille", true).clicked() {
                     confirm = true;
                 }
-                if ui.button("Annuler").clicked() {
+                if secondary_button(ui, "", "Annuler").clicked() {
                     cancel = true;
                 }
             });
@@ -906,6 +1220,198 @@ impl StrataApp {
             }
         } else if cancel || resp.should_close() {
             self.pending_trash = None;
+        }
+    }
+
+    fn clean_modal(&mut self, ctx: &egui::Context) {
+        let Some(target) = &self.pending_clean else {
+            return;
+        };
+        let p = palette(ctx);
+        let (mut confirm, mut cancel) = (false, false);
+        let resp = egui::Modal::new(egui::Id::unique("clean-modal")).show(ctx, |ui| {
+            ui.set_width(480.0);
+            Self::dialog_header(
+                ui,
+                icons::cleanup(target.id),
+                p.danger,
+                &format!("Vider « {} » ?", target.label),
+                &format!(
+                    "{} fichiers, {}",
+                    util::count(target.files),
+                    util::size(target.size)
+                ),
+            );
+            ui.add_space(10.0);
+            ui.label(
+                text(
+                    "Suppression définitive : ces fichiers ne passent pas par la corbeille.",
+                    13.0,
+                    Weight::Medium,
+                )
+                .color(p.danger),
+            );
+            caption(ui, target.note);
+            for path in &target.paths {
+                ui.label(text(path.display().to_string(), 11.5, Weight::Regular).color(p.faint));
+            }
+            ui.add_space(14.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::danger_button(ui, "Supprimer définitivement", true).clicked() {
+                    confirm = true;
+                }
+                if secondary_button(ui, "", "Annuler").clicked() {
+                    cancel = true;
+                }
+            });
+        });
+        if confirm {
+            if let Some(t) = self.pending_clean.take() {
+                self.run_clean(t);
+            }
+        } else if cancel || resp.should_close() {
+            self.pending_clean = None;
+        }
+    }
+
+    fn about_modal(&mut self, ctx: &egui::Context) {
+        if !self.show_about {
+            return;
+        }
+        let p = palette(ctx);
+        let resp = egui::Modal::new(egui::Id::unique("about-modal")).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.vertical_centered(|ui| {
+                ui.add_space(6.0);
+                let (r, _) = ui.allocate_exact_size(vec2(80.0, 80.0), Sense::hover());
+                app_mark(ui.painter(), r, &self.logo);
+                ui.add_space(6.0);
+                ui.label(text("Strata", 22.0, Weight::Bold));
+                caption(ui, format!("Version {}", env!("CARGO_PKG_VERSION")));
+                ui.add_space(6.0);
+                ui.label(
+                    text(
+                        "Analyse de l'espace disque, suggestions d'optimisation et nettoyage, sans jamais toucher au système.",
+                        13.0,
+                        Weight::Regular,
+                    )
+                    .color(p.muted),
+                );
+                ui.add_space(6.0);
+                ui.hyperlink_to(
+                    format!("{}  github.com/florent-haffner/Strata", ph::GITHUB_LOGO),
+                    "https://github.com/florent-haffner/Strata",
+                );
+            });
+            ui.add_space(14.0);
+            ui.label(text("Raccourcis clavier", 13.5, Weight::Semibold));
+            ui.add_space(2.0);
+            egui::Grid::new("shortcuts")
+                .num_columns(2)
+                .spacing([24.0, 6.0])
+                .show(ui, |ui| {
+                    for (k, v) in [
+                        ("⌘1 … ⌘5", "Changer de vue"),
+                        ("⌘O", "Choisir un dossier"),
+                        ("⌘R", "Réanalyser"),
+                        ("⌘F", "Filtrer les fichiers"),
+                        ("⌘B", "Barre latérale"),
+                        ("⌫   ⌘↑", "Dossier parent"),
+                        ("Échap", "Désélectionner, fermer"),
+                    ] {
+                        ui.label(text(k, 12.5, Weight::Semibold).color(p.accent));
+                        ui.label(text(v, 12.5, Weight::Regular).color(p.muted));
+                        ui.end_row();
+                    }
+                });
+            ui.add_space(12.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if secondary_button(ui, "", "Fermer").clicked() {
+                    self.show_about = false;
+                }
+            });
+        });
+        if resp.should_close() {
+            self.show_about = false;
+        }
+    }
+
+    fn toast_ui(&mut self, ctx: &egui::Context) {
+        let Some((msg, ok, at)) = &self.toast else {
+            return;
+        };
+        let age = at.elapsed().as_secs_f32();
+        if age > 6.0 {
+            self.toast = None;
+            return;
+        }
+        let p = palette(ctx);
+        let fade = (age / 0.2).min(1.0) * ((6.0 - age) / 0.4).min(1.0);
+        egui::Area::new(egui::Id::unique("toast"))
+            .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -24.0 + 8.0 * (1.0 - fade)))
+            .show(ctx, |ui| {
+                ui.set_opacity(fade);
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(32, 32, 42))
+                    .stroke(Stroke::new(1.0, Color32::from_white_alpha(18)))
+                    .corner_radius(CornerRadius::same(12))
+                    .inner_margin(Margin::symmetric(16, 11))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let (g, c) = if *ok {
+                                (ph::CHECK_CIRCLE, p.good)
+                            } else {
+                                (ph::WARNING, p.warn)
+                            };
+                            ui.label(text(g, 16.0, Weight::Regular).color(c));
+                            ui.label(
+                                text(msg.as_str(), 13.0, Weight::Medium).color(Color32::WHITE),
+                            );
+                        });
+                    });
+            });
+        ctx.request_repaint_after(Duration::from_millis(16));
+    }
+
+    // -- keyboard ------------------------------------------------------------
+
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        let cmd = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
+        let keys = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5];
+        for (i, key) in keys.into_iter().enumerate() {
+            if ctx.input_mut(|inp| inp.consume_shortcut(&cmd(key))) {
+                self.set_view(View::ALL[i]);
+            }
+        }
+        if ctx.input_mut(|i| i.consume_shortcut(&cmd(Key::O))) {
+            self.pick_folder();
+        }
+        if ctx.input_mut(|i| i.consume_shortcut(&cmd(Key::R)))
+            && let Some(t) = &self.tree
+        {
+            let root = t.root_path.clone();
+            self.start_scan(root);
+        }
+        if ctx.input_mut(|i| i.consume_shortcut(&cmd(Key::B))) {
+            self.sidebar_collapsed = !self.sidebar_collapsed;
+        }
+        if ctx.input_mut(|i| i.consume_shortcut(&cmd(Key::F))) && self.tree.is_some() {
+            self.set_view(View::Files);
+            self.focus_filter = true;
+        }
+        // Navigation inside the tree, unless a text field has the keyboard.
+        let typing = ctx.memory(|m| m.focused().is_some());
+        if !typing && matches!(self.phase, Phase::Ready) {
+            let up = ctx.input_mut(|i| {
+                i.consume_key(Modifiers::NONE, Key::Backspace)
+                    || i.consume_shortcut(&cmd(Key::ArrowUp))
+            });
+            if up && let Some(parent) = self.tree.as_ref().and_then(|t| t.node(self.focus).parent) {
+                self.set_focus(parent);
+            }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+                self.selected = None;
+            }
         }
     }
 
@@ -937,125 +1443,102 @@ impl StrataApp {
             }),
         ));
     }
-
-    fn clean_modal(&mut self, ctx: &egui::Context) {
-        let Some(target) = &self.pending_clean else {
-            return;
-        };
-        let p = palette(ctx);
-        let (mut confirm, mut cancel) = (false, false);
-        let resp = egui::Modal::new(egui::Id::unique("clean-modal")).show(ctx, |ui| {
-            ui.set_width(500.0);
-            ui.label(RichText::new(format!("Vider « {} » ?", target.label)).size(18.0).strong());
-            ui.add_space(4.0);
-            ui.label(format!("{} fichiers, {}.", util::count(target.files), util::size(target.size)));
-            ui.label(RichText::new("Suppression définitive : ces fichiers ne passent pas par la corbeille et ne peuvent pas être restaurés.").color(p.danger));
-            ui.label(RichText::new(target.note).size(12.5).color(p.muted));
-            for path in &target.paths {
-                ui.label(RichText::new(path.display().to_string()).monospace().size(11.5).color(p.muted));
-            }
-            ui.add_space(10.0);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Supprimer définitivement").color(Color32::WHITE).strong()).fill(p.danger)).clicked() {
-                    confirm = true;
-                }
-                if ui.button("Annuler").clicked() {
-                    cancel = true;
-                }
-            });
-        });
-        if confirm {
-            if let Some(t) = self.pending_clean.take() {
-                self.run_clean(t);
-            }
-        } else if cancel || resp.should_close() {
-            self.pending_clean = None;
-        }
-    }
-
-    fn toast_ui(&mut self, ctx: &egui::Context) {
-        let Some((msg, ok, at)) = &self.toast else {
-            return;
-        };
-        if at.elapsed() > Duration::from_secs(6) {
-            self.toast = None;
-            return;
-        }
-        let p = palette(ctx);
-        egui::Area::new(egui::Id::unique("toast"))
-            .anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -24.0))
-            .show(ctx, |ui| {
-                egui::Frame::new()
-                    .fill(if *ok { p.good } else { p.danger })
-                    .corner_radius(CornerRadius::same(12))
-                    .inner_margin(Margin::symmetric(16, 10))
-                    .show(ui, |ui| {
-                        ui.label(RichText::new(msg).color(Color32::WHITE));
-                    });
-            });
-        ctx.request_repaint_after(Duration::from_millis(500));
-    }
 }
 
 impl eframe::App for StrataApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.poll();
         let ctx = ui.ctx().clone();
+        self.shortcuts(&ctx);
         let p = palette(&ctx);
         if self.analyzing {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
 
+        // The sidebar folds to icons on demand, and on narrow windows.
+        let narrow = ui.max_rect().width() < 1040.0;
+        let target_w = if self.sidebar_collapsed || narrow {
+            SIDEBAR_NARROW
+        } else {
+            SIDEBAR_WIDE
+        };
+        let w = ctx.animate_value_with_time(egui::Id::unique("sidebar-w"), target_w, 0.2);
         egui::Panel::left("sidebar")
-            .exact_size(232.0)
+            .exact_size(w)
             .resizable(false)
             .frame(
                 egui::Frame::new()
                     .fill(p.sidebar)
-                    .inner_margin(Margin::symmetric(12, 0))
+                    .inner_margin(Margin::symmetric(10, 0))
                     .stroke(Stroke::new(1.0, p.border)),
             )
-            .show(ui, |ui| self.sidebar(ui));
+            .show(ui, |ui| self.sidebar(ui, w < 150.0));
 
-        let ready = matches!(self.phase, Phase::Ready) && self.tree.is_some();
-        if ready {
-            egui::Panel::top("topbar")
-                .frame(
-                    egui::Frame::new()
-                        .fill(p.bg)
-                        .inner_margin(Margin::symmetric(20, 4)),
-                )
-                .show(ui, |ui| self.topbar(ui));
-        }
+        egui::Panel::top("topbar")
+            .exact_size(56.0 + TITLEBAR_INSET * 0.3)
+            .frame(egui::Frame::new().fill(p.bg).inner_margin(Margin {
+                left: 14,
+                right: 20,
+                top: (TITLEBAR_INSET * 0.3) as i8,
+                bottom: 0,
+            }))
+            .show(ui, |ui| self.topbar(ui));
 
         egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(p.bg)
-                    .inner_margin(Margin::symmetric(20, 12)),
-            )
-            .show(ui, |ui| match self.phase {
-                _ if self.view == View::Cleanup
-                    && !matches!(self.phase, Phase::Scanning { .. }) =>
-                {
-                    self.cleanup_view(ui)
+            .frame(egui::Frame::new().fill(p.bg).inner_margin(Margin {
+                left: 24,
+                right: 24,
+                top: 8,
+                bottom: 18,
+            }))
+            .show(ui, |ui| {
+                // Gentle fade when switching views.
+                let t = (self.view_changed.elapsed().as_secs_f32() / 0.16).min(1.0);
+                if t < 1.0 {
+                    ui.set_opacity(0.3 + 0.7 * t);
+                    ui.ctx().request_repaint();
                 }
-                Phase::Home => self.home(ui),
-                Phase::Scanning { .. } => self.scanning(ui),
-                Phase::Ready => match self.view {
-                    View::Overview => self.overview(ui),
-                    View::Explorer => self.explorer(ui),
-                    View::Files => self.files(ui),
-                    View::Suggestions => self.suggestions_view(ui),
-                    View::Cleanup => self.cleanup_view(ui),
-                },
+                if self.view == View::Cleanup {
+                    self.cleanup_view(ui);
+                    return;
+                }
+                match self.phase {
+                    Phase::Scanning { .. } => self.scanning(ui),
+                    Phase::Home => self.home(ui),
+                    Phase::Ready => match self.view {
+                        View::Overview => self.overview(ui),
+                        View::Explorer => self.explorer(ui),
+                        View::Files => self.files(ui),
+                        View::Suggestions => self.suggestions_view(ui),
+                        View::Cleanup => {}
+                    },
+                }
             });
 
         self.auto_screenshot(&ctx);
         self.trash_modal(&ctx);
         self.clean_modal(&ctx);
+        self.about_modal(&ctx);
         self.toast_ui(&ctx);
     }
+}
+
+/// The Strata mark, from the same drawing as the application icon.
+pub fn app_mark(painter: &egui::Painter, r: Rect, logo: &egui::TextureHandle) {
+    // The icon keeps a 9 % margin; enlarge so the squircle fills `r`.
+    let r = r.expand(r.width() * 0.11);
+    painter.image(
+        logo.id(),
+        r,
+        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        Color32::WHITE,
+    );
+}
+
+fn folder_name(p: &std::path::Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| p.display().to_string())
 }
 
 fn save_png(

@@ -9,7 +9,9 @@
   <key>CFBundleIdentifier</key>
   <string>io.github.florent-haffner.strata</string>
   <key>CFBundleExecutable</key>
-  <string>strata</string>
+  <string>Strata</string>
+  <key>CFBundleIconFile</key>
+  <string>Strata</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

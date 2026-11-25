@@ -1,13 +1,19 @@
-//! Custom widgets: cards, bar lists, donut chart and squarified treemap.
+//! Reusable widgets: cards, buttons, charts, skeletons, empty states and the
+//! squarified treemap.
 
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Margin, Rect, Response, Sense, Shape, Stroke,
+    Align2, Color32, CornerRadius, Margin, Rect, Response, Sense, Shadow, Shape, Stroke,
     StrokeKind, Ui, pos2, vec2,
 };
 
-use super::theme::{category_color, palette, series_color};
+use super::fonts::{Weight, font, icon as ph, text};
+use super::icons;
+use super::theme::{Palette, category_color, palette, series_color};
 use crate::model::{NodeId, Tree};
 use crate::util;
+
+// ---------------------------------------------------------------------------
+// Layout helpers
 
 /// Rounded surface used for every block of content.
 pub fn card(ui: &Ui) -> egui::Frame {
@@ -15,46 +21,275 @@ pub fn card(ui: &Ui) -> egui::Frame {
     egui::Frame::new()
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
-        .corner_radius(CornerRadius::same(14))
-        .inner_margin(Margin::same(16))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::same(18))
+        .shadow(Shadow {
+            offset: [0, 1],
+            blur: 3,
+            spread: 0,
+            color: p.shadow,
+        })
+}
+
+/// Number of columns that fit `available` with columns at least `min` wide.
+pub fn columns_for(available: f32, min: f32, max: usize) -> usize {
+    ((available / min).floor() as usize).clamp(1, max)
+}
+
+/// Lay out `n` blocks in a responsive grid.
+pub fn grid(
+    ui: &mut Ui,
+    n: usize,
+    min_width: f32,
+    max_cols: usize,
+    mut add: impl FnMut(&mut Ui, usize),
+) {
+    let cols = columns_for(ui.available_width(), min_width, max_cols);
+    for row in 0..n.div_ceil(cols) {
+        ui.columns(cols, |c| {
+            for (k, col) in c.iter_mut().enumerate() {
+                let i = row * cols + k;
+                if i < n {
+                    add(col, i);
+                }
+            }
+        });
+        if row + 1 < n.div_ceil(cols) {
+            ui.add_space(4.0);
+        }
+    }
+}
+
+pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str) {
+    let p = palette(ui.ctx());
+    ui.label(text(title, 22.0, Weight::Bold).color(p.text));
+    if !subtitle.is_empty() {
+        ui.add_space(-4.0);
+        ui.label(text(subtitle, 13.0, Weight::Regular).color(p.muted));
+    }
 }
 
 pub fn section_title(ui: &mut Ui, title: &str) {
     let p = palette(ui.ctx());
-    ui.label(egui::RichText::new(title).size(15.0).strong().color(p.text));
-    ui.add_space(4.0);
+    ui.label(text(title, 14.5, Weight::Semibold).color(p.text));
+    ui.add_space(2.0);
 }
 
-pub fn stat_card(ui: &mut Ui, label: &str, value: &str, hint: &str, accent: Color32) {
+pub fn caption(ui: &mut Ui, s: impl Into<String>) -> Response {
     let p = palette(ui.ctx());
-    card(ui).show(ui, |ui| {
+    ui.label(text(s, 12.0, Weight::Regular).color(p.muted))
+}
+
+// ---------------------------------------------------------------------------
+// Buttons
+
+/// Frameless icon button with a hover background.
+pub fn icon_button(ui: &mut Ui, glyph: &str, tooltip: &str) -> Response {
+    let p = palette(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
+    let t = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
+    if t > 0.0 {
+        ui.painter().rect_filled(
+            rect,
+            CornerRadius::same(8),
+            p.surface_hover.gamma_multiply(t),
+        );
+    }
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        font(17.0, Weight::Regular),
+        if resp.hovered() { p.text } else { p.muted },
+    );
+    if tooltip.is_empty() {
+        resp
+    } else {
+        resp.on_hover_text(tooltip)
+    }
+}
+
+pub fn primary_button(ui: &mut Ui, label: &str) -> Response {
+    let p = palette(ui.ctx());
+    ui.add(
+        egui::Button::new(text(label, 13.5, Weight::Semibold).color(Color32::WHITE))
+            .fill(p.accent)
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(8))
+            .min_size(vec2(0.0, 32.0)),
+    )
+}
+
+pub fn danger_button(ui: &mut Ui, label: &str, enabled: bool) -> Response {
+    let p = palette(ui.ctx());
+    ui.add_enabled(
+        enabled,
+        egui::Button::new(text(label, 13.5, Weight::Semibold).color(Color32::WHITE))
+            .fill(if enabled { p.danger } else { p.faint })
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(8))
+            .min_size(vec2(0.0, 32.0)),
+    )
+}
+
+pub fn secondary_button(ui: &mut Ui, glyph: &str, label: &str) -> Response {
+    let label = if glyph.is_empty() {
+        label.to_owned()
+    } else {
+        format!("{glyph}  {label}")
+    };
+    ui.add(
+        egui::Button::new(text(label, 13.5, Weight::Medium))
+            .corner_radius(CornerRadius::same(8))
+            .min_size(vec2(0.0, 32.0)),
+    )
+}
+
+/// Segmented control. Returns the index clicked, if any.
+pub fn segmented(ui: &mut Ui, options: &[(&str, &str)], selected: usize) -> Option<usize> {
+    let p = palette(ui.ctx());
+    let item = vec2(34.0, 26.0);
+    let size = vec2(item.x * options.len() as f32 + 6.0, item.y + 6.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(9), p.border.gamma_multiply(0.6));
+    // Animated selection pill.
+    let x = ui
+        .ctx()
+        .animate_value_with_time(ui.scope_id().with("seg"), selected as f32, 0.18);
+    let pill = Rect::from_min_size(rect.min + vec2(3.0 + x * item.x, 3.0), item);
+    ui.painter().rect(
+        pill,
+        CornerRadius::same(7),
+        p.surface,
+        Stroke::new(1.0, p.border),
+        StrokeKind::Inside,
+    );
+    let mut clicked = None;
+    for (i, (glyph, tip)) in options.iter().enumerate() {
+        let r = Rect::from_min_size(rect.min + vec2(3.0 + i as f32 * item.x, 3.0), item);
+        let resp = ui
+            .interact(r, ui.scope_id().with(("seg", i)), Sense::click())
+            .on_hover_text(*tip);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            *glyph,
+            font(15.0, Weight::Regular),
+            if i == selected { p.text } else { p.muted },
+        );
+        if resp.clicked() {
+            clicked = Some(i);
+        }
+    }
+    clicked
+}
+
+pub fn chip(ui: &mut Ui, label: &str, color: Color32) -> Response {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font(11.0, Weight::Semibold), color);
+    let size = galley.size() + vec2(14.0, 6.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(255), color.gamma_multiply(0.14));
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    resp
+}
+
+/// Rounded square with a tinted background and an icon.
+pub fn icon_badge(ui: &mut Ui, glyph: &str, color: Color32, side: f32) {
+    let (r, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
+    ui.painter().rect_filled(
+        r,
+        CornerRadius::same((side * 0.28) as u8),
+        color.gamma_multiply(0.14),
+    );
+    ui.painter().text(
+        r.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        font(side * 0.5, Weight::Regular),
+        color,
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Cards
+
+pub fn stat_card(ui: &mut Ui, glyph: &str, label: &str, value: &str, hint: &str, color: Color32) {
+    let p = palette(ui.ctx());
+    card(ui).inner_margin(Margin::same(16)).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(4.0, 40.0), Sense::hover());
-            ui.painter().rect_filled(r, CornerRadius::same(2), accent);
             ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                ui.label(egui::RichText::new(label).size(12.0).color(p.muted));
-                ui.label(egui::RichText::new(value).size(22.0).strong().color(p.text));
-                if !hint.is_empty() {
-                    ui.label(egui::RichText::new(hint).size(11.5).color(p.muted));
-                }
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.label(text(label, 12.0, Weight::Medium).color(p.muted));
+                ui.label(text(value, 24.0, Weight::Semibold).color(p.text));
+                ui.label(
+                    text(
+                        if hint.is_empty() { " " } else { hint },
+                        11.5,
+                        Weight::Regular,
+                    )
+                    .color(p.faint),
+                );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                icon_badge(ui, glyph, color, 32.0);
             });
         });
     });
 }
 
-pub fn chip(ui: &mut Ui, text: &str, color: Color32) -> Response {
-    let font = FontId::proportional(11.5);
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, color);
-    let size = galley.size() + vec2(14.0, 6.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(255), color.gamma_multiply(0.15));
-    ui.painter()
-        .galley(rect.center() - galley.size() / 2.0, galley, color);
-    resp
+/// Placeholder bar shown while data loads, with a soft shimmer.
+pub fn skeleton(ui: &mut Ui, width: f32, height: f32) {
+    let p = palette(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
+    let t = ui.input(|i| i.time) as f32;
+    let phase = (t * 1.6).sin() * 0.5 + 0.5;
+    let base = p.border.lerp_to_gamma(p.surface_hover, phase);
+    ui.painter().rect_filled(rect, CornerRadius::same(6), base);
+    ui.ctx().request_repaint();
 }
+
+/// Centered illustration-less empty state.
+pub fn empty_state(ui: &mut Ui, glyph: &str, title: &str, body: &str) {
+    let p = palette(ui.ctx());
+    ui.vertical_centered(|ui| {
+        ui.add_space(28.0);
+        ui.label(text(glyph, 34.0, Weight::Regular).color(p.faint));
+        ui.add_space(4.0);
+        ui.label(text(title, 15.0, Weight::Semibold).color(p.text));
+        if !body.is_empty() {
+            ui.label(text(body, 12.5, Weight::Regular).color(p.muted));
+        }
+        ui.add_space(8.0);
+    });
+}
+
+/// Indeterminate progress bar (moving segment).
+pub fn indeterminate_bar(ui: &mut Ui, width: f32) {
+    let p = palette(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 4.0), Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(2), p.border);
+    let t = (ui.input(|i| i.time) as f32 * 0.7).fract();
+    let seg = rect.width() * 0.3;
+    let x0 = rect.left() - seg + (rect.width() + seg) * t;
+    let r = Rect::from_min_max(
+        pos2(x0.max(rect.left()), rect.top()),
+        pos2((x0 + seg).min(rect.right()), rect.bottom()),
+    );
+    if r.width() > 0.0 {
+        ui.painter().rect_filled(r, CornerRadius::same(2), p.accent);
+    }
+    ui.ctx().request_repaint();
+}
+
+// ---------------------------------------------------------------------------
+// Charts
 
 pub struct BarRow {
     pub label: String,
@@ -65,50 +300,59 @@ pub struct BarRow {
 
 /// Horizontal bars: label, proportional bar, caption. Returns the index of
 /// the clicked row, if any.
-pub fn bar_list(ui: &mut Ui, rows: &[BarRow]) -> Option<usize> {
+pub fn bar_list(ui: &mut Ui, rows: &[BarRow], clickable: bool) -> Option<usize> {
     let p = palette(ui.ctx());
     let max = rows.iter().map(|r| r.value).max().unwrap_or(1).max(1);
     let mut clicked = None;
-    let label_w = 120.0_f32.min(ui.available_width() * 0.35);
-    let caption_w = 150.0;
+    let w = ui.available_width();
+    let label_w = (w * 0.28).clamp(80.0, 150.0);
+    let caption_w = (w * 0.3).clamp(90.0, 160.0);
     for (i, row) in rows.iter().enumerate() {
-        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-        if resp.hovered() {
-            ui.painter()
-                .rect_filled(rect.expand(2.0), CornerRadius::same(6), p.surface_hover);
+        let sense = if clickable {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let (rect, resp) = ui.allocate_exact_size(vec2(w, 26.0), sense);
+        if clickable && resp.hovered() {
+            ui.painter().rect_filled(
+                rect.expand2(vec2(6.0, 1.0)),
+                CornerRadius::same(6),
+                p.surface_hover,
+            );
         }
         let painter = ui.painter_at(rect.expand(2.0));
         painter.text(
             pos2(rect.left(), rect.center().y),
             Align2::LEFT_CENTER,
             &row.label,
-            FontId::proportional(13.0),
+            font(13.0, Weight::Regular),
             p.text,
         );
         let bar_area = Rect::from_min_max(
-            pos2(rect.left() + label_w, rect.top() + 6.0),
+            pos2(rect.left() + label_w, rect.center().y - 4.0),
             pos2(
                 (rect.right() - caption_w).max(rect.left() + label_w + 10.0),
-                rect.bottom() - 6.0,
+                rect.center().y + 4.0,
             ),
         );
         painter.rect_filled(
             bar_area,
-            CornerRadius::same(6),
-            p.border.gamma_multiply(0.6),
+            CornerRadius::same(4),
+            p.border.gamma_multiply(0.7),
         );
         let frac = row.value as f32 / max as f32;
         let mut bar = bar_area;
-        bar.set_width((bar_area.width() * frac).max(if row.value > 0 { 3.0 } else { 0.0 }));
-        painter.rect_filled(bar, CornerRadius::same(6), row.color);
+        bar.set_width((bar_area.width() * frac).max(if row.value > 0 { 4.0 } else { 0.0 }));
+        painter.rect_filled(bar, CornerRadius::same(4), row.color);
         painter.text(
             pos2(rect.right(), rect.center().y),
             Align2::RIGHT_CENTER,
             &row.caption,
-            FontId::proportional(12.5),
+            font(12.0, Weight::Regular),
             p.muted,
         );
-        if resp.clicked() {
+        if clickable && resp.clicked() {
             clicked = Some(i);
         }
     }
@@ -123,55 +367,52 @@ pub fn donut(
     sub: &str,
 ) -> Option<usize> {
     let p = palette(ui.ctx());
-    let side = ui.available_width().min(220.0);
+    let side = ui.available_width().min(200.0);
     let (rect, resp) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
     let painter = ui.painter_at(rect);
     let c = rect.center();
-    let thickness = side * 0.14;
-    let radius = side / 2.0 - thickness / 2.0 - 4.0;
+    let thickness = side * 0.12;
+    let radius = side / 2.0 - thickness / 2.0 - 5.0;
     let total: u64 = slices.iter().map(|s| s.1).sum();
     if total == 0 {
         painter.circle_stroke(c, radius, Stroke::new(thickness, p.border));
         return None;
     }
+    let tau = std::f32::consts::TAU;
     let hover = resp.hover_pos().and_then(|pos| {
         let d = pos - c;
-        let dist = d.length();
-        if (dist - radius).abs() > thickness / 2.0 + 2.0 {
+        if (d.length() - radius).abs() > thickness / 2.0 + 3.0 {
             return None;
         }
         let mut a = d.y.atan2(d.x) + std::f32::consts::FRAC_PI_2;
         if a < 0.0 {
-            a += std::f32::consts::TAU;
+            a += tau;
         }
         let mut acc = 0.0;
-        for (i, s) in slices.iter().enumerate() {
-            acc += s.1 as f32 / total as f32 * std::f32::consts::TAU;
-            if a <= acc {
-                return Some(i);
-            }
-        }
-        None
+        slices.iter().position(|s| {
+            acc += s.1 as f32 / total as f32 * tau;
+            a <= acc
+        })
     });
     let mut start = -std::f32::consts::FRAC_PI_2;
-    let gap = 0.015;
+    let gap = 0.018;
     for (i, (_, v, color)) in slices.iter().enumerate() {
-        let sweep = *v as f32 / total as f32 * std::f32::consts::TAU;
+        let sweep = *v as f32 / total as f32 * tau;
         if sweep <= gap * 2.0 {
             start += sweep;
             continue;
         }
         let (a0, a1) = (start + gap, start + sweep - gap);
-        let steps = ((a1 - a0) / 0.03).ceil().max(2.0) as usize;
-        let r = if hover == Some(i) {
-            radius + 3.0
+        let steps = ((a1 - a0) / 0.025).ceil().max(2.0) as usize;
+        let grow = ui
+            .ctx()
+            .animate_bool_responsive(ui.scope_id().with(("donut", i)), hover == Some(i));
+        let r = radius + 3.0 * grow;
+        let w = thickness + 4.0 * grow;
+        let fade = if hover.is_some() && hover != Some(i) {
+            0.45
         } else {
-            radius
-        };
-        let w = if hover == Some(i) {
-            thickness + 4.0
-        } else {
-            thickness
+            1.0
         };
         let pts: Vec<_> = (0..=steps)
             .map(|k| {
@@ -179,7 +420,7 @@ pub fn donut(
                 c + vec2(a.cos(), a.sin()) * r
             })
             .collect();
-        painter.add(Shape::line(pts, Stroke::new(w, *color)));
+        painter.add(Shape::line(pts, Stroke::new(w, color.gamma_multiply(fade))));
         start += sweep;
     }
     let (title, subtitle) = match hover {
@@ -197,17 +438,33 @@ pub fn donut(
         c - vec2(0.0, 8.0),
         Align2::CENTER_CENTER,
         title,
-        FontId::proportional(20.0),
+        font(20.0, Weight::Semibold),
         p.text,
     );
     painter.text(
         c + vec2(0.0, 14.0),
         Align2::CENTER_CENTER,
         subtitle,
-        FontId::proportional(11.5),
+        font(11.5, Weight::Regular),
         p.muted,
     );
     hover
+}
+
+/// Small color legend.
+pub fn legend(ui: &mut Ui, items: &[(String, Color32)]) {
+    let p = palette(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 14.0;
+        for (label, color) in items {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let (r, _) = ui.allocate_exact_size(vec2(9.0, 9.0), Sense::hover());
+                ui.painter().rect_filled(r, CornerRadius::same(3), *color);
+                ui.label(text(label.as_str(), 11.5, Weight::Regular).color(p.muted));
+            });
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -291,7 +548,7 @@ pub enum TreemapEvent {
     Reveal(NodeId),
 }
 
-fn tile_color(tree: &Tree, id: NodeId, index: usize) -> Color32 {
+fn tile_base(tree: &Tree, id: NodeId, index: usize) -> Color32 {
     let n = tree.node(id);
     if n.is_dir {
         series_color(index)
@@ -300,12 +557,48 @@ fn tile_color(tree: &Tree, id: NodeId, index: usize) -> Color32 {
     }
 }
 
+fn tile_fill(base: Color32, dark: bool, hovered: bool) -> Color32 {
+    let c = if dark {
+        base.gamma_multiply(0.62)
+    } else {
+        base.gamma_multiply(0.9)
+    };
+    if hovered { base } else { c }
+}
+
+fn tile_label(painter: &egui::Painter, r: Rect, title: &str, size: Option<String>) {
+    if r.width() < 46.0 || r.height() < 18.0 {
+        return;
+    }
+    let tp = painter.with_clip_rect(r.shrink(3.0));
+    tp.text(
+        r.left_top() + vec2(7.0, 5.0),
+        Align2::LEFT_TOP,
+        title,
+        font(12.0, Weight::Semibold),
+        Color32::WHITE,
+    );
+    if let Some(size) = size
+        && r.height() > 34.0
+    {
+        tp.text(
+            r.left_top() + vec2(7.0, 21.0),
+            Align2::LEFT_TOP,
+            size,
+            font(11.0, Weight::Regular),
+            Color32::from_white_alpha(210),
+        );
+    }
+}
+
 /// Draw the treemap of `focus`'s children (two levels deep).
+/// `appear` in 0..=1 fades the tiles in after a focus change.
 pub fn treemap(
     ui: &mut Ui,
     tree: &Tree,
     focus: NodeId,
     selected: Option<NodeId>,
+    appear: f32,
 ) -> Option<TreemapEvent> {
     let p = palette(ui.ctx());
     let dark = ui.visuals().dark_mode;
@@ -313,6 +606,12 @@ pub fn treemap(
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, CornerRadius::same(12), p.surface);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(12),
+        Stroke::new(1.0, p.border),
+        StrokeKind::Inside,
+    );
 
     let children: Vec<NodeId> = tree
         .node(focus)
@@ -326,18 +625,20 @@ pub fn treemap(
         painter.text(
             rect.center(),
             Align2::CENTER_CENTER,
-            "Dossier vide",
-            FontId::proportional(14.0),
+            format!("{}  Dossier vide", ph::FOLDER_DASHED),
+            font(14.0, Weight::Medium),
             p.muted,
         );
         return None;
     }
+    // Grow tiles from 96 % to 100 % while fading in.
+    let area = rect.shrink(6.0);
+    let area = Rect::from_center_size(area.center(), area.size() * (0.96 + 0.04 * appear));
     let values: Vec<f64> = children.iter().map(|&c| tree.node(c).size as f64).collect();
-    let rects = squarify(&values, rect.shrink(6.0));
+    let rects = squarify(&values, area);
     let hover_pos = resp.hover_pos();
     let mut hovered: Option<NodeId> = None;
-    let font = FontId::proportional(12.0);
-    let small = FontId::proportional(10.5);
+    let alpha = appear.clamp(0.0, 1.0);
 
     for (i, (&id, r)) in children.iter().zip(&rects).enumerate() {
         if !r.is_positive() {
@@ -348,18 +649,17 @@ pub fn treemap(
             continue;
         }
         let n = tree.node(id);
-        let base = tile_color(tree, id, i);
+        let base = tile_base(tree, id, i);
         let is_hover = hover_pos.is_some_and(|pos| r.contains(pos));
-        let fill = if dark {
-            base.gamma_multiply(0.55)
-        } else {
-            base.gamma_multiply(0.85)
-        };
-        painter.rect_filled(r, CornerRadius::same(6), fill);
+        painter.rect_filled(
+            r,
+            CornerRadius::same(6),
+            tile_fill(base, dark, false).gamma_multiply(alpha),
+        );
 
-        let header = 20.0;
         let mut inner_hover = None;
-        if n.is_dir && r.width() > 80.0 && r.height() > 60.0 {
+        if n.is_dir && r.width() > 90.0 && r.height() > 70.0 {
+            let header = 36.0;
             let inner = Rect::from_min_max(
                 pos2(r.left() + 3.0, r.top() + header),
                 r.max - vec2(3.0, 3.0),
@@ -376,10 +676,10 @@ pub fn treemap(
                 if !kr.is_positive() {
                     continue;
                 }
-                let kr = kr.shrink(0.75);
+                let kr = kr.shrink(1.0);
                 let kn = tree.node(kid);
                 let col = if kn.is_dir {
-                    base.lerp_to_gamma(series_color(i + j + 1), 0.25)
+                    base.lerp_to_gamma(series_color(i + j + 1), 0.3)
                 } else {
                     category_color(kn.category)
                 };
@@ -387,21 +687,19 @@ pub fn treemap(
                 if kh {
                     inner_hover = Some(kid);
                 }
-                let c = if dark {
-                    col.gamma_multiply(if kh { 1.0 } else { 0.8 })
-                } else {
-                    col.gamma_multiply(if kh { 1.0 } else { 0.75 })
-                        .lerp_to_gamma(Color32::WHITE, if kh { 0.0 } else { 0.15 })
-                };
-                painter.rect_filled(kr, CornerRadius::same(3), c);
-                if kr.width() > 70.0 && kr.height() > 18.0 {
+                painter.rect_filled(
+                    kr,
+                    CornerRadius::same(4),
+                    tile_fill(col, dark, kh).gamma_multiply(alpha),
+                );
+                if kr.width() > 70.0 && kr.height() > 20.0 {
                     let tp = painter.with_clip_rect(kr.shrink(2.0));
                     tp.text(
-                        kr.left_top() + vec2(5.0, 3.0),
+                        kr.left_top() + vec2(6.0, 4.0),
                         Align2::LEFT_TOP,
                         &*kn.name,
-                        small.clone(),
-                        Color32::WHITE,
+                        font(10.5, Weight::Medium),
+                        Color32::from_white_alpha(235),
                     );
                 }
             }
@@ -410,7 +708,7 @@ pub fn treemap(
             painter.rect_stroke(
                 r,
                 CornerRadius::same(6),
-                Stroke::new(2.0, p.accent),
+                Stroke::new(2.0, Color32::WHITE.gamma_multiply(0.9)),
                 StrokeKind::Inside,
             );
             hovered = Some(inner_hover.unwrap_or(id));
@@ -423,30 +721,17 @@ pub fn treemap(
                 StrokeKind::Inside,
             );
         }
-        if r.width() > 50.0 && r.height() > 16.0 {
-            let tp = painter.with_clip_rect(r.shrink(3.0));
-            let label = if n.is_dir {
-                format!("📁 {}", n.name)
-            } else {
-                n.name.to_string()
-            };
-            tp.text(
-                r.left_top() + vec2(6.0, 3.0),
-                Align2::LEFT_TOP,
-                label,
-                font.clone(),
-                Color32::WHITE,
-            );
-            if r.width() > 110.0 {
-                tp.text(
-                    r.right_top() + vec2(-6.0, 4.0),
-                    Align2::RIGHT_TOP,
-                    util::size(n.size),
-                    small.clone(),
-                    Color32::from_white_alpha(200),
-                );
-            }
-        }
+        let title = if n.is_dir {
+            format!("{}  {}", ph::FOLDER_SIMPLE, n.name)
+        } else {
+            n.name.to_string()
+        };
+        tile_label(
+            &painter,
+            r,
+            &title,
+            (r.width() > 80.0).then(|| util::size(n.size)),
+        );
     }
 
     let mut event = None;
@@ -454,35 +739,55 @@ pub fn treemap(
         let n = tree.node(h);
         let total = tree.node(focus).size.max(1);
         resp.clone().on_hover_ui_at_pointer(|ui| {
-            ui.label(egui::RichText::new(&*n.name).strong());
-            ui.label(format!(
-                "{} · {:.1} % du dossier",
-                util::size(n.size),
-                n.size as f64 * 100.0 / total as f64
+            ui.set_max_width(320.0);
+            let p = palette(ui.ctx());
+            ui.horizontal(|ui| {
+                let glyph = if n.is_dir {
+                    ph::FOLDER_SIMPLE
+                } else {
+                    icons::category(n.category)
+                };
+                ui.label(text(glyph, 15.0, Weight::Regular).color(p.muted));
+                ui.label(text(&*n.name, 13.5, Weight::Semibold));
+            });
+            ui.label(text(
+                format!(
+                    "{} · {:.1} % de ce dossier",
+                    util::size(n.size),
+                    n.size as f64 * 100.0 / total as f64
+                ),
+                12.5,
+                Weight::Regular,
             ));
             if n.is_dir {
-                ui.label(format!("{} fichiers", util::count(n.files)));
+                caption(
+                    ui,
+                    format!(
+                        "{} fichiers · modifié le {}",
+                        util::count(n.files),
+                        util::date(n.mtime)
+                    ),
+                );
             } else {
-                ui.label(format!(
-                    "{} · modifié le {}",
-                    n.category.label(),
-                    util::date(n.mtime)
-                ));
+                caption(
+                    ui,
+                    format!(
+                        "{} · modifié le {}",
+                        n.category.label(),
+                        util::date(n.mtime)
+                    ),
+                );
             }
-            ui.label(
-                egui::RichText::new("Clic : ouvrir · clic droit : révéler")
-                    .small()
-                    .weak(),
-            );
+            ui.add_space(2.0);
+            caption(ui, "Clic : ouvrir · clic droit : révéler dans le Finder");
         });
         if resp.clicked() {
-            // Zoom into the top-level tile that contains the hovered node.
             let top = tree
                 .ancestry(h)
                 .into_iter()
                 .find(|&a| tree.node(a).parent == Some(focus))
                 .unwrap_or(h);
-            event = Some(if tree.node(top).is_dir && tree.node(h).is_dir {
+            event = Some(if tree.node(h).is_dir {
                 TreemapEvent::Focus(h)
             } else if tree.node(top).is_dir {
                 TreemapEvent::Focus(top)
@@ -494,6 +799,15 @@ pub fn treemap(
         }
     }
     event
+}
+
+pub fn severity_color(s: crate::suggest::Severity, p: &Palette) -> Color32 {
+    use crate::suggest::Severity;
+    match s {
+        Severity::High => p.danger,
+        Severity::Medium => p.warn,
+        Severity::Low => p.good,
+    }
 }
 
 #[cfg(test)]
@@ -510,7 +824,13 @@ mod tests {
         for r in &rects {
             assert!(rect.expand(0.01).contains_rect(*r));
         }
-        // Area is proportional to the value.
         assert!((rects[0].area() / rects[6].area() - 6.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn responsive_columns() {
+        assert_eq!(columns_for(1200.0, 220.0, 5), 5);
+        assert_eq!(columns_for(700.0, 220.0, 5), 3);
+        assert_eq!(columns_for(100.0, 220.0, 5), 1);
     }
 }

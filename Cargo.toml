@@ -6,11 +6,18 @@ description = "Analyseur d'espace disque rapide et multiplateforme, avec suggest
 repository = "https://github.com/florent-haffner/Strata"
 readme = "README.md"
 
+# The executable carries the product name: it is what macOS shows in the
+# menu bar and the Dock when Strata runs outside its .app bundle.
+[[bin]]
+name = "Strata"
+path = "src/main.rs"
+
 [dependencies]
 chrono = "0.4.45"
 crossbeam-channel = "0.5.17"
 eframe = "0.37.0"
 egui = "0.37"
+egui-pop-phosphor = "0.15"
 egui_extras = "0.37.0"
 open = "5.4.5"
 png = "0.18"

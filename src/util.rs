@@ -46,7 +46,7 @@ pub fn age(seconds: i64) -> String {
     } else if s < 2 * YEAR {
         format!("{} mois", s / (30 * DAY))
     } else {
-        format!("{:.1} ans", s as f64 / YEAR as f64)
+        format!("{:.1} ans", s as f64 / YEAR as f64).replace('.', ",")
     }
 }
 
@@ -112,6 +112,6 @@ mod tests {
         assert_eq!(size(88_800_000_000), "88,8\u{a0}Go");
         assert_eq!(size(367_000_000), "367\u{a0}Mo");
         assert_eq!(age(3 * DAY), "3 j");
-        assert_eq!(age(3 * YEAR), "3.0 ans");
+        assert_eq!(age(3 * YEAR), "3,0 ans");
     }
 }

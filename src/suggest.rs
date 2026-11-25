@@ -32,23 +32,6 @@ pub enum Kind {
     Empty,
 }
 
-impl Kind {
-    pub fn icon(self) -> &'static str {
-        match self {
-            Kind::CompressVideo => "🎬",
-            Kind::Duplicates => "👯",
-            Kind::BuildArtifacts => "🧱",
-            Kind::Forgotten => "🕸",
-            Kind::Outliers => "📈",
-            Kind::Installers => "💿",
-            Kind::UncompressedMedia => "🎚",
-            Kind::LargeLogs => "📜",
-            Kind::TempFiles => "🧹",
-            Kind::Empty => "🫙",
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
     Low,

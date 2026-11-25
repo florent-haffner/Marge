@@ -9,7 +9,7 @@ space := $(empty) $(empty)
 export PATH := $(subst $(space),:,$(RUST_BIN)):$(PATH)
 
 CARGO   ?= $(firstword $(wildcard $(addsuffix /cargo,$(RUST_BIN))) cargo)
-APP     := strata
+APP     := Strata
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 TARGET  ?=
 DIR     ?=
@@ -89,8 +89,12 @@ universal-macos: ## Binaire macOS universel (Apple Silicon + Intel)
 # Signature ad hoc (sans identité Apple) : le paquet reste cohérent pour Gatekeeper sur Apple Silicon.
 app-macos: $(MAC_DEP) ## Paquet dist/Strata.app (UNIVERSAL=1 pour Apple Silicon + Intel)
 	@rm -rf $(DIST)/Strata.app && mkdir -p $(DIST)/Strata.app/Contents/MacOS
+	@mkdir -p $(DIST)/Strata.app/Contents/Resources
 	cp $(MAC_BIN) $(DIST)/Strata.app/Contents/MacOS/$(APP)
 	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(DIST)/Strata.app/Contents/Info.plist
+	@rm -rf $(DIST)/Strata.iconset && $(MAC_BIN) --export-iconset $(DIST)/Strata.iconset
+	iconutil -c icns -o $(DIST)/Strata.app/Contents/Resources/Strata.icns $(DIST)/Strata.iconset
+	@rm -rf $(DIST)/Strata.iconset
 	codesign --force --deep --sign - $(DIST)/Strata.app
 	@echo "→ $(DIST)/Strata.app (glisse-le dans /Applications)"
 

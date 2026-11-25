@@ -1,7 +1,7 @@
 //! Light and dark palettes. egui follows the OS theme (`ThemePreference::System`)
 //! and switches between the two visuals defined here.
 
-use egui::{Color32, CornerRadius, FontFamily, FontId, Stroke, TextStyle, Theme, Visuals};
+use egui::{Color32, CornerRadius, FontFamily, FontId, Shadow, Stroke, TextStyle, Theme, Visuals};
 
 use crate::model::Category;
 
@@ -16,39 +16,45 @@ pub struct Palette {
     pub border: Color32,
     pub text: Color32,
     pub muted: Color32,
+    pub faint: Color32,
     pub good: Color32,
     pub warn: Color32,
     pub danger: Color32,
+    pub shadow: Color32,
 }
 
 pub const LIGHT: Palette = Palette {
-    accent: Color32::from_rgb(91, 76, 230),
-    accent_soft: Color32::from_rgb(234, 231, 255),
-    bg: Color32::from_rgb(246, 247, 251),
-    sidebar: Color32::from_rgb(238, 240, 246),
+    accent: Color32::from_rgb(88, 76, 232),
+    accent_soft: Color32::from_rgb(236, 234, 255),
+    bg: Color32::from_rgb(248, 248, 251),
+    sidebar: Color32::from_rgb(241, 241, 246),
     surface: Color32::from_rgb(255, 255, 255),
-    surface_hover: Color32::from_rgb(243, 243, 250),
-    border: Color32::from_rgb(226, 228, 238),
-    text: Color32::from_rgb(28, 30, 41),
-    muted: Color32::from_rgb(110, 115, 135),
-    good: Color32::from_rgb(30, 160, 110),
-    warn: Color32::from_rgb(219, 140, 20),
-    danger: Color32::from_rgb(220, 70, 80),
+    surface_hover: Color32::from_rgb(244, 244, 249),
+    border: Color32::from_rgb(229, 229, 237),
+    text: Color32::from_rgb(24, 24, 32),
+    muted: Color32::from_rgb(104, 106, 122),
+    faint: Color32::from_rgb(150, 152, 168),
+    good: Color32::from_rgb(22, 150, 100),
+    warn: Color32::from_rgb(205, 125, 10),
+    danger: Color32::from_rgb(214, 60, 72),
+    shadow: Color32::from_black_alpha(14),
 };
 
 pub const DARK: Palette = Palette {
-    accent: Color32::from_rgb(142, 128, 255),
-    accent_soft: Color32::from_rgb(45, 40, 82),
-    bg: Color32::from_rgb(17, 18, 24),
-    sidebar: Color32::from_rgb(22, 23, 31),
-    surface: Color32::from_rgb(28, 30, 40),
-    surface_hover: Color32::from_rgb(36, 38, 51),
-    border: Color32::from_rgb(44, 47, 62),
-    text: Color32::from_rgb(232, 233, 240),
-    muted: Color32::from_rgb(142, 147, 168),
-    good: Color32::from_rgb(70, 200, 140),
+    accent: Color32::from_rgb(140, 128, 255),
+    accent_soft: Color32::from_rgb(42, 38, 78),
+    bg: Color32::from_rgb(16, 16, 21),
+    sidebar: Color32::from_rgb(21, 21, 27),
+    surface: Color32::from_rgb(26, 26, 34),
+    surface_hover: Color32::from_rgb(34, 34, 44),
+    border: Color32::from_rgb(40, 40, 52),
+    text: Color32::from_rgb(236, 236, 242),
+    muted: Color32::from_rgb(150, 152, 170),
+    faint: Color32::from_rgb(100, 102, 120),
+    good: Color32::from_rgb(72, 200, 140),
     warn: Color32::from_rgb(240, 175, 60),
-    danger: Color32::from_rgb(240, 100, 110),
+    danger: Color32::from_rgb(242, 100, 112),
+    shadow: Color32::from_black_alpha(60),
 };
 
 pub fn palette(ctx: &egui::Context) -> Palette {
@@ -61,28 +67,28 @@ pub fn palette(ctx: &egui::Context) -> Palette {
 pub fn category_color(cat: Category) -> Color32 {
     match cat {
         Category::Video => Color32::from_rgb(124, 92, 255),
-        Category::Image => Color32::from_rgb(38, 180, 165),
-        Category::Audio => Color32::from_rgb(242, 153, 74),
-        Category::Document => Color32::from_rgb(47, 128, 237),
-        Category::Archive => Color32::from_rgb(235, 87, 120),
-        Category::Code => Color32::from_rgb(56, 176, 96),
-        Category::Application => Color32::from_rgb(224, 179, 65),
-        Category::System => Color32::from_rgb(130, 138, 153),
-        Category::Other => Color32::from_rgb(170, 176, 190),
+        Category::Image => Color32::from_rgb(32, 176, 160),
+        Category::Audio => Color32::from_rgb(240, 150, 70),
+        Category::Document => Color32::from_rgb(52, 130, 240),
+        Category::Archive => Color32::from_rgb(232, 86, 120),
+        Category::Code => Color32::from_rgb(52, 172, 96),
+        Category::Application => Color32::from_rgb(220, 176, 60),
+        Category::System => Color32::from_rgb(128, 136, 152),
+        Category::Other => Color32::from_rgb(168, 174, 188),
     }
 }
 
 /// A pleasant color for the n-th directory tile.
 pub fn series_color(i: usize) -> Color32 {
     const SERIES: [Color32; 8] = [
-        Color32::from_rgb(110, 95, 240),
-        Color32::from_rgb(38, 170, 200),
-        Color32::from_rgb(60, 180, 120),
-        Color32::from_rgb(235, 140, 70),
-        Color32::from_rgb(220, 90, 140),
-        Color32::from_rgb(150, 110, 230),
-        Color32::from_rgb(70, 140, 235),
-        Color32::from_rgb(200, 170, 60),
+        Color32::from_rgb(108, 94, 240),
+        Color32::from_rgb(36, 166, 200),
+        Color32::from_rgb(56, 176, 118),
+        Color32::from_rgb(232, 138, 68),
+        Color32::from_rgb(218, 88, 140),
+        Color32::from_rgb(148, 108, 228),
+        Color32::from_rgb(66, 138, 232),
+        Color32::from_rgb(196, 166, 56),
     ];
     SERIES[i % SERIES.len()]
 }
@@ -98,13 +104,26 @@ fn visuals(p: &Palette, dark: bool) -> Visuals {
     v.window_fill = p.surface;
     v.window_stroke = Stroke::new(1.0, p.border);
     v.window_corner_radius = CornerRadius::same(14);
+    v.window_shadow = Shadow {
+        offset: [0, 12],
+        blur: 40,
+        spread: 0,
+        color: p.shadow.gamma_multiply(2.0),
+    };
+    v.popup_shadow = Shadow {
+        offset: [0, 6],
+        blur: 20,
+        spread: 0,
+        color: p.shadow.gamma_multiply(1.5),
+    };
     v.menu_corner_radius = CornerRadius::same(10);
     v.extreme_bg_color = if dark { p.sidebar } else { p.surface };
     v.faint_bg_color = p.surface_hover;
     v.code_bg_color = p.surface_hover;
     v.hyperlink_color = p.accent;
-    v.selection.bg_fill = p.accent.gamma_multiply(if dark { 0.55 } else { 0.25 });
+    v.selection.bg_fill = p.accent.gamma_multiply(if dark { 0.55 } else { 0.22 });
     v.selection.stroke = Stroke::new(1.0, p.accent);
+    v.weak_text_color = Some(p.muted);
 
     let w = &mut v.widgets;
     w.noninteractive.bg_fill = p.surface;
@@ -113,24 +132,24 @@ fn visuals(p: &Palette, dark: bool) -> Visuals {
     w.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
     w.noninteractive.corner_radius = r;
 
-    w.inactive.bg_fill = p.surface_hover;
-    w.inactive.weak_bg_fill = p.surface_hover;
+    w.inactive.bg_fill = p.surface;
+    w.inactive.weak_bg_fill = p.surface;
     w.inactive.bg_stroke = Stroke::new(1.0, p.border);
     w.inactive.fg_stroke = Stroke::new(1.0, p.text);
     w.inactive.corner_radius = r;
 
-    w.hovered.bg_fill = p.accent_soft;
-    w.hovered.weak_bg_fill = p.accent_soft;
-    w.hovered.bg_stroke = Stroke::new(1.0, p.accent);
-    w.hovered.fg_stroke = Stroke::new(1.5, p.text);
+    w.hovered.bg_fill = p.surface_hover;
+    w.hovered.weak_bg_fill = p.surface_hover;
+    w.hovered.bg_stroke = Stroke::new(1.0, p.border.lerp_to_gamma(p.muted, 0.35));
+    w.hovered.fg_stroke = Stroke::new(1.0, p.text);
     w.hovered.corner_radius = r;
     w.hovered.expansion = 0.0;
 
-    w.active.bg_fill = p.accent;
-    w.active.weak_bg_fill = p.accent;
+    w.active.bg_fill = p.accent_soft;
+    w.active.weak_bg_fill = p.accent_soft;
     w.active.bg_stroke = Stroke::new(1.0, p.accent);
     // Also used for strong text: must stay readable on the panel background.
-    w.active.fg_stroke = Stroke::new(1.5, p.text);
+    w.active.fg_stroke = Stroke::new(1.0, p.text);
     w.active.corner_radius = r;
     w.active.expansion = 0.0;
 
@@ -145,16 +164,17 @@ pub fn install(ctx: &egui::Context) {
         ctx.style_mut_of(theme, |s| {
             s.spacing.item_spacing = egui::vec2(8.0, 8.0);
             s.spacing.button_padding = egui::vec2(12.0, 6.0);
-            s.spacing.interact_size.y = 28.0;
+            s.spacing.interact_size.y = 30.0;
+            s.spacing.menu_margin = egui::Margin::same(6);
             s.text_styles = [
                 (
                     TextStyle::Heading,
-                    FontId::new(24.0, FontFamily::Proportional),
+                    FontId::new(22.0, FontFamily::Proportional),
                 ),
-                (TextStyle::Body, FontId::new(14.0, FontFamily::Proportional)),
+                (TextStyle::Body, FontId::new(13.5, FontFamily::Proportional)),
                 (
                     TextStyle::Button,
-                    FontId::new(14.0, FontFamily::Proportional),
+                    FontId::new(13.5, FontFamily::Proportional),
                 ),
                 (
                     TextStyle::Small,
@@ -162,10 +182,11 @@ pub fn install(ctx: &egui::Context) {
                 ),
                 (
                     TextStyle::Monospace,
-                    FontId::new(13.0, FontFamily::Monospace),
+                    FontId::new(12.5, FontFamily::Monospace),
                 ),
             ]
             .into();
+            s.animation_time = 0.18;
         });
     }
     ctx.set_theme(egui::ThemePreference::System);

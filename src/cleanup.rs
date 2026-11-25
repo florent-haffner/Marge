@@ -31,7 +31,8 @@ impl Group {
 pub struct Target {
     pub group: Group,
     pub label: String,
-    pub icon: &'static str,
+    /// Stable identifier, mapped to an icon by the UI.
+    pub id: &'static str,
     pub paths: Vec<PathBuf>,
     pub size: u64,
     pub files: u64,
@@ -90,7 +91,7 @@ fn candidates() -> Vec<(
         out.push((
             Group::Trash,
             "Corbeille",
-            "🗑",
+            "trash",
             vec![j(&[".Trash"])],
             "Suppression définitive du contenu de la corbeille.",
         ));
@@ -98,63 +99,63 @@ fn candidates() -> Vec<(
         out.push((
             Group::Browser,
             "Google Chrome",
-            "🌐",
+            "browser",
             vec![c("Google/Chrome")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Safari",
-            "🧭",
+            "safari",
             vec![c("com.apple.Safari"), c("com.apple.WebKit.Networking")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Firefox",
-            "🦊",
+            "firefox",
             vec![c("Firefox/Profiles")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Microsoft Edge",
-            "🌐",
+            "browser",
             vec![c("Microsoft Edge")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Brave",
-            "🦁",
+            "brave",
             vec![c("BraveSoftware")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Arc",
-            "🌈",
+            "arc",
             vec![c("Arc"), c("company.thebrowser.Browser")],
             browser_note,
         ));
         out.push((
             Group::Developer,
             "Homebrew",
-            "🍺",
+            "homebrew",
             vec![c("Homebrew")],
             "Téléchargements de bouteilles déjà installées (brew cleanup fait pareil).",
         ));
         out.push((
             Group::Developer,
             "pip / uv",
-            "🐍",
+            "python",
             vec![c("pip"), c("uv")],
             "Paquets Python téléchargés, re-téléchargés au besoin.",
         ));
         out.push((
             Group::Developer,
             "Xcode DerivedData",
-            "🔨",
+            "xcode",
             vec![j(&["Library", "Developer", "Xcode", "DerivedData"])],
             "Builds intermédiaires Xcode, régénérés à la prochaine compilation.",
         ));
@@ -172,7 +173,7 @@ fn candidates() -> Vec<(
         out.push((
             Group::Browser,
             "Google Chrome",
-            "🌐",
+            "browser",
             vec![
                 l(&["Google", "Chrome", "User Data", "Default", "Cache"]),
                 l(&["Google", "Chrome", "User Data", "Default", "Code Cache"]),
@@ -182,7 +183,7 @@ fn candidates() -> Vec<(
         out.push((
             Group::Browser,
             "Microsoft Edge",
-            "🌐",
+            "browser",
             vec![
                 l(&["Microsoft", "Edge", "User Data", "Default", "Cache"]),
                 l(&["Microsoft", "Edge", "User Data", "Default", "Code Cache"]),
@@ -192,7 +193,7 @@ fn candidates() -> Vec<(
         out.push((
             Group::Browser,
             "Brave",
-            "🦁",
+            "brave",
             vec![l(&[
                 "BraveSoftware",
                 "Brave-Browser",
@@ -205,21 +206,21 @@ fn candidates() -> Vec<(
         out.push((
             Group::Browser,
             "Firefox",
-            "🦊",
+            "firefox",
             vec![l(&["Mozilla", "Firefox", "Profiles"])],
             browser_note,
         ));
         out.push((
             Group::Developer,
             "Fichiers temporaires",
-            "🧹",
+            "temp",
             vec![l(&["Temp"])],
             "Dossier TEMP de l'utilisateur ; les fichiers en cours d'utilisation sont ignorés.",
         ));
         out.push((
             Group::Developer,
             "pip",
-            "🐍",
+            "python",
             vec![l(&["pip", "Cache"])],
             "Paquets Python téléchargés.",
         ));
@@ -231,7 +232,7 @@ fn candidates() -> Vec<(
         out.push((
             Group::Trash,
             "Corbeille",
-            "🗑",
+            "trash",
             vec![
                 j(&[".local", "share", "Trash", "files"]),
                 j(&[".local", "share", "Trash", "info"]),
@@ -241,42 +242,42 @@ fn candidates() -> Vec<(
         out.push((
             Group::Browser,
             "Google Chrome / Chromium",
-            "🌐",
+            "browser",
             vec![c("google-chrome"), c("chromium")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Firefox",
-            "🦊",
+            "firefox",
             vec![c("mozilla/firefox")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Brave",
-            "🦁",
+            "brave",
             vec![c("BraveSoftware")],
             browser_note,
         ));
         out.push((
             Group::Browser,
             "Microsoft Edge",
-            "🌐",
+            "browser",
             vec![c("microsoft-edge")],
             browser_note,
         ));
         out.push((
             Group::Developer,
             "pip / uv",
-            "🐍",
+            "python",
             vec![c("pip"), c("uv")],
             "Paquets Python téléchargés.",
         ));
         out.push((
             Group::Developer,
             "Miniatures",
-            "🖼",
+            "thumbnails",
             vec![c("thumbnails")],
             "Vignettes d'images, recréées à l'affichage.",
         ));
@@ -284,14 +285,14 @@ fn candidates() -> Vec<(
     out.push((
         Group::Developer,
         "npm",
-        "📦",
+        "npm",
         vec![j(&[".npm", "_cacache"])],
         "Cache de paquets npm (npm cache clean fait pareil).",
     ));
     out.push((
         Group::Developer,
         "Cargo (registre)",
-        "🦀",
+        "cargo",
         vec![j(&[".cargo", "registry", "cache"])],
         "Archives .crate téléchargées, re-téléchargées au besoin.",
     ));
@@ -301,7 +302,7 @@ fn candidates() -> Vec<(
 /// Find existing targets and measure them. Slow-ish: call off the UI thread.
 pub fn discover() -> Vec<Target> {
     let mut out = Vec::new();
-    for (group, label, icon, paths, note) in candidates() {
+    for (group, label, id, paths, note) in candidates() {
         let existing: Vec<PathBuf> = paths
             .into_iter()
             .filter(|p| p.exists() && crate::safety::cache_root_allowed(p))
@@ -322,7 +323,7 @@ pub fn discover() -> Vec<Target> {
         out.push(Target {
             group,
             label: label.into(),
-            icon,
+            id,
             paths: existing,
             size,
             files,
@@ -337,7 +338,7 @@ pub fn discover() -> Vec<Target> {
             Target {
                 group: Group::Trash,
                 label: "Corbeille".into(),
-                icon: "🗑",
+                id: "trash",
                 paths: Vec::new(),
                 size: 0,
                 files: items.len() as u64,
@@ -399,7 +400,7 @@ mod tests {
         let t = Target {
             group: Group::Developer,
             label: "test".into(),
-            icon: "",
+            id: "",
             paths: vec![root.clone()],
             size: 1024,
             files: 2,

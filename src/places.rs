@@ -2,11 +2,23 @@
 
 use std::path::PathBuf;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaceKind {
+    Home,
+    Downloads,
+    Documents,
+    Desktop,
+    Movies,
+    Pictures,
+    Disk,
+    Network,
+}
+
 #[derive(Debug, Clone)]
 pub struct Place {
     pub label: String,
     pub path: PathBuf,
-    pub icon: &'static str,
+    pub kind: PlaceKind,
     pub network: bool,
 }
 
@@ -66,7 +78,7 @@ pub fn network_mounts() -> Vec<PathBuf> {
 }
 
 #[cfg_attr(windows, allow(dead_code))]
-fn push_children(out: &mut Vec<Place>, dir: &str, icon: &'static str, net: &[PathBuf]) {
+fn push_children(out: &mut Vec<Place>, dir: &str, net: &[PathBuf]) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
@@ -94,7 +106,11 @@ fn push_children(out: &mut Vec<Place>, dir: &str, icon: &'static str, net: &[Pat
         out.push(Place {
             label: e.file_name().to_string_lossy().into_owned(),
             path,
-            icon: if network { "🌐" } else { icon },
+            kind: if network {
+                PlaceKind::Network
+            } else {
+                PlaceKind::Disk
+            },
             network,
         });
     }
@@ -107,23 +123,23 @@ pub fn discover() -> Vec<Place> {
         out.push(Place {
             label: "Dossier personnel".into(),
             path: h.clone(),
-            icon: "🏠",
+            kind: PlaceKind::Home,
             network: false,
         });
-        for (sub, label, icon) in [
-            ("Downloads", "Téléchargements", "⬇"),
-            ("Documents", "Documents", "📄"),
-            ("Desktop", "Bureau", "🖥"),
-            ("Movies", "Vidéos", "🎬"),
-            ("Videos", "Vidéos", "🎬"),
-            ("Pictures", "Images", "🖼"),
+        for (sub, label, kind) in [
+            ("Downloads", "Téléchargements", PlaceKind::Downloads),
+            ("Documents", "Documents", PlaceKind::Documents),
+            ("Desktop", "Bureau", PlaceKind::Desktop),
+            ("Movies", "Vidéos", PlaceKind::Movies),
+            ("Videos", "Vidéos", PlaceKind::Movies),
+            ("Pictures", "Images", PlaceKind::Pictures),
         ] {
             let p = h.join(sub);
             if p.is_dir() && !out.iter().any(|x: &Place| x.label == label) {
                 out.push(Place {
                     label: label.into(),
                     path: p,
-                    icon,
+                    kind,
                     network: false,
                 });
             }
@@ -137,7 +153,7 @@ pub fn discover() -> Vec<Place> {
             out.push(Place {
                 label: format!("Disque {}:", letter as char),
                 path: p,
-                icon: "💽",
+                kind: PlaceKind::Disk,
                 network: false,
             });
         }
@@ -147,15 +163,15 @@ pub fn discover() -> Vec<Place> {
         out.push(Place {
             label: "Disque système (/)".into(),
             path: PathBuf::from("/"),
-            icon: "💽",
+            kind: PlaceKind::Disk,
             network: false,
         });
-        push_children(&mut out, "/Volumes", "💽", &net);
-        push_children(&mut out, "/mnt", "💽", &net);
-        push_children(&mut out, "/media", "💽", &net);
+        push_children(&mut out, "/Volumes", &net);
+        push_children(&mut out, "/mnt", &net);
+        push_children(&mut out, "/media", &net);
         if let Ok(user) = std::env::var("USER") {
-            push_children(&mut out, &format!("/media/{user}"), "💽", &net);
-            push_children(&mut out, &format!("/run/media/{user}"), "💽", &net);
+            push_children(&mut out, &format!("/media/{user}"), &net);
+            push_children(&mut out, &format!("/run/media/{user}"), &net);
         }
     }
     // Network mounts outside the usual folders (e.g. ~/mnt/nas).
@@ -167,7 +183,7 @@ pub fn discover() -> Vec<Place> {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| mp.display().to_string()),
                 path: mp,
-                icon: "🌐",
+                kind: PlaceKind::Network,
                 network: true,
             });
         }

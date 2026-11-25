@@ -1,4 +1,6 @@
 pub mod app;
+pub mod fonts;
+pub mod icons;
 pub mod theme;
 pub mod views;
 pub mod widgets;

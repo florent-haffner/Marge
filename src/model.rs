@@ -50,20 +50,6 @@ impl Category {
         }
     }
 
-    pub fn icon(self) -> &'static str {
-        match self {
-            Category::Video => "🎬",
-            Category::Image => "🖼",
-            Category::Audio => "🎵",
-            Category::Document => "📄",
-            Category::Archive => "📦",
-            Category::Code => "💻",
-            Category::Application => "⚙",
-            Category::System => "🔧",
-            Category::Other => "❔",
-        }
-    }
-
     pub fn from_extension(ext: Option<&str>) -> Category {
         let Some(ext) = ext else {
             return Category::Other;
