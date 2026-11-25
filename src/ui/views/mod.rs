@@ -1,4 +1,8 @@
-//! The five main views, one module each, as `impl StrataApp` blocks.
+//! The six main views, one module each, as `impl StrataApp` blocks.
+//!
+//! Sub-parts of a view are plain functions that return what the user asked
+//! for (a [`Nav`] request, a selection…) instead of mutating captured state:
+//! the view applies it once drawing is done.
 
 mod apps;
 mod cleanup;
@@ -9,6 +13,37 @@ mod suggestions;
 
 pub use files::FileFilter;
 
+use crate::model::NodeId;
+use crate::ui::app::{StrataApp, View};
+
+/// A request to go to another view, raised by a click.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Nav {
+    /// Show the file table with this filter.
+    Files(FileFilter),
+    /// Open this folder in the explorer.
+    Explore(NodeId),
+    /// Show the suggestions.
+    Suggestions,
+}
+
+impl StrataApp {
+    /// Apply a navigation request.
+    pub fn navigate(&mut self, nav: Nav) {
+        match nav {
+            Nav::Files(filter) => {
+                self.filter = filter;
+                self.set_view(View::Files);
+            }
+            Nav::Explore(id) => {
+                self.set_focus(id);
+                self.set_view(View::Explorer);
+            }
+            Nav::Suggestions => self.set_view(View::Suggestions),
+        }
+    }
+}
+
 /// Shorten a label to `max` characters with an ellipsis.
 pub(crate) fn ellipsize(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
@@ -16,5 +51,17 @@ pub(crate) fn ellipsize(s: &str, max: usize) -> String {
     } else {
         let cut: String = s.chars().take(max.saturating_sub(1)).collect();
         format!("{cut}…")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ellipsize;
+
+    #[test]
+    fn ellipsize_keeps_short_labels() {
+        assert_eq!(ellipsize("court", 10), "court");
+        assert_eq!(ellipsize("un très long nom", 8), "un très…");
+        assert_eq!(ellipsize("", 0), "");
     }
 }

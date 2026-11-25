@@ -1,387 +1,397 @@
 //! Overview: key figures and distributions of the focused folder.
+//!
+//! Each card is a function returning the [`Nav`] request raised by a click.
 
-use egui::{Align, CornerRadius, Layout, Ui, vec2};
+use egui::{Align, Color32, Layout, Ui, vec2};
 
-use super::FileFilter;
-use super::ellipsize;
-use crate::model::{Category, ROOT};
-use crate::stats::DAY;
-use crate::ui::app::{StrataApp, View};
+use super::{FileFilter, Nav, ellipsize};
+use crate::model::{Category, ROOT, Tree};
+use crate::stats::{Bucket, DAY, Stats};
+use crate::suggest::Suggestion;
+use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
-use crate::ui::theme::{category_color, palette, series_color, severity_color};
+use crate::ui::theme::{Palette, category_color, palette, series_color, severity_color};
 use crate::ui::widgets::{
-    BarRow, bar_list, caption, card, donut, grid, list_row, section_title, skeleton, stat_card,
+    BarRow, ValueRow, bar_list, caption, card, donut, grid, section_title, skeleton, stat_card,
+    value_row,
 };
 use crate::util;
+
+/// Minimum idle days of each age bucket (see `stats::AGE_BUCKETS`).
+const AGE_FILTER_DAYS: [u32; 6] = [0, 30, 182, 365, 730, 1825];
+/// Minimum size in MB of each size bucket (see `stats::SIZE_BUCKETS`).
+const SIZE_FILTER_MB: [u32; 7] = [0, 0, 1, 10, 100, 1000, 10_000];
+/// Rows shown in the "heaviest" cards.
+const TOP_ROWS: usize = 7;
+
+/// One of the key figures at the top of the overview.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Figure {
+    pub glyph: &'static str,
+    pub label: &'static str,
+    pub value: String,
+    pub hint: String,
+    pub color: Color32,
+}
+
+/// Key figures of a folder; `recoverable` is `None` while suggestions load.
+pub(crate) fn key_figures(stats: &Stats, recoverable: Option<u64>, p: &Palette) -> [Figure; 5] {
+    let average = stats.total_size.checked_div(stats.files).unwrap_or(0);
+    [
+        Figure {
+            glyph: ph::HARD_DRIVES,
+            label: "Taille totale",
+            value: util::size(stats.total_size),
+            hint: format!("{} dossiers", util::count(stats.dirs)),
+            color: p.accent,
+        },
+        Figure {
+            glyph: ph::FILES,
+            label: "Fichiers",
+            value: util::count(stats.files),
+            hint: format!("{} en moyenne", util::size(average)),
+            color: series_color(1),
+        },
+        Figure {
+            glyph: ph::CLOCK,
+            label: "Âge médian",
+            value: util::age(stats.median_age_days * DAY),
+            hint: "pondéré par la taille".into(),
+            color: series_color(3),
+        },
+        Figure {
+            glyph: ph::TIMER,
+            label: "Données dormantes",
+            value: format!("{:.0} %", stats.stale_ratio * 100.0),
+            hint: "inchangées depuis 1 an".into(),
+            color: if stats.stale_ratio > 0.5 {
+                p.warn
+            } else {
+                p.good
+            },
+        },
+        Figure {
+            glyph: ph::SPARKLE,
+            label: "Récupérable",
+            value: recoverable.map_or_else(|| "…".into(), util::size),
+            hint: "selon les suggestions".into(),
+            color: p.good,
+        },
+    ]
+}
+
+/// File filter for a click on the n-th age bucket.
+pub(crate) fn age_filter(bucket: usize) -> FileFilter {
+    FileFilter {
+        older_than_days: AGE_FILTER_DAYS.get(bucket).copied().unwrap_or(0),
+        ..Default::default()
+    }
+}
+
+/// File filter for a click on the n-th size bucket.
+pub(crate) fn size_filter(bucket: usize) -> FileFilter {
+    FileFilter {
+        min_mb: SIZE_FILTER_MB.get(bucket).copied().unwrap_or(0),
+        ..Default::default()
+    }
+}
+
+fn bucket_rows(buckets: &[Bucket], color: impl Fn(usize) -> Color32) -> Vec<BarRow> {
+    buckets
+        .iter()
+        .enumerate()
+        .map(|(i, b)| BarRow {
+            label: b.label.into(),
+            value: b.size,
+            caption: format!("{} · {}", util::size(b.size), util::count(b.count)),
+            color: color(i),
+        })
+        .collect()
+}
 
 impl StrataApp {
     pub fn overview(&mut self, ui: &mut Ui) {
         let Some(tree) = self.tree.clone() else {
             return;
         };
-        let p = palette(ui.ctx());
         let Some(stats) = self.stats().cloned() else {
             return;
         };
-        let mut focus_to = None;
-        let mut to_files: Option<FileFilter> = None;
-        let mut to_suggestions = false;
+        let p = palette(ui.ctx());
+        let recoverable =
+            (!self.analyzing).then(|| self.suggestions.iter().map(|s| s.savings).sum());
+        let suggestions = (!self.analyzing).then_some(self.suggestions.as_slice());
+        let mut nav = None;
 
         egui::ScrollArea::vertical()
             .id_salt("overview")
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.add_space(4.0);
-                // Key figures.
-                let cards: [(&str, &str, String, String, egui::Color32); 5] = [
-                    (
-                        ph::HARD_DRIVES,
-                        "Taille totale",
-                        util::size(stats.total_size),
-                        format!("{} dossiers", util::count(stats.dirs)),
-                        p.accent,
-                    ),
-                    (
-                        ph::FILES,
-                        "Fichiers",
-                        util::count(stats.files),
-                        format!(
-                            "{} en moyenne",
-                            util::size(stats.total_size.checked_div(stats.files).unwrap_or(0))
-                        ),
-                        series_color(1),
-                    ),
-                    (
-                        ph::CLOCK,
-                        "Âge médian",
-                        util::age(stats.median_age_days * DAY),
-                        "pondéré par la taille".into(),
-                        series_color(3),
-                    ),
-                    (
-                        ph::TIMER,
-                        "Données dormantes",
-                        format!("{:.0} %", stats.stale_ratio * 100.0),
-                        "inchangées depuis 1 an".into(),
-                        if stats.stale_ratio > 0.5 {
-                            p.warn
-                        } else {
-                            p.good
-                        },
-                    ),
-                    (
-                        ph::SPARKLE,
-                        "Récupérable",
-                        if self.analyzing {
-                            "…".into()
-                        } else {
-                            util::size(self.suggestions.iter().map(|s| s.savings).sum())
-                        },
-                        "selon les suggestions".into(),
-                        p.good,
-                    ),
-                ];
-                grid(ui, cards.len(), 200.0, 5, |ui, i| {
-                    let (g, l, v, h, c) = &cards[i];
-                    stat_card(ui, g, l, v, h, *c);
+                let figures = key_figures(&stats, recoverable, &p);
+                grid(ui, figures.len(), 200.0, 5, |ui, i| {
+                    let f = &figures[i];
+                    stat_card(ui, f.glyph, f.label, &f.value, &f.hint, f.color);
                 });
                 ui.add_space(12.0);
-
-                let blocks = 6;
-                grid(ui, blocks, 430.0, 2, |ui, i| match i {
-                    0 => {
-                        card(ui).show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            ui.set_min_height(250.0);
-                            section_title(ui, "Répartition par type");
-                            ui.horizontal_top(|ui| {
-                                let slices: Vec<_> = stats
-                                    .by_category
-                                    .iter()
-                                    .map(|(cat, s, _)| {
-                                        (cat.label().to_owned(), *s, category_color(*cat))
-                                    })
-                                    .collect();
-                                ui.allocate_ui(vec2(190.0, 210.0), |ui| {
-                                    donut(ui, &slices, &util::size(stats.total_size), "au total");
-                                });
-                                ui.add_space(8.0);
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing.y = 2.0;
-                                    ui.add_space(6.0);
-                                    for (cat, size, count) in &stats.by_category {
-                                        let (rect, resp) = list_row(ui, 24.0, false);
-                                        let painter = ui.painter_at(rect);
-                                        let c = rect.left_center();
-                                        painter.rect_filled(
-                                            egui::Rect::from_center_size(
-                                                c + vec2(8.0, 0.0),
-                                                vec2(8.0, 8.0),
-                                            ),
-                                            CornerRadius::same(2),
-                                            category_color(*cat),
-                                        );
-                                        painter.text(
-                                            c + vec2(20.0, 0.0),
-                                            egui::Align2::LEFT_CENTER,
-                                            icons::category(*cat),
-                                            crate::ui::fonts::font(13.0, Weight::Regular),
-                                            p.muted,
-                                        );
-                                        painter.text(
-                                            c + vec2(38.0, 0.0),
-                                            egui::Align2::LEFT_CENTER,
-                                            cat.label(),
-                                            crate::ui::fonts::font(13.0, Weight::Regular),
-                                            p.text,
-                                        );
-                                        painter.text(
-                                            rect.right_center() - vec2(4.0, 0.0),
-                                            egui::Align2::RIGHT_CENTER,
-                                            format!(
-                                                "{}  ·  {}",
-                                                util::size(*size),
-                                                util::count(*count)
-                                            ),
-                                            crate::ui::fonts::font(12.0, Weight::Regular),
-                                            p.muted,
-                                        );
-                                        if resp.on_hover_text("Voir ces fichiers").clicked() {
-                                            to_files = Some(FileFilter {
-                                                category: Some(*cat),
-                                                ..Default::default()
-                                            });
-                                        }
-                                    }
-                                });
-                            });
-                        });
-                    }
-                    1 => {
-                        card(ui).show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            ui.set_min_height(250.0);
-                            section_title(ui, "Âge des données");
-                            caption(ui, "Volume par date de dernière modification");
-                            ui.add_space(4.0);
-                            let rows: Vec<BarRow> = stats
-                                .by_age
-                                .iter()
-                                .enumerate()
-                                .map(|(i, b)| BarRow {
-                                    label: b.label.into(),
-                                    value: b.size,
-                                    caption: format!(
-                                        "{} · {}",
-                                        util::size(b.size),
-                                        util::count(b.count)
-                                    ),
-                                    color: p.accent.lerp_to_gamma(p.warn, i as f32 / 5.0),
-                                })
-                                .collect();
-                            if let Some(i) = bar_list(ui, &rows, true) {
-                                const MIN_DAYS: [u32; 6] = [0, 30, 182, 365, 730, 1825];
-                                to_files = Some(FileFilter {
-                                    older_than_days: MIN_DAYS[i],
-                                    ..Default::default()
-                                });
-                            }
-                            if let (Some(o), Some(n)) = (stats.oldest, stats.newest) {
-                                ui.add_space(2.0);
-                                caption(
-                                    ui,
-                                    format!(
-                                        "Plus ancien : {} ({}) · plus récent : {} ({})",
-                                        ellipsize(&tree.node(o).name, 28),
-                                        util::date(tree.node(o).mtime),
-                                        ellipsize(&tree.node(n).name, 28),
-                                        util::date(tree.node(n).mtime)
-                                    ),
-                                );
-                            }
-                        });
-                    }
-                    2 => {
-                        card(ui).show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            section_title(ui, "Distribution des tailles");
-                            caption(ui, "Volume occupé par classe de taille de fichier");
-                            ui.add_space(4.0);
-                            let rows: Vec<BarRow> = stats
-                                .by_size
-                                .iter()
-                                .enumerate()
-                                .map(|(i, b)| BarRow {
-                                    label: b.label.into(),
-                                    value: b.size,
-                                    caption: format!(
-                                        "{} · {}",
-                                        util::size(b.size),
-                                        util::count(b.count)
-                                    ),
-                                    color: series_color(6)
-                                        .lerp_to_gamma(series_color(4), i as f32 / 6.0),
-                                })
-                                .collect();
-                            if let Some(i) = bar_list(ui, &rows, true) {
-                                const MIN_MB: [u32; 7] = [0, 0, 1, 10, 100, 1000, 10_000];
-                                to_files = Some(FileFilter {
-                                    min_mb: MIN_MB[i],
-                                    ..Default::default()
-                                });
-                            }
-                        });
-                    }
-                    3 => {
-                        card(ui).show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            section_title(ui, "Extensions les plus lourdes");
-                            caption(ui, "Cliquer pour lister les fichiers");
-                            ui.add_space(4.0);
-                            let rows: Vec<BarRow> = stats
-                                .by_extension
-                                .iter()
-                                .take(7)
-                                .map(|(ext, s, n)| BarRow {
-                                    label: format!(".{ext}"),
-                                    value: *s,
-                                    caption: format!("{} · {}", util::size(*s), util::count(*n)),
-                                    color: category_color(Category::from_extension(Some(ext))),
-                                })
-                                .collect();
-                            if let Some(i) = bar_list(ui, &rows, true) {
-                                to_files = Some(FileFilter {
-                                    text: format!(".{}", stats.by_extension[i].0),
-                                    ..Default::default()
-                                });
-                            }
-                        });
-                    }
-                    4 => {
-                        card(ui).show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            section_title(ui, "Dossiers les plus lourds");
-                            caption(ui, "Cliquer pour les explorer");
-                            ui.add_space(4.0);
-                            let rows: Vec<BarRow> = stats
-                                .largest_dirs
-                                .iter()
-                                .take(7)
-                                .enumerate()
-                                .map(|(i, &id)| BarRow {
-                                    label: ellipsize(&tree.node(id).name, 18),
-                                    value: tree.node(id).size,
-                                    caption: format!(
-                                        "{} · {}",
-                                        util::size(tree.node(id).size),
-                                        ellipsize(
-                                            &tree
-                                                .display_path(tree.node(id).parent.unwrap_or(ROOT)),
-                                            16
-                                        )
-                                    ),
-                                    color: series_color(i),
-                                })
-                                .collect();
-                            if let Some(i) = bar_list(ui, &rows, true) {
-                                focus_to = Some(stats.largest_dirs[i]);
-                            }
-                        });
-                    }
-                    _ => {
-                        card(ui).show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                section_title(ui, "Suggestions");
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    if ui
-                                        .add(
-                                            egui::Button::new(
-                                                text(
-                                                    format!("Tout voir  {}", ph::ARROW_RIGHT),
-                                                    12.5,
-                                                    Weight::Medium,
-                                                )
-                                                .color(p.accent),
-                                            )
-                                            .frame(false),
-                                        )
-                                        .clicked()
-                                    {
-                                        to_suggestions = true;
-                                    }
-                                });
-                            });
-                            if self.analyzing {
-                                caption(ui, "Recherche de doublons, de vidéos à recompresser…");
-                                ui.add_space(6.0);
-                                for w in [0.9, 0.7, 0.8, 0.6] {
-                                    skeleton(ui, ui.available_width() * w, 14.0);
-                                    ui.add_space(6.0);
-                                }
-                                return;
-                            }
-                            let shown: Vec<_> = self
-                                .suggestions
-                                .iter()
-                                .filter(|s| !s.items.is_empty())
-                                .take(5)
-                                .collect();
-                            if shown.is_empty() {
-                                ui.label(
-                                    text(
-                                        format!("{}  Rien à optimiser ici", ph::CHECK_CIRCLE),
-                                        13.5,
-                                        Weight::Medium,
-                                    )
-                                    .color(p.good),
-                                );
-                            }
-                            for s in shown {
-                                let (rect, resp) = list_row(ui, 30.0, false);
-                                let painter = ui.painter_at(rect.expand(2.0));
-                                let c = rect.left_center();
-                                painter.text(
-                                    c + vec2(8.0, 0.0),
-                                    egui::Align2::CENTER_CENTER,
-                                    icons::suggestion(s.kind),
-                                    crate::ui::fonts::font(15.0, Weight::Regular),
-                                    severity_color(s.severity, &p),
-                                );
-                                painter.text(
-                                    c + vec2(26.0, 0.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    &s.title,
-                                    crate::ui::fonts::font(13.0, Weight::Regular),
-                                    p.text,
-                                );
-                                painter.text(
-                                    rect.right_center(),
-                                    egui::Align2::RIGHT_CENTER,
-                                    util::size(s.savings),
-                                    crate::ui::fonts::font(13.0, Weight::Semibold),
-                                    severity_color(s.severity, &p),
-                                );
-                                if resp.clicked() {
-                                    to_suggestions = true;
-                                }
-                            }
-                        });
-                    }
+                grid(ui, 6, 430.0, 2, |ui, i| {
+                    let clicked = match i {
+                        0 => types_card(ui, &stats),
+                        1 => age_card(ui, &stats, &tree, &p),
+                        2 => sizes_card(ui, &stats),
+                        3 => extensions_card(ui, &stats),
+                        4 => folders_card(ui, &stats, &tree),
+                        _ => suggestions_card(ui, suggestions, &p),
+                    };
+                    nav = nav.take().or(clicked);
                 });
             });
+        if let Some(nav) = nav {
+            self.navigate(nav);
+        }
+    }
+}
 
-        if let Some(id) = focus_to {
-            self.set_focus(id);
-            self.set_view(View::Explorer);
+/// Card with a min height so that cards side by side line up.
+fn block(ui: &mut Ui, min_height: f32, add: impl FnOnce(&mut Ui) -> Option<Nav>) -> Option<Nav> {
+    card(ui)
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.set_min_height(min_height);
+            add(ui)
+        })
+        .inner
+}
+
+fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
+    let p = palette(ui.ctx());
+    block(ui, 250.0, |ui| {
+        section_title(ui, "Répartition par type");
+        let mut nav = None;
+        ui.horizontal_top(|ui| {
+            let slices: Vec<_> = stats
+                .by_category
+                .iter()
+                .map(|(cat, s, _)| (cat.label().to_owned(), *s, category_color(*cat)))
+                .collect();
+            ui.allocate_ui(vec2(190.0, 210.0), |ui| {
+                donut(ui, &slices, &util::size(stats.total_size), "au total");
+            });
+            ui.add_space(8.0);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.add_space(6.0);
+                for (cat, size, count) in &stats.by_category {
+                    let row = ValueRow {
+                        swatch: Some(category_color(*cat)),
+                        glyph: icons::category(*cat),
+                        glyph_color: p.muted,
+                        label: cat.label(),
+                        value: format!("{}  ·  {}", util::size(*size), util::count(*count)),
+                        value_color: p.muted,
+                        value_weight: Weight::Regular,
+                    };
+                    if value_row(ui, 24.0, &row)
+                        .on_hover_text("Voir ces fichiers")
+                        .clicked()
+                    {
+                        nav = Some(Nav::Files(FileFilter {
+                            category: Some(*cat),
+                            ..Default::default()
+                        }));
+                    }
+                }
+            });
+        });
+        nav
+    })
+}
+
+fn age_card(ui: &mut Ui, stats: &Stats, tree: &Tree, p: &Palette) -> Option<Nav> {
+    block(ui, 250.0, |ui| {
+        section_title(ui, "Âge des données");
+        caption(ui, "Volume par date de dernière modification");
+        ui.add_space(4.0);
+        let rows = bucket_rows(&stats.by_age, |i| {
+            p.accent.lerp_to_gamma(p.warn, i as f32 / 5.0)
+        });
+        let nav = bar_list(ui, &rows, true).map(|i| Nav::Files(age_filter(i)));
+        if let (Some(o), Some(n)) = (stats.oldest, stats.newest) {
+            ui.add_space(2.0);
+            caption(
+                ui,
+                format!(
+                    "Plus ancien : {} ({}) · plus récent : {} ({})",
+                    ellipsize(&tree.node(o).name, 28),
+                    util::date(tree.node(o).mtime),
+                    ellipsize(&tree.node(n).name, 28),
+                    util::date(tree.node(n).mtime)
+                ),
+            );
         }
-        if let Some(f) = to_files {
-            self.filter = f;
-            self.set_view(View::Files);
+        nav
+    })
+}
+
+fn sizes_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
+    block(ui, 0.0, |ui| {
+        section_title(ui, "Distribution des tailles");
+        caption(ui, "Volume occupé par classe de taille de fichier");
+        ui.add_space(4.0);
+        let rows = bucket_rows(&stats.by_size, |i| {
+            series_color(6).lerp_to_gamma(series_color(4), i as f32 / 6.0)
+        });
+        bar_list(ui, &rows, true).map(|i| Nav::Files(size_filter(i)))
+    })
+}
+
+fn extensions_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
+    block(ui, 0.0, |ui| {
+        section_title(ui, "Extensions les plus lourdes");
+        caption(ui, "Cliquer pour lister les fichiers");
+        ui.add_space(4.0);
+        let rows: Vec<BarRow> = stats
+            .by_extension
+            .iter()
+            .take(TOP_ROWS)
+            .map(|(ext, s, n)| BarRow {
+                label: format!(".{ext}"),
+                value: *s,
+                caption: format!("{} · {}", util::size(*s), util::count(*n)),
+                color: category_color(Category::from_extension(Some(ext))),
+            })
+            .collect();
+        bar_list(ui, &rows, true).map(|i| {
+            Nav::Files(FileFilter {
+                text: format!(".{}", stats.by_extension[i].0),
+                ..Default::default()
+            })
+        })
+    })
+}
+
+fn folders_card(ui: &mut Ui, stats: &Stats, tree: &Tree) -> Option<Nav> {
+    block(ui, 0.0, |ui| {
+        section_title(ui, "Dossiers les plus lourds");
+        caption(ui, "Cliquer pour les explorer");
+        ui.add_space(4.0);
+        let rows: Vec<BarRow> = stats
+            .largest_dirs
+            .iter()
+            .take(TOP_ROWS)
+            .enumerate()
+            .map(|(i, &id)| {
+                let n = tree.node(id);
+                let parent = tree.display_path(n.parent.unwrap_or(ROOT));
+                BarRow {
+                    label: ellipsize(&n.name, 18),
+                    value: n.size,
+                    caption: format!("{} · {}", util::size(n.size), ellipsize(&parent, 16)),
+                    color: series_color(i),
+                }
+            })
+            .collect();
+        bar_list(ui, &rows, true).map(|i| Nav::Explore(stats.largest_dirs[i]))
+    })
+}
+
+/// Top suggestions; `None` while they are still being computed.
+fn suggestions_card(ui: &mut Ui, suggestions: Option<&[Suggestion]>, p: &Palette) -> Option<Nav> {
+    block(ui, 0.0, |ui| {
+        let mut nav = None;
+        ui.horizontal(|ui| {
+            section_title(ui, "Suggestions");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let label = text(
+                    format!("Tout voir  {}", ph::ARROW_RIGHT),
+                    12.5,
+                    Weight::Medium,
+                )
+                .color(p.accent);
+                if ui.add(egui::Button::new(label).frame(false)).clicked() {
+                    nav = Some(Nav::Suggestions);
+                }
+            });
+        });
+        let Some(suggestions) = suggestions else {
+            caption(ui, "Recherche de doublons, de vidéos à recompresser…");
+            ui.add_space(6.0);
+            for w in [0.9, 0.7, 0.8, 0.6] {
+                skeleton(ui, ui.available_width() * w, 14.0);
+                ui.add_space(6.0);
+            }
+            return nav;
+        };
+        let shown: Vec<_> = suggestions
+            .iter()
+            .filter(|s| !s.items.is_empty())
+            .take(5)
+            .collect();
+        if shown.is_empty() {
+            let done = text(
+                format!("{}  Rien à optimiser ici", ph::CHECK_CIRCLE),
+                13.5,
+                Weight::Medium,
+            );
+            ui.label(done.color(p.good));
         }
-        if to_suggestions {
-            self.set_view(View::Suggestions);
+        for s in shown {
+            let color = severity_color(s.severity, p);
+            let row = ValueRow {
+                swatch: None,
+                glyph: icons::suggestion(s.kind),
+                glyph_color: color,
+                label: &s.title,
+                value: util::size(s.savings),
+                value_color: color,
+                value_weight: Weight::Semibold,
+            };
+            if value_row(ui, 30.0, &row).clicked() {
+                nav = Some(Nav::Suggestions);
+            }
         }
+        nav
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::theme::LIGHT;
+
+    #[test]
+    fn bucket_clicks_map_to_file_filters() {
+        assert_eq!(age_filter(0).older_than_days, 0);
+        assert_eq!(age_filter(3).older_than_days, 365);
+        assert_eq!(size_filter(4).min_mb, 100);
+        // Out of range: no filter rather than a panic.
+        assert_eq!(age_filter(99), FileFilter::default());
+    }
+
+    #[test]
+    fn figures_show_loading_then_savings() {
+        let stats = Stats {
+            focus: ROOT,
+            total_size: 4_000_000,
+            files: 4,
+            dirs: 2,
+            by_category: Vec::new(),
+            by_extension: Vec::new(),
+            by_age: Vec::new(),
+            by_size: Vec::new(),
+            largest_dirs: Vec::new(),
+            median_age_days: 10,
+            stale_ratio: 0.75,
+            oldest: None,
+            newest: None,
+        };
+        let loading = key_figures(&stats, None, &LIGHT);
+        assert_eq!(loading[4].value, "…");
+        let ready = key_figures(&stats, Some(2_000_000), &LIGHT);
+        assert_eq!(ready[0].value, "4,0\u{a0}Mo");
+        assert_eq!(ready[1].hint, "1,0\u{a0}Mo en moyenne");
+        assert_eq!(ready[3].color, LIGHT.warn, "75 % dormant is a warning");
+        assert_eq!(ready[4].value, "2,0\u{a0}Mo");
     }
 }

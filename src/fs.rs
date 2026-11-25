@@ -34,6 +34,18 @@ pub fn dir_size(path: &Path) -> Option<(u64, u64)> {
     Some((size, files))
 }
 
+/// Write a generated shell script, executable on Unix.
+pub fn write_script(path: &Path, content: &str) -> crate::Result<()> {
+    fs::write(path, content).map_err(|e| Error::io(path, e))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+            .map_err(|e| Error::io(path, e))?;
+    }
+    Ok(())
+}
+
 /// Result of moving paths to the trash.
 #[derive(Debug, Default)]
 pub struct TrashOutcome {
@@ -114,6 +126,24 @@ mod tests {
         assert!(out.removed.is_empty());
         assert_eq!(out.failed.len(), 1);
         assert!(f.exists());
+    }
+
+    #[test]
+    fn scripts_are_written_executable() {
+        let dir = crate::util::test_dir();
+        let f = dir.path().join("x.sh");
+        write_script(&f, "#!/bin/sh\n").unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "#!/bin/sh\n");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&f).unwrap().permissions().mode() & 0o111,
+                0o111
+            );
+        }
+        let missing = dir.path().join("nope/x.sh");
+        assert!(matches!(write_script(&missing, ""), Err(Error::Io { .. })));
     }
 
     #[test]

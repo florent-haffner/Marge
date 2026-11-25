@@ -239,8 +239,7 @@ impl Tree {
         }
     }
 
-    /// Locate a node by absolute path (used by tests and the "reveal" action).
-    #[allow(dead_code)]
+    /// Locate a node by absolute path.
     pub fn find(&self, path: &Path) -> Option<NodeId> {
         let rel = path.strip_prefix(&self.root_path).ok()?;
         let mut cur = ROOT;

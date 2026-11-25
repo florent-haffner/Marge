@@ -97,6 +97,14 @@ impl View {
         }
     }
 
+    /// Number of the ⌘ shortcut that opens this view (1-based).
+    pub fn shortcut(self) -> usize {
+        View::ALL
+            .iter()
+            .position(|v| *v == self)
+            .map_or(0, |i| i + 1)
+    }
+
     /// Needs a scanned tree to be shown.
     fn needs_tree(self) -> bool {
         !matches!(self, View::Cleanup | View::Apps)

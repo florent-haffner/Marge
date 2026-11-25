@@ -1,17 +1,19 @@
 //! Files: filterable, sortable table of every file below the focused folder.
 
 use egui::{Align, Layout, Margin, Sense, Ui};
-use egui_extras::{Column, TableBuilder};
+use egui_extras::{Column, TableBuilder, TableRow};
 
 use crate::fs;
-use crate::model::{Category, NodeId, Tree};
+use crate::model::{Category, Node, NodeId, Tree};
 use crate::stats::DAY;
 use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
-use crate::ui::theme::{category_color, palette};
+use crate::ui::theme::{Palette, category_color, palette};
 use crate::ui::widgets::{caption, card, empty_state, icon_button, secondary_button};
 use crate::util;
+
+const ROW_HEIGHT: f32 = 30.0;
 
 /// Sort column of the file table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +48,56 @@ impl Default for FileFilter {
     }
 }
 
+impl FileFilter {
+    /// Does this file pass the filters (`now` in unix seconds)?
+    pub fn matches(&self, n: &Node, now: i64) -> bool {
+        let needle = self.text.to_lowercase();
+        (needle.is_empty() || n.name.to_lowercase().contains(&needle))
+            && self.category.is_none_or(|c| c == n.category)
+            && n.size >= u64::from(self.min_mb) << 20
+            && (self.older_than_days == 0
+                || now - n.last_used() > i64::from(self.older_than_days) * DAY)
+    }
+
+    /// Files below `focus` that pass the filters, sorted.
+    pub fn apply(&self, tree: &Tree, focus: NodeId, now: i64) -> Vec<NodeId> {
+        let mut v: Vec<NodeId> = tree
+            .files_under(focus)
+            .into_iter()
+            .filter(|&id| self.matches(tree.node(id), now))
+            .collect();
+        match self.sort {
+            SortKey::Size => v.sort_unstable_by_key(|&id| tree.node(id).size),
+            SortKey::Name => v.sort_unstable_by_key(|&id| tree.node(id).name.to_lowercase()),
+            SortKey::Modified => v.sort_unstable_by_key(|&id| tree.node(id).mtime),
+            SortKey::Accessed => v.sort_unstable_by_key(|&id| tree.node(id).atime),
+        }
+        if self.desc {
+            v.reverse();
+        }
+        v
+    }
+
+    /// Click on a column header: same column flips the order, a new column
+    /// starts descending (ascending for names).
+    pub fn sort_by(&mut self, key: SortKey) {
+        if self.sort == key {
+            self.desc = !self.desc;
+        } else {
+            self.sort = key;
+            self.desc = key != SortKey::Name;
+        }
+    }
+}
+
+/// What a click in the table asked for.
+enum TableAction {
+    Sort(SortKey),
+    Trash(NodeId),
+}
+
 impl StrataApp {
+    /// Filtered files, cached until the filter or the focus changes.
     fn filtered_files(&mut self, tree: &Tree) -> Vec<NodeId> {
         if let Some((f, focus, v)) = &self.files_cache
             && *f == self.filter
@@ -54,31 +105,8 @@ impl StrataApp {
         {
             return v.clone();
         }
-        let f = self.filter.clone();
-        let now = util::now();
-        let needle = f.text.to_lowercase();
-        let mut v: Vec<NodeId> = tree
-            .files_under(self.focus)
-            .into_iter()
-            .filter(|&id| {
-                let n = tree.node(id);
-                (needle.is_empty() || n.name.to_lowercase().contains(&needle))
-                    && f.category.is_none_or(|c| c == n.category)
-                    && n.size >= u64::from(f.min_mb) << 20
-                    && (f.older_than_days == 0
-                        || now - n.last_used() > i64::from(f.older_than_days) * DAY)
-            })
-            .collect();
-        match f.sort {
-            SortKey::Size => v.sort_unstable_by_key(|&id| tree.node(id).size),
-            SortKey::Name => v.sort_unstable_by_key(|&id| tree.node(id).name.to_lowercase()),
-            SortKey::Modified => v.sort_unstable_by_key(|&id| tree.node(id).mtime),
-            SortKey::Accessed => v.sort_unstable_by_key(|&id| tree.node(id).atime),
-        }
-        if f.desc {
-            v.reverse();
-        }
-        self.files_cache = Some((f, self.focus, v.clone()));
+        let v = self.filter.apply(tree, self.focus, util::now());
+        self.files_cache = Some((self.filter.clone(), self.focus, v.clone()));
         v
     }
 
@@ -86,225 +114,311 @@ impl StrataApp {
         let Some(tree) = self.tree.clone() else {
             return;
         };
-        let p = palette(ui.ctx());
-
-        // Filter bar.
-        card(ui)
-            .inner_margin(Margin::symmetric(14, 10))
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                ui.horizontal_wrapped(|ui| {
-                    let edit = ui.add(
-                        egui::TextEdit::singleline(&mut self.filter.text)
-                            .hint_text(format!("{}  Nom ou extension   ⌘F", ph::MAGNIFYING_GLASS))
-                            .desired_width(240.0)
-                            .margin(Margin::symmetric(8, 6)),
-                    );
-                    if std::mem::take(&mut self.focus_filter) {
-                        edit.request_focus();
-                    }
-                    egui::ComboBox::from_id_salt("cat")
-                        .selected_text(
-                            self.filter
-                                .category
-                                .map(|c| format!("{}  {}", icons::category(c), c.label()))
-                                .unwrap_or_else(|| format!("{}  Toutes catégories", ph::FUNNEL)),
-                        )
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(
-                                &mut self.filter.category,
-                                None,
-                                "Toutes catégories",
-                            );
-                            for c in Category::ALL {
-                                ui.selectable_value(
-                                    &mut self.filter.category,
-                                    Some(c),
-                                    format!("{}  {}", icons::category(c), c.label()),
-                                );
-                            }
-                        });
-                    ui.add_space(6.0);
-                    ui.label(text("Taille ≥", 13.0, Weight::Regular).color(p.muted));
-                    ui.add(
-                        egui::DragValue::new(&mut self.filter.min_mb)
-                            .range(0..=100_000)
-                            .suffix(" Mo")
-                            .speed(5),
-                    );
-                    ui.add_space(6.0);
-                    ui.label(text("Inutilisé depuis ≥", 13.0, Weight::Regular).color(p.muted));
-                    ui.add(
-                        egui::DragValue::new(&mut self.filter.older_than_days)
-                            .range(0..=10_000)
-                            .suffix(" j")
-                            .speed(5),
-                    );
-                    if self.filter != FileFilter::default()
-                        && icon_button(ui, ph::ARROW_COUNTER_CLOCKWISE, "Réinitialiser les filtres")
-                            .clicked()
-                    {
-                        self.filter = FileFilter::default();
-                    }
-                });
-            });
+        let focus_search = std::mem::take(&mut self.focus_filter);
+        filter_bar(ui, &mut self.filter, focus_search);
         ui.add_space(8.0);
 
         let files = self.filtered_files(&tree);
-        let total: u64 = files.iter().map(|&id| tree.node(id).size).sum();
-        ui.horizontal(|ui| {
-            ui.label(text(
-                format!("{} fichiers", util::count(files.len() as u64)),
-                13.5,
-                Weight::Semibold,
-            ));
-            caption(ui, format!("· {}", util::size(total)));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !files.is_empty()
-                    && secondary_button(ui, ph::TRASH, "Tout mettre à la corbeille…")
-                        .on_hover_text("Les fichiers listés par ce filtre")
+        if summary(ui, &tree, &files) {
+            self.ask_trash(files.clone(), "Fichiers filtrés");
+        }
+        ui.add_space(4.0);
+        if files.is_empty() {
+            if no_match(ui) {
+                self.filter = FileFilter::default();
+            }
+            return;
+        }
+        match table(ui, &tree, &files, &self.filter) {
+            Some(TableAction::Sort(key)) => self.filter.sort_by(key),
+            Some(TableAction::Trash(id)) => {
+                self.ask_trash(vec![id], format!("« {} »", tree.node(id).name));
+            }
+            None => {}
+        }
+    }
+}
+
+fn filter_bar(ui: &mut Ui, filter: &mut FileFilter, focus_search: bool) {
+    let p = palette(ui.ctx());
+    card(ui)
+        .inner_margin(Margin::symmetric(14, 10))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                let edit = ui.add(
+                    egui::TextEdit::singleline(&mut filter.text)
+                        .hint_text(format!("{}  Nom ou extension   ⌘F", ph::MAGNIFYING_GLASS))
+                        .desired_width(240.0)
+                        .margin(Margin::symmetric(8, 6)),
+                );
+                if focus_search {
+                    edit.request_focus();
+                }
+                category_combo(ui, &mut filter.category);
+                ui.add_space(6.0);
+                ui.label(text("Taille ≥", 13.0, Weight::Regular).color(p.muted));
+                let size = egui::DragValue::new(&mut filter.min_mb)
+                    .range(0..=100_000)
+                    .suffix(" Mo");
+                ui.add(size.speed(5));
+                ui.add_space(6.0);
+                ui.label(text("Inutilisé depuis ≥", 13.0, Weight::Regular).color(p.muted));
+                let idle = egui::DragValue::new(&mut filter.older_than_days)
+                    .range(0..=10_000)
+                    .suffix(" j");
+                ui.add(idle.speed(5));
+                if *filter != FileFilter::default()
+                    && icon_button(ui, ph::ARROW_COUNTER_CLOCKWISE, "Réinitialiser les filtres")
                         .clicked()
                 {
-                    self.ask_trash(files.clone(), "Fichiers filtrés");
+                    *filter = FileFilter::default();
                 }
             });
         });
-        ui.add_space(4.0);
+}
 
-        if files.is_empty() {
-            card(ui).show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                empty_state(
-                    ui,
-                    ph::MAGNIFYING_GLASS,
-                    "Aucun fichier ne correspond",
-                    "Élargis les filtres ou remonte dans l'arborescence.",
-                );
-                ui.vertical_centered(|ui| {
-                    if secondary_button(
-                        ui,
-                        ph::ARROW_COUNTER_CLOCKWISE,
-                        "Réinitialiser les filtres",
-                    )
-                    .clicked()
-                    {
-                        self.filter = FileFilter::default();
+fn category_combo(ui: &mut Ui, category: &mut Option<Category>) {
+    let label = |c: Category| format!("{}  {}", icons::category(c), c.label());
+    let selected = category.map_or_else(|| format!("{}  Toutes catégories", ph::FUNNEL), label);
+    egui::ComboBox::from_id_salt("cat")
+        .selected_text(selected)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(category, None, "Toutes catégories");
+            for c in Category::ALL {
+                ui.selectable_value(category, Some(c), label(c));
+            }
+        });
+}
+
+/// Count and total of the listed files. Returns `true` on "trash them all".
+fn summary(ui: &mut Ui, tree: &Tree, files: &[NodeId]) -> bool {
+    let total: u64 = files.iter().map(|&id| tree.node(id).size).sum();
+    let mut trash_all = false;
+    ui.horizontal(|ui| {
+        let count = format!("{} fichiers", util::count(files.len() as u64));
+        ui.label(text(count, 13.5, Weight::Semibold));
+        caption(ui, format!("· {}", util::size(total)));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            trash_all = !files.is_empty()
+                && secondary_button(ui, ph::TRASH, "Tout mettre à la corbeille…")
+                    .on_hover_text("Les fichiers listés par ce filtre")
+                    .clicked();
+        });
+    });
+    trash_all
+}
+
+/// Empty state. Returns `true` when the user resets the filters.
+fn no_match(ui: &mut Ui) -> bool {
+    let mut reset = false;
+    card(ui).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        empty_state(
+            ui,
+            ph::MAGNIFYING_GLASS,
+            "Aucun fichier ne correspond",
+            "Élargis les filtres ou remonte dans l'arborescence.",
+        );
+        ui.vertical_centered(|ui| {
+            reset = secondary_button(ui, ph::ARROW_COUNTER_CLOCKWISE, "Réinitialiser les filtres")
+                .clicked();
+        });
+    });
+    reset
+}
+
+fn table(ui: &mut Ui, tree: &Tree, files: &[NodeId], filter: &FileFilter) -> Option<TableAction> {
+    let p = palette(ui.ctx());
+    let mut action = None;
+    card(ui).inner_margin(Margin::same(6)).show(ui, |ui| {
+        TableBuilder::new(ui)
+            .resizable(true)
+            .sense(Sense::click())
+            .cell_layout(Layout::left_to_right(Align::Center))
+            .column(Column::remainder().at_least(220.0).clip(true))
+            .column(Column::initial(90.0))
+            .column(Column::initial(130.0))
+            .column(Column::initial(95.0))
+            .column(Column::initial(95.0))
+            .column(Column::exact(72.0))
+            .header(30.0, |mut h| {
+                let columns = [
+                    Some(("Nom", SortKey::Name)),
+                    Some(("Taille", SortKey::Size)),
+                    None,
+                    Some(("Modifié", SortKey::Modified)),
+                    Some(("Ouvert", SortKey::Accessed)),
+                ];
+                for column in columns {
+                    h.col(|ui| match column {
+                        Some((label, key)) => {
+                            if sort_header(ui, label, key, filter, &p) {
+                                action = Some(TableAction::Sort(key));
+                            }
+                        }
+                        None => {
+                            ui.label(text("Type", 12.0, Weight::Semibold).color(p.muted));
+                        }
+                    });
+                }
+                h.col(|_| {});
+            })
+            .body(|body| {
+                body.rows(ROW_HEIGHT, files.len(), |mut row| {
+                    let id = files[row.index()];
+                    if let Some(a) = file_row(&mut row, tree, id, &p) {
+                        action = Some(a);
                     }
                 });
             });
-            return;
-        }
+    });
+    action
+}
 
-        let mut sort_click = None;
-        let mut trash = None;
-        card(ui).inner_margin(Margin::same(6)).show(ui, |ui| {
-            let header =
-                |ui: &mut Ui, label: &str, key: SortKey, f: &FileFilter| -> bool {
-                    let (arrow, active) = if f.sort == key {
-                        (if f.desc { ph::CARET_DOWN } else { ph::CARET_UP }, true)
-                    } else {
-                        ("", false)
-                    };
-                    let t = text(format!("{label} {arrow}"), 12.0, Weight::Semibold)
-                        .color(if active { p.text } else { p.muted });
-                    ui.add(egui::Button::new(t).frame(false)).clicked()
-                };
-            TableBuilder::new(ui)
-                .striped(false)
-                .resizable(true)
-                .sense(Sense::click())
-                .cell_layout(Layout::left_to_right(Align::Center))
-                .column(Column::remainder().at_least(220.0).clip(true))
-                .column(Column::initial(90.0))
-                .column(Column::initial(130.0))
-                .column(Column::initial(95.0))
-                .column(Column::initial(95.0))
-                .column(Column::exact(72.0))
-                .header(30.0, |mut h| {
-                    h.col(|ui| {
-                        if header(ui, "Nom", SortKey::Name, &self.filter) {
-                            sort_click = Some(SortKey::Name)
-                        }
-                    });
-                    h.col(|ui| {
-                        if header(ui, "Taille", SortKey::Size, &self.filter) {
-                            sort_click = Some(SortKey::Size)
-                        }
-                    });
-                    h.col(|ui| {
-                        ui.label(text("Type", 12.0, Weight::Semibold).color(p.muted));
-                    });
-                    h.col(|ui| {
-                        if header(ui, "Modifié", SortKey::Modified, &self.filter) {
-                            sort_click = Some(SortKey::Modified)
-                        }
-                    });
-                    h.col(|ui| {
-                        if header(ui, "Ouvert", SortKey::Accessed, &self.filter) {
-                            sort_click = Some(SortKey::Accessed)
-                        }
-                    });
-                    h.col(|_| {});
-                })
-                .body(|body| {
-                    body.rows(30.0, files.len(), |mut row| {
-                        let id = files[row.index()];
-                        let n = tree.node(id);
-                        row.col(|ui| {
-                            ui.label(
-                                text(icons::category(n.category), 15.0, Weight::Regular)
-                                    .color(category_color(n.category)),
-                            );
-                            ui.add(
-                                egui::Label::new(text(&*n.name, 13.0, Weight::Regular)).truncate(),
-                            )
-                            .on_hover_text(tree.display_path(id));
-                        });
-                        row.col(|ui| {
-                            ui.label(text(util::size(n.size), 13.0, Weight::Semibold));
-                        });
-                        row.col(|ui| {
-                            ui.label(
-                                text(n.category.label(), 12.5, Weight::Regular).color(p.muted),
-                            );
-                        });
-                        row.col(|ui| {
-                            ui.label(
-                                text(util::date(n.mtime), 12.5, Weight::Regular).color(p.muted),
-                            );
-                        });
-                        row.col(|ui| {
-                            ui.label(
-                                text(util::date(n.atime), 12.5, Weight::Regular).color(p.muted),
-                            );
-                        });
-                        let hovered = row.response().hovered();
-                        row.col(|ui| {
-                            if hovered || ui.ui_contains_pointer() {
-                                if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
-                                    fs::reveal(&tree.path(id));
-                                }
-                                if icon_button(ui, ph::TRASH, "Mettre à la corbeille").clicked() {
-                                    trash = Some(id);
-                                }
-                            }
-                        });
-                        if row.response().double_clicked() {
-                            fs::open(&tree.path(id));
-                        }
-                    });
-                });
-        });
-        if let Some(k) = sort_click {
-            if self.filter.sort == k {
-                self.filter.desc = !self.filter.desc;
-            } else {
-                self.filter.sort = k;
-                self.filter.desc = !matches!(k, SortKey::Name);
+fn sort_header(ui: &mut Ui, label: &str, key: SortKey, filter: &FileFilter, p: &Palette) -> bool {
+    let active = filter.sort == key;
+    let arrow = match (active, filter.desc) {
+        (false, _) => "",
+        (true, true) => ph::CARET_DOWN,
+        (true, false) => ph::CARET_UP,
+    };
+    let t = text(format!("{label} {arrow}"), 12.0, Weight::Semibold).color(if active {
+        p.text
+    } else {
+        p.muted
+    });
+    ui.add(egui::Button::new(t).frame(false)).clicked()
+}
+
+fn file_row(
+    row: &mut TableRow<'_, '_>,
+    tree: &Tree,
+    id: NodeId,
+    p: &Palette,
+) -> Option<TableAction> {
+    let n = tree.node(id);
+    let muted = |s: String| text(s, 12.5, Weight::Regular).color(p.muted);
+    row.col(|ui| {
+        ui.label(
+            text(icons::category(n.category), 15.0, Weight::Regular)
+                .color(category_color(n.category)),
+        );
+        ui.add(egui::Label::new(text(&*n.name, 13.0, Weight::Regular)).truncate())
+            .on_hover_text(tree.display_path(id));
+    });
+    row.col(|ui| {
+        ui.label(text(util::size(n.size), 13.0, Weight::Semibold));
+    });
+    row.col(|ui| {
+        ui.label(muted(n.category.label().into()));
+    });
+    row.col(|ui| {
+        ui.label(muted(util::date(n.mtime)));
+    });
+    row.col(|ui| {
+        ui.label(muted(util::date(n.atime)));
+    });
+    let hovered = row.response().hovered();
+    let mut action = None;
+    row.col(|ui| {
+        if hovered || ui.ui_contains_pointer() {
+            if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
+                fs::reveal(&tree.path(id));
+            }
+            if icon_button(ui, ph::TRASH, "Mettre à la corbeille").clicked() {
+                action = Some(TableAction::Trash(id));
             }
         }
-        if let Some(id) = trash {
-            self.ask_trash(vec![id], format!("« {} »", tree.node(id).name));
+    });
+    if row.response().double_clicked() {
+        fs::open(&tree.path(id));
+    }
+    action
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::ROOT;
+
+    fn file(name: &str, size: u64, mtime: i64, category: Category) -> Node {
+        Node {
+            name: name.into(),
+            parent: Some(ROOT),
+            children: Vec::new(),
+            size,
+            files: 1,
+            dirs: 0,
+            mtime,
+            atime: mtime,
+            is_dir: false,
+            category,
+            alive: true,
         }
+    }
+
+    fn sample() -> Tree {
+        let mut root = file("/r", 0, 0, Category::Other);
+        root.is_dir = true;
+        root.parent = None;
+        root.children = vec![1, 2, 3];
+        Tree {
+            nodes: vec![
+                root,
+                file("film.mkv", 3 << 30, 0, Category::Video),
+                file("Note.txt", 10, 1000 * DAY, Category::Document),
+                file("photo.jpg", 5 << 20, 900 * DAY, Category::Image),
+            ],
+            root_path: "/r".into(),
+            errors: 0,
+        }
+    }
+
+    #[test]
+    fn filters_by_name_category_size_and_age() {
+        let tree = sample();
+        let now = 1000 * DAY;
+        let names = |f: &FileFilter| -> Vec<String> {
+            f.apply(&tree, ROOT, now)
+                .iter()
+                .map(|&id| tree.node(id).name.to_string())
+                .collect()
+        };
+        assert_eq!(
+            names(&FileFilter::default()),
+            ["film.mkv", "photo.jpg", "Note.txt"]
+        );
+        let by_text = FileFilter {
+            text: "NOTE".into(),
+            ..Default::default()
+        };
+        assert_eq!(names(&by_text), ["Note.txt"]);
+        let by_cat = FileFilter {
+            category: Some(Category::Image),
+            ..Default::default()
+        };
+        assert_eq!(names(&by_cat), ["photo.jpg"]);
+        let big = FileFilter {
+            min_mb: 1000,
+            ..Default::default()
+        };
+        assert_eq!(names(&big), ["film.mkv"]);
+        let idle = FileFilter {
+            older_than_days: 30,
+            ..Default::default()
+        };
+        assert_eq!(names(&idle), ["film.mkv", "photo.jpg"]);
+    }
+
+    #[test]
+    fn header_clicks_toggle_or_switch_sort() {
+        let mut f = FileFilter::default();
+        f.sort_by(SortKey::Size);
+        assert!(!f.desc, "same column flips the order");
+        f.sort_by(SortKey::Name);
+        assert_eq!((f.sort, f.desc), (SortKey::Name, false));
+        f.sort_by(SortKey::Modified);
+        assert_eq!((f.sort, f.desc), (SortKey::Modified, true));
     }
 }

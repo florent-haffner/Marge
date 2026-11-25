@@ -1,6 +1,8 @@
 //! Buttons, segmented control, chips, badges and list rows.
 
-use egui::{Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, StrokeKind, Ui, vec2};
+use egui::{
+    Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
+};
 
 use crate::ui::fonts::{Weight, font, text};
 use crate::ui::theme::palette;
@@ -157,4 +159,56 @@ pub fn list_row(ui: &mut Ui, height: f32, selected: bool) -> (Rect, Response) {
         );
     }
     (rect, resp)
+}
+
+/// Content of a [`value_row`].
+pub struct ValueRow<'a> {
+    /// Small colored square at the start of the row.
+    pub swatch: Option<Color32>,
+    pub glyph: &'a str,
+    pub glyph_color: Color32,
+    pub label: &'a str,
+    pub value: String,
+    pub value_color: Color32,
+    pub value_weight: Weight,
+}
+
+/// Clickable row: optional swatch, icon, label on the left, value on the right.
+pub fn value_row(ui: &mut Ui, height: f32, row: &ValueRow<'_>) -> Response {
+    let p = palette(ui.ctx());
+    let (rect, resp) = list_row(ui, height, false);
+    let painter = ui.painter_at(rect);
+    let mut x = rect.left() + 8.0;
+    let y = rect.center().y;
+    if let Some(color) = row.swatch {
+        painter.rect_filled(
+            Rect::from_center_size(pos2(x, y), vec2(8.0, 8.0)),
+            CornerRadius::same(2),
+            color,
+        );
+        x += 12.0;
+    }
+    painter.text(
+        pos2(x, y),
+        Align2::LEFT_CENTER,
+        row.glyph,
+        font(14.0, Weight::Regular),
+        row.glyph_color,
+    );
+    painter.text(
+        pos2(x + 20.0, y),
+        Align2::LEFT_CENTER,
+        row.label,
+        font(13.0, Weight::Regular),
+        p.text,
+    );
+    painter.text(
+        rect.right_center() - vec2(6.0, 0.0),
+        Align2::RIGHT_CENTER,
+        &row.value,
+        font(12.5, row.value_weight),
+        row.value_color,
+    );
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, row.label));
+    resp
 }

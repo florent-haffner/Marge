@@ -133,6 +133,14 @@ make test
 make fmt
 ```
 
+Tests : `make test` lance les tests du cœur (analyse, suggestions, garde-fous, erreurs…) et ceux de l'interface :
+la logique des vues (filtres, tri, fil d'Ariane, sélection…) et des scénarios de bout en bout qui pilotent la vraie
+application sans écran avec [`egui_kittest`](https://crates.io/crates/egui_kittest) (analyse d'un dossier, navigation,
+raccourcis, recherche, dialogue de corbeille annulé, dossier illisible).
+
+Les vues sont découpées en fonctions courtes qui renvoient ce que l'utilisateur a demandé (une navigation, une
+action) au lieu de modifier l'état au milieu du dessin ; les erreurs du cœur sont typées (`strata::Error`).
+
 Règles de code vérifiées par `make check` (voir `[lints]` dans `Cargo.toml`) : pas de code `unsafe`, idiomes
 Rust 2018, pas d'`unwrap` hors des tests, ni `dbg!` ni `todo!`, et aucun avertissement de clippy.
 

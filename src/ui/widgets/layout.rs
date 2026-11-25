@@ -4,6 +4,7 @@ use egui::{CornerRadius, Margin, Response, Shadow, Stroke, Ui};
 
 use crate::ui::fonts::{Weight, text};
 use crate::ui::theme::palette;
+use crate::util;
 
 // Layout helpers
 
@@ -59,6 +60,34 @@ pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str) {
         ui.add_space(-4.0);
         ui.label(text(subtitle, 13.0, Weight::Regular).color(p.muted));
     }
+}
+
+/// Page title and subtitle on the left, `right` aligned to the right.
+pub fn title_bar<R>(
+    ui: &mut Ui,
+    title: &str,
+    subtitle: &str,
+    right: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    ui.horizontal(|ui| {
+        ui.vertical(|ui| page_header(ui, title, subtitle));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), right)
+            .inner
+    })
+    .inner
+}
+
+/// Big total with a caption above, right-aligned; `None` (still computing) shows "…".
+pub fn total_figure(ui: &mut Ui, label: &str, bytes: Option<u64>) {
+    let p = palette(ui.ctx());
+    ui.vertical(|ui| {
+        ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            caption(ui, label);
+            let v = bytes.map_or_else(|| "…".to_owned(), util::size);
+            ui.label(text(v, 26.0, Weight::Bold).color(p.good));
+        });
+    });
 }
 
 pub fn section_title(ui: &mut Ui, title: &str) {
