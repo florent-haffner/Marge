@@ -1,17 +1,17 @@
 //! Overview: key figures and distributions of the focused folder.
 
-use egui::{Align, CornerRadius, Layout, Sense, Ui, vec2};
+use egui::{Align, CornerRadius, Layout, Ui, vec2};
 
+use super::FileFilter;
 use super::ellipsize;
 use crate::model::{Category, ROOT};
 use crate::stats::DAY;
-use crate::ui::app::{FileFilter, StrataApp, View};
+use crate::ui::app::{StrataApp, View};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
-use crate::ui::theme::{category_color, palette, series_color};
+use crate::ui::theme::{category_color, palette, series_color, severity_color};
 use crate::ui::widgets::{
-    BarRow, bar_list, caption, card, donut, grid, section_title, severity_color, skeleton,
-    stat_card,
+    BarRow, bar_list, caption, card, donut, grid, list_row, section_title, skeleton, stat_card,
 };
 use crate::util;
 
@@ -111,17 +111,7 @@ impl StrataApp {
                                     ui.spacing_mut().item_spacing.y = 2.0;
                                     ui.add_space(6.0);
                                     for (cat, size, count) in &stats.by_category {
-                                        let (rect, resp) = ui.allocate_exact_size(
-                                            vec2(ui.available_width(), 24.0),
-                                            Sense::click(),
-                                        );
-                                        if resp.hovered() {
-                                            ui.painter().rect_filled(
-                                                rect,
-                                                CornerRadius::same(6),
-                                                p.surface_hover,
-                                            );
-                                        }
+                                        let (rect, resp) = list_row(ui, 24.0, false);
                                         let painter = ui.painter_at(rect);
                                         let c = rect.left_center();
                                         painter.rect_filled(
@@ -349,17 +339,7 @@ impl StrataApp {
                                 );
                             }
                             for s in shown {
-                                let (rect, resp) = ui.allocate_exact_size(
-                                    vec2(ui.available_width(), 30.0),
-                                    Sense::click(),
-                                );
-                                if resp.hovered() {
-                                    ui.painter().rect_filled(
-                                        rect.expand2(vec2(6.0, 0.0)),
-                                        CornerRadius::same(6),
-                                        p.surface_hover,
-                                    );
-                                }
+                                let (rect, resp) = list_row(ui, 30.0, false);
                                 let painter = ui.painter_at(rect.expand(2.0));
                                 let c = rect.left_center();
                                 painter.text(

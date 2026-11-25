@@ -169,13 +169,7 @@ pub fn export_iconset(dir: &std::path::Path) -> std::io::Result<()> {
             } else {
                 format!("icon_{base}x{base}@2x.png")
             };
-            let file = std::io::BufWriter::new(std::fs::File::create(dir.join(name))?);
-            let mut enc = png::Encoder::new(file, px, px);
-            enc.set_color(png::ColorType::Rgba);
-            enc.set_depth(png::BitDepth::Eight);
-            enc.write_header()
-                .and_then(|mut w| w.write_image_data(&app_icon_rgba(px)))
-                .map_err(std::io::Error::other)?;
+            super::png::write_rgba(&dir.join(name), px, px, &app_icon_rgba(px))?;
         }
     }
     Ok(())

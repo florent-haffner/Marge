@@ -8,8 +8,8 @@ use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::theme::{palette, series_color};
 use crate::ui::widgets::{
-    caption, card, chip, danger_button, empty_state, icon_button, page_header, secondary_button,
-    section_title, skeleton,
+    caption, card, chip, danger_button, empty_state, icon_button, list_row, page_header,
+    secondary_button, section_title, skeleton,
 };
 use crate::util;
 
@@ -130,23 +130,7 @@ impl StrataApp {
                             for app in &shown[range] {
                                 let selected =
                                     self.app_selected.as_deref() == Some(app.id.as_str());
-                                let (rect, resp) = ui.allocate_exact_size(
-                                    vec2(ui.available_width(), 46.0),
-                                    Sense::click(),
-                                );
-                                if selected {
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        CornerRadius::same(8),
-                                        p.accent_soft,
-                                    );
-                                } else if resp.hovered() {
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        CornerRadius::same(8),
-                                        p.surface_hover,
-                                    );
-                                }
+                                let (rect, resp) = list_row(ui, 46.0, selected);
                                 let mut child = ui.new_child(
                                     egui::UiBuilder::new()
                                         .max_rect(rect.shrink2(vec2(8.0, 6.0)))

@@ -1,0 +1,85 @@
+//! Layout helpers: cards, responsive grid, titles and captions.
+
+use egui::{CornerRadius, Margin, Response, Shadow, Stroke, Ui};
+
+use crate::ui::fonts::{Weight, text};
+use crate::ui::theme::palette;
+
+// Layout helpers
+
+/// Rounded surface used for every block of content.
+pub fn card(ui: &Ui) -> egui::Frame {
+    let p = palette(ui.ctx());
+    egui::Frame::new()
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::same(18))
+        .shadow(Shadow {
+            offset: [0, 1],
+            blur: 3,
+            spread: 0,
+            color: p.shadow,
+        })
+}
+
+/// Number of columns that fit `available` with columns at least `min` wide.
+pub fn columns_for(available: f32, min: f32, max: usize) -> usize {
+    ((available / min).floor() as usize).clamp(1, max)
+}
+
+/// Lay out `n` blocks in a responsive grid.
+pub fn grid(
+    ui: &mut Ui,
+    n: usize,
+    min_width: f32,
+    max_cols: usize,
+    mut add: impl FnMut(&mut Ui, usize),
+) {
+    let cols = columns_for(ui.available_width(), min_width, max_cols);
+    for row in 0..n.div_ceil(cols) {
+        ui.columns(cols, |c| {
+            for (k, col) in c.iter_mut().enumerate() {
+                let i = row * cols + k;
+                if i < n {
+                    add(col, i);
+                }
+            }
+        });
+        if row + 1 < n.div_ceil(cols) {
+            ui.add_space(4.0);
+        }
+    }
+}
+
+pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str) {
+    let p = palette(ui.ctx());
+    ui.label(text(title, 22.0, Weight::Bold).color(p.text));
+    if !subtitle.is_empty() {
+        ui.add_space(-4.0);
+        ui.label(text(subtitle, 13.0, Weight::Regular).color(p.muted));
+    }
+}
+
+pub fn section_title(ui: &mut Ui, title: &str) {
+    let p = palette(ui.ctx());
+    ui.label(text(title, 14.5, Weight::Semibold).color(p.text));
+    ui.add_space(2.0);
+}
+
+pub fn caption(ui: &mut Ui, s: impl Into<String>) -> Response {
+    let p = palette(ui.ctx());
+    ui.label(text(s, 12.0, Weight::Regular).color(p.muted))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn responsive_columns() {
+        assert_eq!(columns_for(1200.0, 220.0, 5), 5);
+        assert_eq!(columns_for(700.0, 220.0, 5), 3);
+        assert_eq!(columns_for(100.0, 220.0, 5), 1);
+    }
+}

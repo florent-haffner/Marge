@@ -1,0 +1,160 @@
+//! Buttons, segmented control, chips, badges and list rows.
+
+use egui::{Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, StrokeKind, Ui, vec2};
+
+use crate::ui::fonts::{Weight, font, text};
+use crate::ui::theme::palette;
+
+// Buttons
+
+/// Frameless icon button with a hover background.
+pub fn icon_button(ui: &mut Ui, glyph: &str, tooltip: &str) -> Response {
+    let p = palette(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
+    let t = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
+    if t > 0.0 {
+        ui.painter().rect_filled(
+            rect,
+            CornerRadius::same(8),
+            p.surface_hover.gamma_multiply(t),
+        );
+    }
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        font(17.0, Weight::Regular),
+        if resp.hovered() { p.text } else { p.muted },
+    );
+    if tooltip.is_empty() {
+        resp
+    } else {
+        resp.on_hover_text(tooltip)
+    }
+}
+
+pub fn primary_button(ui: &mut Ui, label: &str) -> Response {
+    let p = palette(ui.ctx());
+    ui.add(
+        egui::Button::new(text(label, 13.5, Weight::Semibold).color(Color32::WHITE))
+            .fill(p.accent)
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(8))
+            .min_size(vec2(0.0, 32.0)),
+    )
+}
+
+pub fn danger_button(ui: &mut Ui, label: &str, enabled: bool) -> Response {
+    let p = palette(ui.ctx());
+    ui.add_enabled(
+        enabled,
+        egui::Button::new(text(label, 13.5, Weight::Semibold).color(Color32::WHITE))
+            .fill(if enabled { p.danger } else { p.faint })
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(8))
+            .min_size(vec2(0.0, 32.0)),
+    )
+}
+
+pub fn secondary_button(ui: &mut Ui, glyph: &str, label: &str) -> Response {
+    let label = if glyph.is_empty() {
+        label.to_owned()
+    } else {
+        format!("{glyph}  {label}")
+    };
+    ui.add(
+        egui::Button::new(text(label, 13.5, Weight::Medium))
+            .corner_radius(CornerRadius::same(8))
+            .min_size(vec2(0.0, 32.0)),
+    )
+}
+
+/// Segmented control. Returns the index clicked, if any.
+pub fn segmented(ui: &mut Ui, options: &[(&str, &str)], selected: usize) -> Option<usize> {
+    let p = palette(ui.ctx());
+    let item = vec2(34.0, 26.0);
+    let size = vec2(item.x * options.len() as f32 + 6.0, item.y + 6.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(9), p.border.gamma_multiply(0.6));
+    // Animated selection pill.
+    let x = ui
+        .ctx()
+        .animate_value_with_time(ui.scope_id().with("seg"), selected as f32, 0.18);
+    let pill = Rect::from_min_size(rect.min + vec2(3.0 + x * item.x, 3.0), item);
+    ui.painter().rect(
+        pill,
+        CornerRadius::same(7),
+        p.surface,
+        Stroke::new(1.0, p.border),
+        StrokeKind::Inside,
+    );
+    let mut clicked = None;
+    for (i, (glyph, tip)) in options.iter().enumerate() {
+        let r = Rect::from_min_size(rect.min + vec2(3.0 + i as f32 * item.x, 3.0), item);
+        let resp = ui
+            .interact(r, ui.scope_id().with(("seg", i)), Sense::click())
+            .on_hover_text(*tip);
+        ui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            *glyph,
+            font(15.0, Weight::Regular),
+            if i == selected { p.text } else { p.muted },
+        );
+        if resp.clicked() {
+            clicked = Some(i);
+        }
+    }
+    clicked
+}
+
+pub fn chip(ui: &mut Ui, label: &str, color: Color32) -> Response {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font(11.0, Weight::Semibold), color);
+    let size = galley.size() + vec2(14.0, 6.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(255), color.gamma_multiply(0.14));
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    resp
+}
+
+/// Rounded square with a tinted background and an icon.
+pub fn icon_badge(ui: &mut Ui, glyph: &str, color: Color32, side: f32) {
+    let (r, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
+    ui.painter().rect_filled(
+        r,
+        CornerRadius::same((side * 0.28) as u8),
+        color.gamma_multiply(0.14),
+    );
+    ui.painter().text(
+        r.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        font(side * 0.5, Weight::Regular),
+        color,
+    );
+}
+
+/// Clickable full-width row with a selection or (animated) hover background.
+pub fn list_row(ui: &mut Ui, height: f32, selected: bool) -> (Rect, Response) {
+    let p = palette(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+    let hover = ui
+        .ctx()
+        .animate_bool_responsive(resp.id, resp.hovered() && !selected);
+    if selected {
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(8), p.accent_soft);
+    } else if hover > 0.0 {
+        ui.painter().rect_filled(
+            rect,
+            CornerRadius::same(8),
+            p.surface_hover.gamma_multiply(hover),
+        );
+    }
+    (rect, resp)
+}

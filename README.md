@@ -133,20 +133,27 @@ make test
 make fmt
 ```
 
-| Module              | Rôle                                                                 |
-|---------------------|----------------------------------------------------------------------|
-| `src/scan.rs`       | parcours parallèle, progression, arbre aplati en arène               |
-| `src/model.rs`      | arène de nœuds (`Tree`, `Node`), catégories de fichiers              |
-| `src/stats.rs`      | statistiques d'un sous-arbre (répartitions, âge médian…)             |
-| `src/suggest.rs`    | détecteurs de suggestions, `ffprobe`, empreintes des doublons        |
-| `src/cleanup.rs`    | corbeille et caches connus (navigateurs, outils de développement)    |
-| `src/safety.rs`     | chemins protégés, vérifiés avant toute suppression                   |
-| `src/apps.rs`       | applications installées, données associées, désinstallation          |
-| `src/places.rs`     | emplacements rapides, volumes et montages réseau                     |
-| `src/ui/app.rs`     | état, tâches de fond, fenêtre (barre latérale, barre du haut, dialogues) |
-| `src/ui/views/`     | une vue par fichier : vue d'ensemble, explorateur, fichiers, suggestions, nettoyage |
-| `src/ui/widgets.rs` | cartes, boutons, anneau, barres, squelettes, treemap                 |
-| `src/ui/fonts.rs`, `icons.rs`, `theme.rs` | police système, icônes (et icône d'app), palettes      |
+Règles de code vérifiées par `make check` (voir `[lints]` dans `Cargo.toml`) : pas de code `unsafe`, idiomes
+Rust 2018, pas d'`unwrap` hors des tests, ni `dbg!` ni `todo!`, et aucun avertissement de clippy.
+
+Le dépôt contient une bibliothèque (`strata`, le cœur, sans interface) et l'exécutable `Strata` (l'interface egui).
+
+| Module                    | Rôle                                                                  |
+|---------------------------|-----------------------------------------------------------------------|
+| `src/scan.rs`             | parcours parallèle, progression, arbre aplati en arène                |
+| `src/model.rs`            | arène de nœuds (`Tree`, `Node`), catégories de fichiers               |
+| `src/stats.rs`            | statistiques d'un sous-arbre (répartitions, âge médian…)              |
+| `src/suggest/`            | suggestions : filtre commun, vidéo (`ffprobe`), doublons, heuristiques |
+| `src/cleanup.rs`          | corbeille et caches connus (navigateurs, outils de développement)     |
+| `src/apps/`               | applications installées : un module par plateforme, désinstallation   |
+| `src/safety.rs`           | chemins protégés, vérifiés avant toute suppression                    |
+| `src/fs.rs`               | taille d'un dossier, révéler, ouvrir, seule fonction de mise à la corbeille |
+| `src/places.rs`           | emplacements rapides, volumes et montages réseau                      |
+| `src/util.rs`             | formatage des tailles, nombres, âges et dates                         |
+| `src/ui/app/`             | état de l'application et fenêtre : tâches de fond, barre latérale, barre du haut, écrans, dialogues, raccourcis |
+| `src/ui/views/`           | une vue par fichier : vue d'ensemble, explorateur, fichiers, suggestions, nettoyage, applications |
+| `src/ui/widgets/`         | widgets par famille : mise en page, boutons, graphiques, treemap, dialogues |
+| `src/ui/fonts.rs`, `icons.rs`, `theme.rs`, `png.rs` | police système, icônes, palettes, écriture PNG |
 
 Les tailles affichées sont les tailles apparentes (un fichier creux ou des liens physiques peuvent donc compter
 plus que l'espace réellement occupé). Sur les volumes montés en `noatime` et sur beaucoup de partages réseau,

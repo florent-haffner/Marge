@@ -56,6 +56,13 @@ pub fn date(ts: i64) -> String {
     }
 }
 
+/// Last component of a path, or the whole path for a root such as `/`.
+pub fn folder_name(p: &std::path::Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| p.display().to_string())
+}
+
 pub fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -85,5 +92,7 @@ mod tests {
         assert_eq!(size(367_000_000), "367\u{a0}Mo");
         assert_eq!(age(3 * DAY), "3 j");
         assert_eq!(age(3 * YEAR), "3,0 ans");
+        assert_eq!(folder_name(std::path::Path::new("/a/demo")), "demo");
+        assert_eq!(folder_name(std::path::Path::new("/")), "/");
     }
 }

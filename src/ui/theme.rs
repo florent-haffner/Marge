@@ -78,6 +78,16 @@ pub fn category_color(cat: Category) -> Color32 {
     }
 }
 
+/// Color of a suggestion's expected gain.
+pub fn severity_color(s: crate::suggest::Severity, p: &Palette) -> Color32 {
+    use crate::suggest::Severity;
+    match s {
+        Severity::High => p.danger,
+        Severity::Medium => p.warn,
+        Severity::Low => p.good,
+    }
+}
+
 /// A pleasant color for the n-th directory tile.
 pub fn series_color(i: usize) -> Color32 {
     const SERIES: [Color32; 8] = [

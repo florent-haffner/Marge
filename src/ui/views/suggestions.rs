@@ -8,10 +8,10 @@ use crate::suggest::{Action, Severity};
 use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
-use crate::ui::theme::palette;
+use crate::ui::theme::{palette, severity_color};
 use crate::ui::widgets::{
     caption, card, chip, danger_button, empty_state, icon_badge, icon_button, page_header,
-    secondary_button, severity_color, skeleton,
+    secondary_button, skeleton,
 };
 use crate::util;
 

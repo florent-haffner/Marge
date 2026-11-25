@@ -1,6 +1,6 @@
 //! Explorer: expandable tree on the left, treemap of the focused folder on the right.
 
-use egui::{Align, Align2, CornerRadius, Layout, Margin, Sense, Ui, pos2, vec2};
+use egui::{Align, Align2, CornerRadius, Layout, Margin, Ui, pos2, vec2};
 
 use crate::fs;
 use crate::model::{Category, NodeId, ROOT};
@@ -9,7 +9,7 @@ use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{category_color, palette};
 use crate::ui::widgets::{
-    self, TreemapEvent, caption, card, icon_button, legend, secondary_button,
+    self, TreemapEvent, caption, card, icon_button, legend, list_row, secondary_button,
 };
 use crate::util;
 
@@ -52,25 +52,9 @@ impl StrataApp {
                         .show_rows(ui, row_h, rows.len(), |ui, range| {
                             for &(id, depth) in &rows[range] {
                                 let n = tree.node(id);
-                                let (rect, resp) = ui.allocate_exact_size(
-                                    vec2(ui.available_width(), row_h),
-                                    Sense::click(),
-                                );
                                 let is_focus = id == self.focus;
                                 let is_sel = Some(id) == self.selected;
-                                if is_focus || is_sel {
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        CornerRadius::same(6),
-                                        p.accent_soft,
-                                    );
-                                } else if resp.hovered() {
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        CornerRadius::same(6),
-                                        p.surface_hover,
-                                    );
-                                }
+                                let (rect, resp) = list_row(ui, row_h, is_focus || is_sel);
                                 let painter = ui.painter_at(rect);
                                 let x = rect.left() + 8.0 + depth as f32 * 14.0;
                                 let y = rect.center().y;
@@ -136,7 +120,7 @@ impl StrataApp {
                                     pos2(bar.left() - 6.0, rect.bottom()),
                                 );
                                 let name = if id == ROOT {
-                                    root_name(&tree)
+                                    util::folder_name(&tree.root_path)
                                 } else {
                                     n.name.to_string()
                                 };
@@ -224,7 +208,7 @@ impl StrataApp {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         let title = if self.focus == ROOT {
-                            root_name(&tree)
+                            util::folder_name(&tree.root_path)
                         } else {
                             n.name.to_string()
                         };
@@ -334,11 +318,4 @@ impl StrataApp {
             self.ask_trash(vec![id], format!("« {} »", tree.node(id).name));
         }
     }
-}
-
-fn root_name(tree: &crate::model::Tree) -> String {
-    tree.root_path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| tree.root_path.display().to_string())
 }

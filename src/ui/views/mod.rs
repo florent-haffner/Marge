@@ -7,6 +7,8 @@ mod files;
 mod overview;
 mod suggestions;
 
+pub use files::FileFilter;
+
 /// Shorten a label to `max` characters with an ellipsis.
 pub(crate) fn ellipsize(s: &str, max: usize) -> String {
     if s.chars().count() <= max {

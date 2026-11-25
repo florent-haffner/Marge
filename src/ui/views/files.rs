@@ -6,12 +6,45 @@ use egui_extras::{Column, TableBuilder};
 use crate::fs;
 use crate::model::{Category, NodeId, Tree};
 use crate::stats::DAY;
-use crate::ui::app::{FileFilter, SortKey, StrataApp};
+use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{category_color, palette};
 use crate::ui::widgets::{caption, card, empty_state, icon_button, secondary_button};
 use crate::util;
+
+/// Sort column of the file table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortKey {
+    Size,
+    Name,
+    Modified,
+    Accessed,
+}
+
+/// Filters of the file table (also set by clicks in the overview).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileFilter {
+    pub text: String,
+    pub category: Option<Category>,
+    pub min_mb: u32,
+    pub older_than_days: u32,
+    pub sort: SortKey,
+    pub desc: bool,
+}
+
+impl Default for FileFilter {
+    fn default() -> Self {
+        Self {
+            text: String::new(),
+            category: None,
+            min_mb: 0,
+            older_than_days: 0,
+            sort: SortKey::Size,
+            desc: true,
+        }
+    }
+}
 
 impl StrataApp {
     fn filtered_files(&mut self, tree: &Tree) -> Vec<NodeId> {
