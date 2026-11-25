@@ -55,7 +55,16 @@ Strata ne fait jamais de bêtise sur le système :
 - les conversions ne suppriment rien : elles écrivent un nouveau fichier (`ffmpeg -n` n'écrase jamais) ;
 - les cookies, mots de passe et historiques des navigateurs ne sont jamais touchés.
 
-## Installation
+## Téléchargement
+
+**macOS** (Apple Silicon et Intel, macOS 11+) : télécharge `Strata-<version>-macos-universal.dmg` depuis les
+[releases](https://github.com/florent-haffner/Strata/releases), ouvre-le et glisse Strata dans Applications.
+L'application n'est pas encore signée par un compte développeur Apple : au premier lancement, clic droit ›
+**Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Strata.app`.
+
+Linux et Windows : à compiler depuis les sources pour l'instant (voir ci-dessous).
+
+## Compiler depuis les sources
 
 Il faut la chaîne Rust (édition 2024, Rust ≥ 1.88) :
 
@@ -81,8 +90,11 @@ make run                     # lance l'application
 make run DIR=/Volumes/NAS    # analyse directement un dossier
 make release                 # binaire optimisé dans target/release/strata
 make app-macos               # paquet dist/Strata.app
+make dmg UNIVERSAL=1         # image disque macOS universelle (Apple Silicon + Intel)
 make dist                    # archive du binaire pour la plateforme courante
 ```
+
+Le Makefile trouve `cargo` même quand rustup (installé par Homebrew) n'est pas dans le PATH du shell.
 
 En ligne de commande :
 
@@ -116,5 +128,13 @@ Les tailles affichées sont les tailles apparentes (un fichier creux ou des lien
 plus que l'espace réellement occupé). Sur les volumes montés en `noatime` et sur beaucoup de partages réseau,
 la date de dernière ouverture n'est pas fiable : les suggestions retiennent toujours la plus récente des deux
 dates.
+
+## Publier une version
+
+1. Monter `version` dans `Cargo.toml` et committer.
+2. Créer et pousser le tag correspondant : `git tag v0.2.0 && git push origin v0.2.0`.
+3. Le workflow [`release-macos.yml`](.github/workflows/release-macos.yml) vérifie que le tag correspond à la
+   version, lance `make check`, construit le `.dmg` universel et le dépose dans la release GitHub du tag, avec
+   son empreinte SHA-256. On peut aussi le relancer à la main sur un tag existant (« Run workflow »).
 
 La suite est dans [TODO.md](TODO.md).

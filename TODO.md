@@ -2,10 +2,10 @@
 
 ## Distribution
 
-- [ ] Binaires téléchargeables depuis les releases GitHub pour macOS (Apple Silicon et Intel, `.dmg` contenant
-      `Strata.app`), Linux (`.tar.gz` et AppImage) et Windows (`.zip` ou installeur `.msi`) : workflow GitHub
-      Actions déclenché par un tag `v*`, matrice `macos-latest` / `ubuntu-latest` / `windows-latest`, réutilisant
-      `make dist` et `make app-macos`.
+- [x] Release macOS : `.dmg` universel (Apple Silicon + Intel) publié par
+      `.github/workflows/release-macos.yml` à chaque tag `v*` (`make dmg UNIVERSAL=1`).
+- [ ] Release Linux (`.tar.gz` et AppImage) et Windows (`.zip` ou installeur `.msi`) : un job par plateforme
+      qui dépose ses fichiers dans la même release que macOS.
 - [ ] Signature et notarisation macOS (sinon Gatekeeper bloque au premier lancement), signature Windows.
 - [ ] Icône de l'application (`.icns`, `.ico`, icône de fenêtre egui).
 - [ ] CI sur chaque push : `make check` sur les trois plateformes.
@@ -31,6 +31,19 @@
 
 ## Interface
 
+Objectif : le niveau d'une application soignée utilisée au quotidien par des gens exigeants (références :
+Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais pas encore à ce niveau.
+
+- [ ] Revue de design complète : grille d'espacement 4/8 px, hiérarchie typographique, densité, alignements,
+      cohérence des rayons et des ombres, contrastes AA vérifiés en clair et en sombre.
+- [ ] Police d'interface embarquée (Inter ou la police système) avec chiffres tabulaires pour les tailles.
+- [ ] Jeu d'icônes vectorielles cohérent (Phosphor ou Lucide) à la place des emojis.
+- [ ] Barre de titre intégrée sur macOS (contenu sous la barre, boutons de fenêtre natifs) et équivalent Windows.
+- [ ] Animations discrètes : transitions de vue, zoom de la treemap, apparition des cartes, progression.
+- [ ] États soignés : écran d'accueil, chargement (squelettes), vide, erreur, accès refusé avec l'action à faire.
+- [ ] Treemap : fil d'Ariane intégré, légende, libellés lisibles, survol plus riche, retour arrière au clavier.
+- [ ] Mise en page adaptative aux petites fenêtres ; barre latérale repliable.
+- [ ] Icône d'application dessinée et écran « À propos ».
 - [ ] Traduction selon la langue du système (français par défaut aujourd'hui, anglais en premier), détectée
       au lancement (`LANG` / `LC_ALL`, préférences macOS, `GetUserDefaultLocaleName` sous Windows), avec choix
       manuel dans la barre latérale ; textes extraits dans des fichiers de traduction (Fluent ou `rust-i18n`).
