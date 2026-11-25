@@ -1,0 +1,120 @@
+# Strata
+
+**Où passe ton espace disque ?** Strata est un analyseur de stockage rapide pour macOS, Linux et Windows, écrit en
+Rust. Il dresse la carte d'un dossier, d'un disque ou d'un partage réseau monté, en tire des statistiques
+lisibles et propose des optimisations concrètes : vidéos à recompresser avec ffmpeg, doublons, gros fichiers
+oubliés, caches régénérables…
+
+![Vue d'ensemble, thème sombre](docs/screenshots/overview-dark.png)
+
+| Explorateur (treemap)                                 | Suggestions                                                 |
+|-------------------------------------------------------|-------------------------------------------------------------|
+| ![Explorateur](docs/screenshots/explorer-light.png)   | ![Suggestions](docs/screenshots/suggestions-dark.png)       |
+| **Fichiers**                                          | **Nettoyage**                                               |
+| ![Fichiers](docs/screenshots/files-dark.png)          | ![Nettoyage](docs/screenshots/cleanup-light.png)            |
+
+## Fonctionnalités
+
+- **Analyse parallèle** (rayon) d'un dossier local ou réseau (SMB, NFS, AFP, SSHFS… repérés automatiquement),
+  sans suivre les liens symboliques ; progression en direct et annulation.
+- **Vue d'ensemble** de l'emplacement ciblé : taille, nombre de fichiers, âge médian pondéré par la taille,
+  part de données dormantes, répartition par type (anneau), âge des données, distribution des tailles,
+  extensions et dossiers les plus lourds. Tout se recalcule quand on descend dans l'arborescence.
+- **Explorateur** : arbre dépliable avec la part de chaque élément, et treemap « squarified » sur deux niveaux
+  (clic pour zoomer, clic droit pour révéler dans le Finder / l'Explorateur).
+- **Fichiers** : tableau virtualisé, triable (taille, nom, dates) et filtrable (nom, catégorie, taille minimale,
+  inactivité).
+- **Suggestions** :
+  - vidéos à recompresser en H.265/HEVC (analyse du codec et du débit par pixel avec `ffprobe` quand il est
+    installé, sinon estimation d'après l'extension) → script `ffmpeg` qui écrit un `.hevc.mp4` à côté de
+    l'original ;
+  - doublons (même taille + empreinte du début, du milieu et de la fin) ;
+  - gros fichiers oubliés (> 100 Mo, ni modifiés ni ouverts depuis 2 ans) ;
+  - valeurs aberrantes (> 3 écarts-types en taille logarithmique dans leur catégorie, inutilisées depuis 6 mois) ;
+  - caches et artefacts régénérables (`node_modules`, `target/`, `.venv`, `__pycache__`, DerivedData…) ;
+  - installeurs et images disque déjà utilisés ; WAV/AIFF/BMP/TIFF à convertir sans perte ; gros journaux et CSV
+    à compresser ; fichiers temporaires et téléchargements interrompus ; fichiers et dossiers vides.
+- **Nettoyage** : taille de la corbeille, des caches des navigateurs (Chrome, Safari, Firefox, Edge, Brave, Arc)
+  et des outils de développement (Homebrew, pip/uv, npm, Cargo, Xcode), vidage en un clic avec confirmation.
+- **Thème** clair / sombre qui suit le système, ou forcé depuis la barre latérale.
+
+## Garde-fous
+
+Strata ne fait jamais de bêtise sur le système :
+
+- **aucun fichier système** n'est touché, sur aucune plateforme : `/System`, `/Library`, `/Applications`,
+  `/usr`, `/etc`, `/var`, `/opt`, `/private`… sous macOS et Linux ; `C:\Windows`, `Program Files`, `ProgramData`…
+  sous Windows. Ni les racines de disque, ni les points de montage, ni le dossier personnel lui-même ;
+- **aucune donnée d'application** : dans `~/Library` (macOS), `AppData` (Windows) ou `~/.config` (Linux), seuls
+  les caches listés peuvent être vidés ; `.ssh`, `.gnupg`, `.aws`, `.kube`… et les applications installées
+  (`.app`) sont exclus ;
+- ces règles (`src/safety.rs`) s'appliquent à **chaque** action : elles filtrent les suggestions, et un clic sur
+  « Corbeille » dans l'arbre ou le tableau est refusé pour un chemin protégé ;
+- la suppression passe **par la corbeille du système**, après une confirmation qui liste les éléments ; seul le
+  vidage des caches et de la corbeille est définitif, et il le dit avant de le faire ;
+- les conversions ne suppriment rien : elles écrivent un nouveau fichier (`ffmpeg -n` n'écrase jamais) ;
+- les cookies, mots de passe et historiques des navigateurs ne sont jamais touchés.
+
+## Installation
+
+Il faut la chaîne Rust (édition 2024, Rust ≥ 1.88) :
+
+```bash
+brew install rustup && rustup default stable   # macOS ; ailleurs : https://rustup.rs
+```
+
+Optionnel, pour l'analyse fine des vidéos : `ffmpeg` (qui fournit `ffprobe`).
+
+```bash
+brew install ffmpeg        # macOS
+sudo apt install ffmpeg    # Debian / Ubuntu
+winget install ffmpeg      # Windows
+```
+
+Sous Linux, la compilation demande aussi les en-têtes GTK pour la boîte de dialogue de dossier
+(`sudo apt install libgtk-3-dev`).
+
+## Utilisation
+
+```bash
+make run                     # lance l'application
+make run DIR=/Volumes/NAS    # analyse directement un dossier
+make release                 # binaire optimisé dans target/release/strata
+make app-macos               # paquet dist/Strata.app
+make dist                    # archive du binaire pour la plateforme courante
+```
+
+En ligne de commande :
+
+```text
+strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup] [--theme system|light|dark]
+```
+
+`--screenshot FICHIER.png` enregistre la fenêtre une fois l'analyse terminée puis quitte (sert aux captures
+de ce README).
+
+## Développement
+
+```bash
+make check   # cargo fmt --check, clippy -D warnings, tests
+make test
+make fmt
+```
+
+| Module              | Rôle                                                                 |
+|---------------------|----------------------------------------------------------------------|
+| `src/scan.rs`       | parcours parallèle, progression, arbre aplati en arène               |
+| `src/model.rs`      | arène de nœuds (`Tree`, `Node`), catégories de fichiers              |
+| `src/stats.rs`      | statistiques d'un sous-arbre (répartitions, âge médian…)             |
+| `src/suggest.rs`    | détecteurs de suggestions, `ffprobe`, empreintes des doublons        |
+| `src/cleanup.rs`    | corbeille et caches connus (navigateurs, outils de développement)    |
+| `src/safety.rs`     | chemins protégés, vérifiés avant toute suppression                   |
+| `src/places.rs`     | emplacements rapides, volumes et montages réseau                     |
+| `src/ui/`           | interface egui : thème, widgets (anneau, treemap), vues              |
+
+Les tailles affichées sont les tailles apparentes (un fichier creux ou des liens physiques peuvent donc compter
+plus que l'espace réellement occupé). Sur les volumes montés en `noatime` et sur beaucoup de partages réseau,
+la date de dernière ouverture n'est pas fiable : les suggestions retiennent toujours la plus récente des deux
+dates.
+
+La suite est dans [TODO.md](TODO.md).
