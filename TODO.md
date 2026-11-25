@@ -30,6 +30,15 @@
 - [ ] Corbeille Windows : afficher la taille (aujourd'hui seulement le nombre d'éléments).
 - [ ] Caches supplémentaires : Gradle, Maven, Go, conda, Docker (`docker system df`), Spotify, Slack, Teams.
 
+## Applications
+
+- [ ] Tester la désinstallation sous Windows et Linux sur de vraies machines (le code compile et passe clippy
+      sur ces cibles, mais n'a été exécuté que sous macOS).
+- [ ] Vraies icônes des applications (`.icns` sur Mac, icône de l'exécutable sous Windows, thème d'icônes Linux).
+- [ ] Applications installées par Homebrew Cask : passer par `brew uninstall --cask --zap`.
+- [ ] Date de dernière utilisation (métadonnées Spotlight sur Mac) pour repérer les applications oubliées.
+- [ ] Restes plus profonds sur Mac : `Group Containers`, extensions et services système, avec confirmation dédiée.
+
 ## Analyse
 
 - [ ] Taille allouée sur disque en plus de la taille apparente ; dédoublonnage des liens physiques.

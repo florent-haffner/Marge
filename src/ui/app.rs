@@ -17,6 +17,7 @@ use super::fonts::{self, Weight, font, icon as ph, text};
 use super::icons;
 use super::theme::{self, palette};
 use super::widgets::{self, caption, card, icon_button, primary_button, secondary_button};
+use crate::apps::{self, App, Leftover};
 use crate::cleanup::{self, Target};
 use crate::model::{Category, NodeId, ROOT, Tree};
 use crate::places::{self, Place};
@@ -40,15 +41,17 @@ pub enum View {
     Files,
     Suggestions,
     Cleanup,
+    Apps,
 }
 
 impl View {
-    pub const ALL: [View; 5] = [
+    pub const ALL: [View; 6] = [
         View::Overview,
         View::Explorer,
         View::Files,
         View::Suggestions,
         View::Cleanup,
+        View::Apps,
     ];
 
     pub fn parse(s: &str) -> Option<View> {
@@ -58,6 +61,7 @@ impl View {
             "files" => Some(View::Files),
             "suggestions" => Some(View::Suggestions),
             "cleanup" => Some(View::Cleanup),
+            "apps" => Some(View::Apps),
             _ => None,
         }
     }
@@ -69,6 +73,7 @@ impl View {
             View::Files => "Fichiers",
             View::Suggestions => "Suggestions",
             View::Cleanup => "Nettoyage",
+            View::Apps => "Applications",
         }
     }
 
@@ -79,12 +84,13 @@ impl View {
             View::Files => ph::LIST_BULLETS,
             View::Suggestions => ph::SPARKLE,
             View::Cleanup => ph::BROOM,
+            View::Apps => ph::APP_WINDOW,
         }
     }
 
     /// Needs a scanned tree to be shown.
     fn needs_tree(self) -> bool {
-        self != View::Cleanup
+        !matches!(self, View::Cleanup | View::Apps)
     }
 }
 
@@ -93,6 +99,9 @@ enum Msg {
     Analysis(u64, Vec<Suggestion>),
     Cleanup(Vec<Target>),
     Cleaned(String, usize, u64),
+    Apps(Vec<App>),
+    Leftovers(String, Vec<Leftover>),
+    Uninstalled(String, apps::Report),
 }
 
 pub enum Phase {
@@ -177,6 +186,17 @@ pub struct StrataApp {
     pub cleanup: Option<Vec<Target>>,
     pub cleanup_busy: bool,
     pub pending_clean: Option<Target>,
+    pub apps: Option<Vec<App>>,
+    pub apps_busy: bool,
+    pub apps_filter: String,
+    pub app_selected: Option<String>,
+    /// Leftovers of the selected app: (app id, data); `None` while measuring.
+    pub app_leftovers: Option<(String, Vec<Leftover>)>,
+    pub leftover_checked: HashSet<PathBuf>,
+    pub pending_uninstall: Option<(App, Vec<PathBuf>, bool)>,
+    pub uninstalling: Option<String>,
+    /// `--app NAME`: select this application once the list is loaded.
+    pub preselect_app: Option<String>,
     pub toast: Option<(String, bool, Instant)>,
     pub sidebar_collapsed: bool,
     pub show_about: bool,
@@ -238,6 +258,15 @@ impl StrataApp {
             cleanup: None,
             cleanup_busy: false,
             pending_clean: None,
+            apps: None,
+            apps_busy: false,
+            apps_filter: String::new(),
+            app_selected: None,
+            app_leftovers: None,
+            leftover_checked: HashSet::new(),
+            pending_uninstall: None,
+            uninstalling: None,
+            preselect_app: None,
             toast: None,
             sidebar_collapsed: false,
             show_about: false,
@@ -253,6 +282,9 @@ impl StrataApp {
         }
         if app.view == View::Cleanup {
             app.refresh_cleanup();
+        }
+        if app.view == View::Apps {
+            app.refresh_apps();
         }
         app
     }
@@ -338,6 +370,53 @@ impl StrataApp {
         });
     }
 
+    pub fn refresh_apps(&mut self) {
+        if self.apps_busy {
+            return;
+        }
+        self.apps_busy = true;
+        let tx = self.tx.clone();
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(Msg::Apps(apps::discover()));
+            ctx.request_repaint();
+        });
+    }
+
+    pub fn select_app(&mut self, app: &App) {
+        if self.app_selected.as_deref() == Some(app.id.as_str()) {
+            return;
+        }
+        self.app_selected = Some(app.id.clone());
+        self.app_leftovers = None;
+        self.leftover_checked.clear();
+        let tx = self.tx.clone();
+        let ctx = self.ctx.clone();
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let l = apps::leftovers(&app);
+            let _ = tx.send(Msg::Leftovers(app.id.clone(), l));
+            ctx.request_repaint();
+        });
+    }
+
+    pub fn ask_uninstall(&mut self, app: App, leftovers: Vec<PathBuf>) {
+        let running = apps::is_running(&app);
+        self.pending_uninstall = Some((app, leftovers, running));
+    }
+
+    fn run_uninstall(&mut self, app: App, leftovers: Vec<PathBuf>) {
+        self.uninstalling = Some(app.id.clone());
+        let tx = self.tx.clone();
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let report = apps::uninstall(&app, &leftovers);
+            let _ = tx.send(Msg::Uninstalled(app.name.clone(), report));
+            let _ = tx.send(Msg::Apps(apps::discover()));
+            ctx.request_repaint();
+        });
+    }
+
     fn run_clean(&mut self, target: Target) {
         self.cleanup_busy = true;
         let tx = self.tx.clone();
@@ -401,6 +480,56 @@ impl StrataApp {
                     self.cleanup = Some(t);
                     self.cleanup_busy = false;
                 }
+                Msg::Apps(list) => {
+                    self.apps = Some(list);
+                    self.apps_busy = false;
+                    if let Some(name) = self.preselect_app.take()
+                        && let Some(a) = self
+                            .apps
+                            .iter()
+                            .flatten()
+                            .find(|a| a.name.eq_ignore_ascii_case(&name))
+                            .cloned()
+                    {
+                        self.select_app(&a);
+                    }
+                    if let Some(id) = &self.app_selected
+                        && !self.apps.iter().flatten().any(|a| &a.id == id)
+                    {
+                        self.app_selected = None;
+                        self.app_leftovers = None;
+                    }
+                }
+                Msg::Leftovers(id, list) => {
+                    if self.app_selected.as_deref() == Some(id.as_str()) {
+                        self.leftover_checked = list.iter().map(|l| l.path.clone()).collect();
+                        self.app_leftovers = Some((id, list));
+                    }
+                }
+                Msg::Uninstalled(name, report) => {
+                    self.uninstalling = None;
+                    self.app_selected = None;
+                    self.app_leftovers = None;
+                    match (report.command_ok, report.failed.first()) {
+                        (Some(false), _) => self.toast(
+                            format!("Le désinstalleur de {name} a échoué ou a été annulé : rien d'autre n'a été supprimé."),
+                            false,
+                        ),
+                        (_, Some((p, e))) => self.toast(
+                            format!(
+                                "{name} : {} élément(s) à la corbeille, {} échec(s) ({} : {e})",
+                                report.removed.len(),
+                                report.failed.len(),
+                                p.display()
+                            ),
+                            false,
+                        ),
+                        _ => self.toast(
+                            format!("{name} est désinstallée · {} élément(s) à la corbeille", report.removed.len()),
+                            true,
+                        ),
+                    }
+                }
                 Msg::Cleaned(label, failed, freed) => {
                     if failed == 0 {
                         self.toast(
@@ -461,6 +590,9 @@ impl StrataApp {
         }
         if view == View::Cleanup && self.cleanup.is_none() {
             self.refresh_cleanup();
+        }
+        if view == View::Apps && self.apps.is_none() {
+            self.refresh_apps();
         }
         if matches!(self.phase, Phase::Home) && self.tree.is_some() {
             self.phase = Phase::Ready;
@@ -1274,6 +1406,113 @@ impl StrataApp {
         }
     }
 
+    fn uninstall_modal(&mut self, ctx: &egui::Context) {
+        let Some((app, leftovers, running)) = &self.pending_uninstall else {
+            return;
+        };
+        let p = palette(ctx);
+        let (mut confirm, mut cancel) = (false, false);
+        let resp = egui::Modal::new(egui::Id::unique("uninstall-modal")).show(ctx, |ui| {
+            ui.set_width(520.0);
+            Self::dialog_header(
+                ui,
+                ph::APP_WINDOW,
+                p.danger,
+                &format!("Désinstaller {} ?", app.name),
+                &format!(
+                    "{} · {}",
+                    app.source.label(),
+                    if app.version.is_empty() {
+                        "version inconnue"
+                    } else {
+                        &app.version
+                    }
+                ),
+            );
+            ui.add_space(10.0);
+            if *running {
+                ui.label(
+                    text(
+                        format!(
+                            "{}  {} est ouverte : quitte-la avant de continuer.",
+                            ph::WARNING,
+                            app.name
+                        ),
+                        13.0,
+                        Weight::Medium,
+                    )
+                    .color(p.warn),
+                );
+                ui.add_space(4.0);
+            }
+            match &app.removal {
+                apps::Removal::Trash(paths) => {
+                    ui.label(text(
+                        "L'application va dans la corbeille :",
+                        13.0,
+                        Weight::Medium,
+                    ));
+                    for path in paths {
+                        caption(ui, path.display().to_string());
+                    }
+                }
+                apps::Removal::Command { display, .. } => {
+                    ui.label(text(
+                        "Le désinstalleur officiel va être lancé :",
+                        13.0,
+                        Weight::Medium,
+                    ));
+                    ui.label(text(display.as_str(), 12.0, Weight::Regular).color(p.muted));
+                    caption(
+                        ui,
+                        "Il peut demander une confirmation ou le mot de passe administrateur.",
+                    );
+                }
+            }
+            ui.add_space(6.0);
+            if leftovers.is_empty() {
+                caption(ui, "Aucune donnée associée sélectionnée.");
+            } else {
+                ui.label(text(
+                    format!(
+                        "Puis {} dossier(s) de données vont dans la corbeille :",
+                        leftovers.len()
+                    ),
+                    13.0,
+                    Weight::Medium,
+                ));
+                egui::ScrollArea::vertical()
+                    .max_height(160.0)
+                    .show(ui, |ui| {
+                        for l in leftovers {
+                            caption(ui, l.display().to_string());
+                        }
+                    });
+            }
+            ui.add_space(4.0);
+            caption(
+                ui,
+                "Tout reste récupérable dans la corbeille tant qu'elle n'est pas vidée.",
+            );
+            ui.add_space(14.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::danger_button(ui, "Désinstaller", true).clicked() {
+                    confirm = true;
+                }
+                if secondary_button(ui, "", "Annuler").clicked() {
+                    cancel = true;
+                }
+            });
+        });
+        if confirm {
+            if let Some((app, leftovers, _)) = self.pending_uninstall.take() {
+                self.run_uninstall(app, leftovers);
+            }
+        } else if cancel || resp.should_close() {
+            self.pending_uninstall = None;
+        }
+    }
+
     fn about_modal(&mut self, ctx: &egui::Context) {
         if !self.show_about {
             return;
@@ -1311,7 +1550,7 @@ impl StrataApp {
                 .spacing([24.0, 6.0])
                 .show(ui, |ui| {
                     for (k, v) in [
-                        ("⌘1 … ⌘5", "Changer de vue"),
+                        ("⌘1 … ⌘6", "Changer de vue"),
                         ("⌘O", "Choisir un dossier"),
                         ("⌘R", "Réanalyser"),
                         ("⌘F", "Filtrer les fichiers"),
@@ -1377,7 +1616,14 @@ impl StrataApp {
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let cmd = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
-        let keys = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5];
+        let keys = [
+            Key::Num1,
+            Key::Num2,
+            Key::Num3,
+            Key::Num4,
+            Key::Num5,
+            Key::Num6,
+        ];
         for (i, key) in keys.into_iter().enumerate() {
             if ctx.input_mut(|inp| inp.consume_shortcut(&cmd(key))) {
                 self.set_view(View::ALL[i]);
@@ -1421,6 +1667,9 @@ impl StrataApp {
         };
         let settled = match self.view {
             View::Cleanup => self.cleanup.is_some() && !self.cleanup_busy,
+            View::Apps => {
+                self.apps.is_some() && (self.app_selected.is_none() || self.app_leftovers.is_some())
+            }
             _ => matches!(self.phase, Phase::Ready) && !self.analyzing,
         };
         if !settled {
@@ -1498,9 +1747,10 @@ impl eframe::App for StrataApp {
                     ui.set_opacity(0.3 + 0.7 * t);
                     ui.ctx().request_repaint();
                 }
-                if self.view == View::Cleanup {
-                    self.cleanup_view(ui);
-                    return;
+                match self.view {
+                    View::Cleanup => return self.cleanup_view(ui),
+                    View::Apps => return self.apps_view(ui),
+                    _ => {}
                 }
                 match self.phase {
                     Phase::Scanning { .. } => self.scanning(ui),
@@ -1510,7 +1760,7 @@ impl eframe::App for StrataApp {
                         View::Explorer => self.explorer(ui),
                         View::Files => self.files(ui),
                         View::Suggestions => self.suggestions_view(ui),
-                        View::Cleanup => {}
+                        View::Cleanup | View::Apps => {}
                     },
                 }
             });
@@ -1518,6 +1768,7 @@ impl eframe::App for StrataApp {
         self.auto_screenshot(&ctx);
         self.trash_modal(&ctx);
         self.clean_modal(&ctx);
+        self.uninstall_modal(&ctx);
         self.about_modal(&ctx);
         self.toast_ui(&ctx);
     }

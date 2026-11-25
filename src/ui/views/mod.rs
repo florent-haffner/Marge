@@ -1,5 +1,6 @@
 //! The five main views, one module each, as `impl StrataApp` blocks.
 
+mod apps;
 mod cleanup;
 mod explorer;
 mod files;

@@ -43,6 +43,7 @@ pub fn network_mounts() -> Vec<PathBuf> {
         "9p",
         "davfs",
     ];
+    #[cfg_attr(windows, allow(unused_mut))]
     let mut out = Vec::new();
     #[cfg(target_os = "linux")]
     if let Ok(s) = std::fs::read_to_string("/proc/mounts") {

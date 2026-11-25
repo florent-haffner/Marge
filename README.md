@@ -36,10 +36,21 @@ oubliés, caches régénérables…
     à compresser ; fichiers temporaires et téléchargements interrompus.
 - **Nettoyage** : taille de la corbeille, des caches des navigateurs (Chrome, Safari, Firefox, Edge, Brave, Arc)
   et des outils de développement (Homebrew, pip/uv, npm, Cargo, Xcode), vidage en un clic avec confirmation.
+- **Applications** : liste des applications installées (Mac, Windows, Linux) avec leur taille, et
+  désinstallation propre avec leurs données :
+  - **macOS** : l'application va à la corbeille, puis ses données dans `~/Library` (Application Support, Caches,
+    Preferences, Containers, Saved Application State, HTTPStorages, WebKit, LaunchAgents), retrouvées par son
+    identifiant exact ou ses noms ; les applications d'Apple ne sont jamais proposées ;
+  - **Windows** : le désinstalleur officiel enregistré par l'application est lancé, puis ses dossiers dans
+    `%APPDATA%` et `%LOCALAPPDATA%` vont à la corbeille ;
+  - **Linux** : `flatpak uninstall`, `snap remove` ou le gestionnaire de paquets (`apt`, `dnf`, `pacman`, `zypper`)
+    via `pkexec`, AppImage à la corbeille, puis `~/.config`, `~/.local/share`, `~/.cache`, `~/.var/app` ou `~/snap` ;
+  - chaque dossier de données est listé et peut être décoché ; si le désinstalleur échoue, rien d'autre n'est
+    supprimé.
 - **Interface** : police du système, icônes vectorielles, thème clair / sombre qui suit le système (ou forcé
   depuis la barre latérale), barre latérale repliable, barre de titre intégrée sur macOS. Au lancement, Strata
   analyse le dossier personnel ; le sélecteur en haut de la fenêtre change de dossier à tout moment.
-- **Raccourcis** : ⌘1 à ⌘5 pour les vues, ⌘O choisir un dossier, ⌘R réanalyser, ⌘F filtrer les fichiers,
+- **Raccourcis** : ⌘1 à ⌘6 pour les vues, ⌘O choisir un dossier, ⌘R réanalyser, ⌘F filtrer les fichiers,
   ⌘B barre latérale, ⌫ ou ⌘↑ dossier parent, Échap désélectionner (Ctrl à la place de ⌘ sous Linux et Windows).
 
 ## Garde-fous
@@ -59,6 +70,8 @@ Strata ne fait jamais de bêtise sur le système :
   « Corbeille » dans l'arbre ou le tableau est refusé pour un chemin protégé ;
 - la suppression passe **par la corbeille du système**, après une confirmation qui liste les éléments ; seul le
   vidage des caches et de la corbeille est définitif, et il le dit avant de le faire ;
+- la désinstallation n'accepte que l'application elle-même (dans un dossier Applications) et des dossiers placés
+  directement dans un dossier de données connu de l'utilisateur, jamais ce dossier lui-même ni les données d'Apple ;
 - les conversions ne suppriment rien : elles écrivent un nouveau fichier (`ffmpeg -n` n'écrase jamais) ;
 - les cookies, mots de passe et historiques des navigateurs ne sont jamais touchés.
 
@@ -106,7 +119,7 @@ Le Makefile trouve `cargo` même quand rustup (installé par Homebrew) n'est pas
 En ligne de commande :
 
 ```text
-Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup] [--theme system|light|dark]
+Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark]
 ```
 
 `--screenshot FICHIER.png` enregistre la fenêtre une fois l'analyse terminée puis quitte (sert aux captures
@@ -128,6 +141,7 @@ make fmt
 | `src/suggest.rs`    | détecteurs de suggestions, `ffprobe`, empreintes des doublons        |
 | `src/cleanup.rs`    | corbeille et caches connus (navigateurs, outils de développement)    |
 | `src/safety.rs`     | chemins protégés, vérifiés avant toute suppression                   |
+| `src/apps.rs`       | applications installées, données associées, désinstallation          |
 | `src/places.rs`     | emplacements rapides, volumes et montages réseau                     |
 | `src/ui/app.rs`     | état, tâches de fond, fenêtre (barre latérale, barre du haut, dialogues) |
 | `src/ui/views/`     | une vue par fichier : vue d'ensemble, explorateur, fichiers, suggestions, nettoyage |

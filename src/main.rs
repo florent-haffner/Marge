@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod apps;
 mod cleanup;
 mod model;
 mod places;
@@ -16,13 +17,14 @@ use std::path::PathBuf;
 
 use ui::app::View;
 
-const USAGE: &str = "Usage : Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup] [--theme system|light|dark]";
+const USAGE: &str = "Usage : Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark]";
 
 fn main() -> eframe::Result {
     let mut target = None;
     let mut view = None;
     let mut theme = egui::ThemePreference::System;
     let mut screenshot = None;
+    let mut select_app = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -36,6 +38,7 @@ fn main() -> eframe::Result {
             }
             "--view" => view = args.next().as_deref().and_then(View::parse),
             "--screenshot" => screenshot = args.next().map(PathBuf::from),
+            "--app" => select_app = args.next(),
             "--export-iconset" => {
                 // Used by `make app-macos` to build Strata.icns with iconutil.
                 let dir = PathBuf::from(args.next().unwrap_or_else(|| "Strata.iconset".into()));
@@ -79,6 +82,7 @@ fn main() -> eframe::Result {
         Box::new(move |cc| {
             let mut app = ui::StrataApp::new(cc, target, view, theme);
             app.screenshot = screenshot;
+            app.preselect_app = select_app;
             Ok(Box::new(app))
         }),
     )
