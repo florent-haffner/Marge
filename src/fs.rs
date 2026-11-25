@@ -4,6 +4,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::Error;
+
 /// Size and file count of a directory tree (symlinks not followed).
 /// Returns `None` when the root cannot be read.
 pub fn dir_size(path: &Path) -> Option<(u64, u64)> {
@@ -36,7 +38,7 @@ pub fn dir_size(path: &Path) -> Option<(u64, u64)> {
 #[derive(Debug, Default)]
 pub struct TrashOutcome {
     pub removed: Vec<PathBuf>,
-    pub failed: Vec<(PathBuf, String)>,
+    pub failed: Vec<Error>,
 }
 
 impl TrashOutcome {
@@ -57,12 +59,17 @@ pub fn trash_all<'a>(
     let mut out = TrashOutcome::default();
     for p in paths {
         if !allowed(p) {
-            out.failed.push((p.to_path_buf(), "chemin protégé".into()));
+            out.failed.push(Error::Protected {
+                path: p.to_path_buf(),
+            });
             continue;
         }
         match trash::delete(p) {
             Ok(()) => out.removed.push(p.to_path_buf()),
-            Err(e) => out.failed.push((p.to_path_buf(), e.to_string())),
+            Err(source) => out.failed.push(Error::Trash {
+                path: p.to_path_buf(),
+                source,
+            }),
         }
     }
     out

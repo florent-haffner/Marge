@@ -31,6 +31,7 @@ use windows::platform_discover;
 
 use crate::fs::{TrashOutcome, dir_size, trash_all};
 use crate::places::home;
+use crate::{Error, Result};
 
 // Each platform builds only its own variants.
 #[allow(dead_code)]
@@ -267,13 +268,13 @@ pub fn is_running(app: &App) -> bool {
 pub struct Report {
     /// What went to the trash, and what could not.
     pub trash: TrashOutcome,
-    /// Exit status of the uninstaller, when one was run.
-    pub command_ok: Option<bool>,
+    /// Outcome of the uninstaller, when one was run.
+    pub uninstaller: Option<Result<()>>,
 }
 
 /// Run the uninstaller. Registry uninstall strings carry their own quoting:
 /// on Windows they are handed to cmd.exe verbatim instead of re-escaped.
-fn run_uninstaller(program: &str, args: &[String]) -> bool {
+fn run_uninstaller(program: &str, args: &[String]) -> Result<()> {
     let mut cmd = Command::new(program);
     #[cfg(windows)]
     {
@@ -282,7 +283,20 @@ fn run_uninstaller(program: &str, args: &[String]) -> bool {
     }
     #[cfg(not(windows))]
     cmd.args(args);
-    cmd.status().map(|s| s.success()).unwrap_or(false)
+    let status = cmd
+        .status()
+        .map_err(|source| Error::UninstallerNotStarted {
+            program: program.to_owned(),
+            source,
+        })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::UninstallerFailed {
+            program: program.to_owned(),
+            code: status.code(),
+        })
+    }
 }
 
 /// Remove the application, then the selected leftovers (to the trash).
@@ -298,9 +312,10 @@ pub fn uninstall(app: &App, leftovers: &[PathBuf]) -> Report {
             });
         }
         Removal::Command { program, args, .. } => {
-            let ok = run_uninstaller(program, args);
-            report.command_ok = Some(ok);
-            if !ok {
+            let outcome = run_uninstaller(program, args);
+            let failed = outcome.is_err();
+            report.uninstaller = Some(outcome);
+            if failed {
                 // Keep the data if the application could not be removed.
                 return report;
             }

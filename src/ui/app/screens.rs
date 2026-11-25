@@ -34,7 +34,7 @@ impl StrataApp {
             ui.add_space(20.0);
             if let Some(err) = &self.error {
                 ui.label(
-                    text(format!("{}  {err}", ph::WARNING), 13.0, Weight::Medium).color(p.danger),
+                    text(format!("{}  Analyse impossible : {err}", ph::WARNING), 13.0, Weight::Medium).color(p.danger),
                 );
                 ui.add_space(10.0);
             }

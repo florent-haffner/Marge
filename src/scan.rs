@@ -13,6 +13,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use rayon::prelude::*;
 
 use crate::model::{Category, Node, NodeId, Tree, extension_of};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Default)]
 pub struct ScanOptions {
@@ -221,21 +222,18 @@ fn flatten(raw: RawNode, parent: Option<NodeId>, nodes: &mut Vec<Node>) -> NodeI
 }
 
 /// Scan `root` synchronously. Meant to be run on a background thread.
-pub fn scan(root: &Path, opts: &ScanOptions, progress: Arc<Progress>) -> std::io::Result<Tree> {
+pub fn scan(root: &Path, opts: &ScanOptions, progress: Arc<Progress>) -> Result<Tree> {
     let root: PathBuf = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let md = fs::metadata(&root)?;
+    let md = fs::metadata(&root).map_err(|e| Error::io(&root, e))?;
     if !md.is_dir() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "la cible n'est pas un dossier",
-        ));
+        return Err(Error::NotADirectory { path: root });
     }
 
     // Deep trees recurse on worker threads: give them a generous stack.
     let pool = rayon::ThreadPoolBuilder::new()
         .stack_size(16 * 1024 * 1024)
         .build()
-        .map_err(std::io::Error::other)?;
+        .map_err(|e| Error::Thread(e.into()))?;
 
     let ctx = Ctx {
         progress: &progress,
@@ -267,7 +265,7 @@ pub fn scan(root: &Path, opts: &ScanOptions, progress: Arc<Progress>) -> std::io
 
 /// Result sent back from the scan thread.
 pub struct ScanOutcome {
-    pub result: std::io::Result<Tree>,
+    pub result: Result<Tree>,
     pub elapsed: std::time::Duration,
     pub cancelled: bool,
 }
@@ -279,7 +277,7 @@ pub fn spawn(
     opts: ScanOptions,
     progress: Arc<Progress>,
     on_done: impl FnOnce(ScanOutcome) + Send + 'static,
-) {
+) -> Result<()> {
     std::thread::Builder::new()
         .name("strata-scan".into())
         .spawn(move || {
@@ -291,7 +289,8 @@ pub fn spawn(
                 cancelled: progress.cancelled(),
             });
         })
-        .expect("failed to spawn scan thread");
+        .map(|_| ())
+        .map_err(|e| Error::Thread(e.into()))
 }
 
 #[cfg(test)]

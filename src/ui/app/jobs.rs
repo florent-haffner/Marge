@@ -25,7 +25,7 @@ pub(super) enum Msg {
     Cleanup(Vec<Target>),
     Cleaned {
         label: String,
-        failed: usize,
+        failed: Vec<strata::Error>,
         freed: u64,
     },
     Apps(Vec<App>),
@@ -76,12 +76,16 @@ impl StrataApp {
         self.analysis_cancel.store(true, Ordering::Relaxed);
         let progress = Arc::new(Progress::default());
         let mailbox = self.mailbox.clone();
-        scan::spawn(
+        let started = scan::spawn(
             target.clone(),
             self.opts.clone(),
             progress.clone(),
             move |out| mailbox.send(Msg::Scan(out)),
         );
+        if let Err(e) = started {
+            self.error = Some(e);
+            return;
+        }
         self.error = None;
         self.phase = Phase::Scanning {
             target,
@@ -209,7 +213,7 @@ impl StrataApp {
                     label,
                     failed,
                     freed,
-                } => self.on_cleaned(&label, failed, freed),
+                } => self.on_cleaned(&label, &failed, freed),
                 Msg::Apps(list) => self.on_apps(list),
                 Msg::Leftovers(id, list) => {
                     if self.app_selected.as_deref() == Some(id.as_str()) {
@@ -245,26 +249,23 @@ impl StrataApp {
             }
             Ok(_) => self.phase = fallback,
             Err(e) => {
-                self.error = Some(format!("Analyse impossible : {e}"));
+                self.error = Some(e);
                 self.phase = fallback;
             }
         }
     }
 
-    fn on_cleaned(&mut self, label: &str, failed: usize, freed: u64) {
-        if failed == 0 {
-            self.toast(
-                format!("{label} vidé · {} libérés", util::size(freed)),
-                true,
-            );
-        } else {
-            self.toast(
+    fn on_cleaned(&mut self, label: &str, failed: &[strata::Error], freed: u64) {
+        match failed.first() {
+            None => self.toast(format!("{label} vidé · {} libérés", util::size(freed)), true),
+            Some(err) => self.toast(
                 format!(
-                    "{label} : {} libérés, {failed} élément(s) en cours d'utilisation ou protégés",
-                    util::size(freed)
+                    "{label} : {} libérés, {} élément(s) en cours d'utilisation ou protégés — {err}",
+                    util::size(freed),
+                    failed.len()
                 ),
                 false,
-            );
+            ),
         }
     }
 
@@ -292,27 +293,21 @@ impl StrataApp {
         self.app_selected = None;
         self.app_leftovers = None;
         let trash = &report.trash;
-        match (report.command_ok, trash.failed.first()) {
-            (Some(false), _) => self.toast(
-                format!("Le désinstalleur de {name} a échoué ou a été annulé : rien d'autre n'a été supprimé."),
-                false,
-            ),
-            (_, Some((p, e))) => self.toast(
-                format!(
-                    "{name} : {} élément(s) à la corbeille, {} échec(s) ({} : {e})",
-                    trash.removed.len(),
-                    trash.failed.len(),
-                    p.display()
-                ),
-                false,
-            ),
-            _ => self.toast(
-                format!(
-                    "{name} est désinstallée · {} élément(s) à la corbeille",
-                    trash.removed.len()
-                ),
-                true,
-            ),
+        let message = match (&report.uninstaller, trash.failed.first()) {
+            (Some(Err(err)), _) => Err(format!("{err} : rien d'autre n'a été supprimé.")),
+            (_, Some(err)) => Err(format!(
+                "{name} : {} élément(s) à la corbeille, {} échec(s) — {err}",
+                trash.removed.len(),
+                trash.failed.len()
+            )),
+            _ => Ok(format!(
+                "{name} est désinstallée · {} élément(s) à la corbeille",
+                trash.removed.len()
+            )),
+        };
+        match message {
+            Ok(m) => self.toast(m, true),
+            Err(m) => self.toast(m, false),
         }
     }
 }

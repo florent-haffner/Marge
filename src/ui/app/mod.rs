@@ -121,7 +121,7 @@ pub struct StrataApp {
     pub places: Vec<Place>,
     mailbox: Mailbox,
     rx: crossbeam_channel::Receiver<Msg>,
-    pub error: Option<String>,
+    pub error: Option<strata::Error>,
 
     pub tree: Option<Arc<Tree>>,
     pub scan_elapsed: Duration,

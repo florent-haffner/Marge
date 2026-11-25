@@ -1,11 +1,13 @@
 //! Moving scanned files to the trash, after confirmation.
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::StrataApp;
 use crate::model::{NodeId, ROOT};
-use crate::safety;
 use crate::util;
+use crate::{fs, safety};
 
 /// Items waiting for the user's confirmation before going to the trash.
 pub struct PendingTrash {
@@ -15,8 +17,6 @@ pub struct PendingTrash {
 }
 
 impl StrataApp {
-    // -- trash -------------------------------------------------------------
-
     pub fn ask_trash(&mut self, nodes: Vec<NodeId>, label: impl Into<String>) {
         let Some(tree) = self.tree.clone() else {
             return;
@@ -50,22 +50,20 @@ impl StrataApp {
         let Some(tree) = self.tree.as_mut() else {
             return;
         };
-        let mut done = Vec::new();
-        let mut failed = 0;
-        let mut last_err = String::new();
-        for &id in &pending.nodes {
-            let path = tree.path(id);
-            if !tree.node(id).alive || safety::protected(&path).is_some() {
-                continue;
-            }
-            match trash::delete(path) {
-                Ok(()) => done.push(id),
-                Err(e) => {
-                    failed += 1;
-                    last_err = e.to_string();
-                }
-            }
-        }
+        let by_path: HashMap<PathBuf, NodeId> = pending
+            .nodes
+            .iter()
+            .filter(|&&id| tree.node(id).alive)
+            .map(|&id| (tree.path(id), id))
+            .collect();
+        let outcome = fs::trash_all(by_path.keys().map(PathBuf::as_path), |p| {
+            safety::protected(p).is_none()
+        });
+        let done: Vec<NodeId> = outcome
+            .removed
+            .iter()
+            .filter_map(|p| by_path.get(p).copied())
+            .collect();
         let freed: u64 = done.iter().map(|&id| tree.node(id).size).sum();
         let t = Arc::make_mut(tree);
         for &id in &done {
@@ -79,23 +77,23 @@ impl StrataApp {
         }
         self.invalidate();
         self.prune_suggestions();
-        if failed == 0 {
-            self.toast(
+        match outcome.failed.first() {
+            None => self.toast(
                 format!(
                     "{} élément(s) mis à la corbeille · {} libérés",
                     done.len(),
                     util::size(freed)
                 ),
                 true,
-            );
-        } else {
-            self.toast(
+            ),
+            Some(err) => self.toast(
                 format!(
-                    "{} élément(s) à la corbeille, {failed} échec(s) : {last_err}. Les volumes réseau n'ont souvent pas de corbeille.",
-                    done.len()
+                    "{} élément(s) à la corbeille, {} échec(s) — {err}",
+                    done.len(),
+                    outcome.failed.len()
                 ),
                 false,
-            );
+            ),
         }
     }
 

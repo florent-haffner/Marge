@@ -8,6 +8,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use crate::Error;
+
 use crate::places::home;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -323,24 +325,30 @@ pub fn discover() -> Vec<Target> {
 }
 
 /// Permanently delete the content of every path of `target`.
-/// Returns the number of entries that could not be removed.
-pub fn empty(target: &Target) -> usize {
-    let mut failed = 0;
+/// Returns what could not be removed (files in use, permissions…).
+pub fn empty(target: &Target) -> Vec<Error> {
+    let mut failed = Vec::new();
     #[cfg(windows)]
     if target.group == Group::Trash && target.paths.is_empty() {
-        return match trash::os_limited::list().and_then(trash::os_limited::purge_all) {
-            Ok(()) => 0,
-            Err(_) => 1,
-        };
+        if let Err(source) = trash::os_limited::list().and_then(trash::os_limited::purge_all) {
+            failed.push(Error::Trash {
+                path: PathBuf::from("Corbeille"),
+                source,
+            });
+        }
+        return failed;
     }
     for root in &target.paths {
         if !crate::safety::cache_root_allowed(root) {
-            failed += 1;
+            failed.push(Error::Protected { path: root.clone() });
             continue;
         }
-        let Ok(rd) = fs::read_dir(root) else {
-            failed += 1;
-            continue;
+        let rd = match fs::read_dir(root) {
+            Ok(rd) => rd,
+            Err(e) => {
+                failed.push(Error::io(root, e));
+                continue;
+            }
         };
         for e in rd.flatten() {
             let p = e.path();
@@ -348,8 +356,8 @@ pub fn empty(target: &Target) -> usize {
                 Ok(t) if t.is_dir() => fs::remove_dir_all(&p),
                 _ => fs::remove_file(&p),
             };
-            if res.is_err() {
-                failed += 1;
+            if let Err(err) = res {
+                failed.push(Error::io(&p, err));
             }
         }
     }
@@ -379,7 +387,7 @@ mod tests {
             blocked: false,
             note: "",
         };
-        assert_eq!(empty(&t), 0);
+        assert!(empty(&t).is_empty());
         assert!(root.is_dir());
         assert_eq!(crate::fs::dir_size(&root), Some((0, 0)));
     }
