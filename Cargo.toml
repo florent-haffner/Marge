@@ -8,6 +8,10 @@ readme = "README.md"
 
 # The executable carries the product name: it is what macOS shows in the
 # menu bar and the Dock when Strata runs outside its .app bundle.
+[lib]
+name = "strata"
+path = "src/lib.rs"
+
 [[bin]]
 name = "Strata"
 path = "src/main.rs"
@@ -42,3 +46,12 @@ plist = "1.10.4"
 
 [target."cfg(windows)".dependencies]
 winreg = "0.56.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"

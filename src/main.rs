@@ -2,16 +2,11 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod apps;
-mod cleanup;
-mod model;
-mod places;
-mod safety;
-mod scan;
-mod stats;
-mod suggest;
 mod ui;
-mod util;
+
+// The core lives in the `strata` library; these imports let the UI refer to
+// it as `crate::model`, `crate::scan`, …
+use strata::{apps, cleanup, fs, model, places, safety, scan, stats, suggest, util};
 
 use std::path::PathBuf;
 

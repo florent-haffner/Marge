@@ -2,6 +2,7 @@
 
 use egui::{Align, Align2, CornerRadius, Layout, Margin, Sense, Ui, pos2, vec2};
 
+use crate::fs;
 use crate::model::{Category, NodeId, ROOT};
 use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
@@ -170,11 +171,11 @@ impl StrataApp {
                                         .button(format!("{}  Révéler", ph::ARROW_SQUARE_OUT))
                                         .clicked()
                                     {
-                                        util::reveal(&path);
+                                        fs::reveal(&path);
                                         ui.close();
                                     }
                                     if ui.button(format!("{}  Ouvrir", ph::EYE)).clicked() {
-                                        util::open(&path);
+                                        fs::open(&path);
                                         ui.close();
                                     }
                                     if ui
@@ -312,10 +313,10 @@ impl StrataApp {
                                     if secondary_button(ui, ph::ARROW_SQUARE_OUT, "Révéler")
                                         .clicked()
                                     {
-                                        util::reveal(&tree.path(sel));
+                                        fs::reveal(&tree.path(sel));
                                     }
                                     if secondary_button(ui, ph::EYE, "Ouvrir").clicked() {
-                                        util::open(&tree.path(sel));
+                                        fs::open(&tree.path(sel));
                                     }
                                 });
                             });
@@ -326,7 +327,7 @@ impl StrataApp {
         match action {
             Some(TreemapEvent::Focus(id)) => self.set_focus(id),
             Some(TreemapEvent::Select(id)) => self.selected = Some(id),
-            Some(TreemapEvent::Reveal(id)) => util::reveal(&tree.path(id)),
+            Some(TreemapEvent::Reveal(id)) => fs::reveal(&tree.path(id)),
             None => {}
         }
         if let Some(id) = trash {

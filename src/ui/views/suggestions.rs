@@ -2,6 +2,7 @@
 
 use egui::{Align, CornerRadius, Layout, Margin, Sense, Ui, vec2};
 
+use crate::fs;
 use crate::model::NodeId;
 use crate::suggest::{Action, Severity};
 use crate::ui::app::StrataApp;
@@ -273,7 +274,7 @@ impl StrataApp {
                                                         )
                                                         .clicked()
                                                         {
-                                                            util::reveal(&tree.path(item.node));
+                                                            fs::reveal(&tree.path(item.node));
                                                         }
                                                         if let Some(cmd) = &item.command
                                                             && icon_button(ui, ph::COPY, cmd)

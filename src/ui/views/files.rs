@@ -3,6 +3,7 @@
 use egui::{Align, Layout, Margin, Sense, Ui};
 use egui_extras::{Column, TableBuilder};
 
+use crate::fs;
 use crate::model::{Category, NodeId, Tree};
 use crate::stats::DAY;
 use crate::ui::app::{FileFilter, SortKey, StrataApp};
@@ -248,7 +249,7 @@ impl StrataApp {
                         row.col(|ui| {
                             if hovered || ui.ui_contains_pointer() {
                                 if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
-                                    util::reveal(&tree.path(id));
+                                    fs::reveal(&tree.path(id));
                                 }
                                 if icon_button(ui, ph::TRASH, "Mettre à la corbeille").clicked() {
                                     trash = Some(id);
@@ -256,7 +257,7 @@ impl StrataApp {
                             }
                         });
                         if row.response().double_clicked() {
-                            util::open(&tree.path(id));
+                            fs::open(&tree.path(id));
                         }
                     });
                 });

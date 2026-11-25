@@ -1,6 +1,4 @@
-//! Formatting and OS helpers.
-
-use std::path::Path;
+//! Formatting of sizes, counts, ages and dates, and the current time.
 
 use crate::stats::{DAY, YEAR};
 
@@ -65,37 +63,11 @@ pub fn now() -> i64 {
         .unwrap_or(0)
 }
 
-/// Show a file in Finder / Explorer / the default file manager.
-pub fn reveal(path: &Path) {
-    #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open")
-        .arg("-R")
-        .arg(path)
-        .spawn();
-    #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("explorer")
-        .arg(format!("/select,{}", path.display()))
-        .spawn();
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    {
-        let target = if path.is_dir() {
-            path
-        } else {
-            path.parent().unwrap_or(path)
-        };
-        let _ = open::that_detached(target);
-    }
-}
-
-pub fn open(path: &Path) {
-    let _ = open::that_detached(path);
-}
-
 /// Temporary directory for tests, inside the project (hence inside the
 /// user's home, where Strata is allowed to delete).
 #[cfg(test)]
 pub fn test_dir() -> tempfile::TempDir {
-    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-tmp");
+    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-tmp");
     std::fs::create_dir_all(&base).unwrap();
     tempfile::tempdir_in(base).unwrap()
 }

@@ -6,7 +6,7 @@
 //! the UI always asks for confirmation first.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::places::home;
 
@@ -39,34 +39,6 @@ pub struct Target {
     /// Set when a location exists but cannot be read (e.g. macOS privacy).
     pub blocked: bool,
     pub note: &'static str,
-}
-
-/// Size and file count of a directory tree (symlinks not followed).
-/// Returns `None` when the root cannot be read.
-pub fn dir_size(path: &Path) -> Option<(u64, u64)> {
-    let rd = fs::read_dir(path).ok()?;
-    let (mut size, mut files) = (0u64, 0u64);
-    let mut stack: Vec<fs::ReadDir> = vec![rd];
-    while let Some(rd) = stack.last_mut() {
-        match rd.next() {
-            None => {
-                stack.pop();
-            }
-            Some(Ok(e)) => {
-                let Ok(md) = e.metadata() else { continue };
-                if md.is_dir() {
-                    if let Ok(sub) = fs::read_dir(e.path()) {
-                        stack.push(sub);
-                    }
-                } else if md.is_file() {
-                    size += md.len();
-                    files += 1;
-                }
-            }
-            Some(Err(_)) => {}
-        }
-    }
-    Some((size, files))
 }
 
 fn candidates() -> Vec<(
@@ -312,7 +284,7 @@ pub fn discover() -> Vec<Target> {
         }
         let (mut size, mut files, mut blocked) = (0, 0, false);
         for p in &existing {
-            match dir_size(p) {
+            match crate::fs::dir_size(p) {
                 Some((s, f)) => {
                     size += s;
                     files += f;
@@ -395,7 +367,7 @@ mod tests {
         fs::create_dir_all(root.join("a/b")).unwrap();
         fs::write(root.join("a/b/x"), vec![0u8; 1000]).unwrap();
         fs::write(root.join("y"), vec![0u8; 24]).unwrap();
-        assert_eq!(dir_size(&root), Some((1024, 2)));
+        assert_eq!(crate::fs::dir_size(&root), Some((1024, 2)));
 
         let t = Target {
             group: Group::Developer,
@@ -409,6 +381,6 @@ mod tests {
         };
         assert_eq!(empty(&t), 0);
         assert!(root.is_dir());
-        assert_eq!(dir_size(&root), Some((0, 0)));
+        assert_eq!(crate::fs::dir_size(&root), Some((0, 0)));
     }
 }

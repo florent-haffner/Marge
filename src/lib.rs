@@ -1,0 +1,22 @@
+//! Strata's core: everything except the user interface.
+//!
+//! - [`scan`] walks a folder in parallel into a [`model::Tree`];
+//! - [`stats`] summarizes a subtree, [`suggest`] proposes optimisations;
+//! - [`cleanup`] empties caches and the trash, [`apps`] uninstalls applications;
+//! - [`safety`] decides what may ever be deleted, [`fs`] is the only path to the trash;
+//! - [`places`] lists quick locations, [`util`] formats sizes and dates.
+//!
+//! The graphical interface lives in the `Strata` binary (`src/ui`).
+
+#![cfg_attr(test, allow(clippy::unwrap_used))]
+
+pub mod apps;
+pub mod cleanup;
+pub mod fs;
+pub mod model;
+pub mod places;
+pub mod safety;
+pub mod scan;
+pub mod stats;
+pub mod suggest;
+pub mod util;

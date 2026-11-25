@@ -92,7 +92,7 @@ fn device_of(_md: &Metadata) -> Option<u64> {
     None
 }
 
-fn scan_dir(path: &Path, ctx: &Ctx) -> Vec<RawNode> {
+fn scan_dir(path: &Path, ctx: &Ctx<'_>) -> Vec<RawNode> {
     if ctx.progress.cancelled() {
         return Vec::new();
     }

@@ -3,6 +3,7 @@
 use egui::{Align, Layout, Ui};
 
 use crate::cleanup::Group;
+use crate::fs;
 use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
@@ -97,7 +98,7 @@ impl StrataApp {
                                         .on_hover_text("Réglages Système › Confidentialité › Accès complet au disque : ajoute Strata, puis actualise.")
                                         .clicked()
                                     {
-                                        util::open(std::path::Path::new(FULL_DISK_ACCESS));
+                                        fs::open(std::path::Path::new(FULL_DISK_ACCESS));
                                     }
                                 } else {
                                     let can = !self.cleanup_busy && (t.size > 0 || t.files > 0);
@@ -108,7 +109,7 @@ impl StrataApp {
                                 if let Some(path) = t.paths.first()
                                     && icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked()
                                 {
-                                    util::reveal(path);
+                                    fs::reveal(path);
                                 }
                             });
                         });

@@ -426,7 +426,7 @@ impl StrataApp {
             let left: u64 = target
                 .paths
                 .iter()
-                .filter_map(|p| cleanup::dir_size(p))
+                .filter_map(|p| crate::fs::dir_size(p))
                 .map(|s| s.0)
                 .sum();
             let _ = tx.send(Msg::Cleaned(
@@ -510,7 +510,7 @@ impl StrataApp {
                     self.uninstalling = None;
                     self.app_selected = None;
                     self.app_leftovers = None;
-                    match (report.command_ok, report.failed.first()) {
+                    match (report.command_ok, report.trash.failed.first()) {
                         (Some(false), _) => self.toast(
                             format!("Le désinstalleur de {name} a échoué ou a été annulé : rien d'autre n'a été supprimé."),
                             false,
@@ -518,14 +518,14 @@ impl StrataApp {
                         (_, Some((p, e))) => self.toast(
                             format!(
                                 "{name} : {} élément(s) à la corbeille, {} échec(s) ({} : {e})",
-                                report.removed.len(),
-                                report.failed.len(),
+                                report.trash.removed.len(),
+                                report.trash.failed.len(),
                                 p.display()
                             ),
                             false,
                         ),
                         _ => self.toast(
-                            format!("{name} est désinstallée · {} élément(s) à la corbeille", report.removed.len()),
+                            format!("{name} est désinstallée · {} élément(s) à la corbeille", report.trash.removed.len()),
                             true,
                         ),
                     }

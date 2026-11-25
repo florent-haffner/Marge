@@ -3,6 +3,7 @@
 use egui::{Align, Align2, CornerRadius, Layout, Margin, Sense, Ui, vec2};
 
 use crate::apps::{App, Removal, Source};
+use crate::fs;
 use crate::ui::app::StrataApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::theme::{palette, series_color};
@@ -253,7 +254,7 @@ impl StrataApp {
                 ui.horizontal(|ui| {
                     ui.add(egui::Label::new(text(loc.display().to_string(), 12.0, Weight::Regular).color(p.faint)).truncate());
                     if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
-                        util::reveal(loc);
+                        fs::reveal(loc);
                     }
                 });
             }
@@ -309,7 +310,7 @@ impl StrataApp {
                                     });
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                         if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
-                                            util::reveal(&l.path);
+                                            fs::reveal(&l.path);
                                         }
                                         ui.label(text(util::size(l.size), 12.5, Weight::Semibold).color(p.muted));
                                     });
@@ -343,7 +344,7 @@ impl StrataApp {
                         if let Some(loc) = &app.location
                             && secondary_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked()
                         {
-                            util::reveal(loc);
+                            fs::reveal(loc);
                         }
                     });
                 });
