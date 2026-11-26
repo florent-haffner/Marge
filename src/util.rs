@@ -56,6 +56,15 @@ pub fn date(ts: i64) -> String {
     }
 }
 
+/// Date and time for a file name: `2026-11-26 10h12` (local time).
+pub fn stamp(ts: i64) -> String {
+    use chrono::TimeZone;
+    match chrono::Local.timestamp_opt(ts, 0).single() {
+        Some(d) => d.format("%Y-%m-%d %Hh%M").to_string(),
+        None => "date inconnue".into(),
+    }
+}
+
 /// Last component of a path, or the whole path for a root such as `/`.
 pub fn folder_name(p: &std::path::Path) -> String {
     p.file_name()

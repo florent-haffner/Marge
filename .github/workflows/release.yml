@@ -1,0 +1,213 @@
+# Publie Strata dans la release GitHub du tag : .dmg universel pour macOS,
+# AppImage et .tar.gz pour Linux (x86_64 et ARM64), .zip pour Windows.
+# Chaque fichier est accompagné de son empreinte SHA-256.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag existant à publier (ex. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Vérifie le tag et crée la release une seule fois, avant que les jobs de
+  # chaque plateforme n'y déposent leurs fichiers en parallèle.
+  prepare:
+    name: Release du tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Le tag correspond à la version de Cargo.toml
+        run: |
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Le tag $TAG ne correspond pas à la version $VERSION de Cargo.toml"
+            exit 1
+          fi
+
+      - name: Création de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "Strata $TAG" --generate-notes \
+              --notes-file .github/release-notes.md
+          fi
+
+  macos:
+    name: macOS universel (.dmg)
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      # Signature Developer ID et notarisation : actives seulement quand ces
+      # secrets existent ; sinon le paquet est signé ad hoc.
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+      NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Chaîne Rust (stable, Apple Silicon et Intel)
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Vérifications (fmt, clippy, tests)
+        run: make check
+
+      - name: Certificat Developer ID dans un trousseau temporaire
+        if: env.MACOS_CERTIFICATE != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" \
+            -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "SIGN_IDENTITY=$MACOS_SIGN_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Strata.app universel et image disque
+        run: make dmg UNIVERSAL=1
+
+      - name: Notarisation
+        if: env.MACOS_CERTIFICATE != '' && env.NOTARY_KEY_P8 != ''
+        run: |
+          echo "$NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+          make notarize UNIVERSAL=1 NOTARY_KEY="$RUNNER_TEMP/notary.p8"
+          rm "$RUNNER_TEMP/notary.p8"
+
+      - name: Contrôle du paquet
+        run: |
+          lipo -info dist/Strata.app/Contents/MacOS/Strata
+          codesign --verify --strict --verbose=2 dist/Strata.app
+          ./dist/Strata.app/Contents/MacOS/Strata --version
+          if [ -n "$MACOS_CERTIFICATE" ] && [ -n "$NOTARY_KEY_P8" ]; then spctl --assess --type open --context context:primary-signature -v dist/*.dmg; fi
+
+      - name: Dépôt dans la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.dmg dist/*.dmg.sha256 --clobber
+
+  linux:
+    name: Linux ${{ matrix.arch }} (AppImage, .tar.gz)
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 : une glibc assez ancienne pour la plupart des distributions actuelles.
+          - { arch: x86_64, runner: ubuntu-22.04 }
+          - { arch: aarch64, runner: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Dépendances système (GTK 3, FUSE pour appimagetool)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libfuse2 file
+
+      - name: Chaîne Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: make test
+
+      - name: appimagetool
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Archive .tar.gz et AppImage
+        env:
+          # Les runners n'ont pas toujours FUSE : les AppImage s'extraient au lieu de se monter.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          make dist
+          make appimage
+          (cd dist && for f in *.tar.gz; do sha256sum "$f" > "$f.sha256"; done)
+          ./dist/Strata-*.AppImage --version
+
+      - name: Dépôt dans la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.AppImage dist/*.tar.gz dist/*.sha256 --clobber
+
+  windows:
+    name: Windows x86_64 (.zip)
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Chaîne Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: cargo test
+
+      - name: Archive .zip
+        run: |
+          cargo build --release
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          $name = "Strata-$version-windows-x86_64"
+          New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
+          Copy-Item target/release/Strata.exe, README.md, LICENSE-MIT, LICENSE-APACHE "dist/$name/"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -Force
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
+
+      - name: Dépôt dans la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload $env:TAG (Get-Item dist/*.zip, dist/*.sha256) --clobber

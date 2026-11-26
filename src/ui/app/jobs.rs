@@ -11,11 +11,14 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 
 use super::{Phase, StrataApp};
 use crate::apps::{self, App, Leftover};
+use crate::autoclean;
 use crate::cleanup::{self, Target};
 use crate::model::ROOT;
 use crate::places;
 use crate::scan::{self, Progress, ScanOutcome};
 use crate::suggest::{self, Suggestion};
+use crate::tabs::{self, Browser, Tab};
+use crate::update::{self, Release};
 use crate::util;
 
 /// Results sent by background jobs to the UI thread.
@@ -31,6 +34,25 @@ pub(super) enum Msg {
     Apps(Vec<App>),
     Leftovers(String, Vec<Leftover>),
     Uninstalled(String, apps::Report),
+    Update(Release),
+    /// Browsers open right now.
+    Browsers(Vec<Browser>),
+    /// Tabs of a browser, read before asking to close them.
+    TabsListed(Browser, Result<Vec<Tab>, strata::Error>),
+    /// Tabs saved then closed: how many, and the file holding the list.
+    TabsClosed(Browser, Result<(usize, PathBuf), strata::Error>),
+    /// Outcome of a smart cleanup: bytes freed, files left in place.
+    SmartCleaned(u64, usize),
+    /// Status of the weekly cleanup, with the message to show if it changed.
+    AutoClean(autoclean::Status, Option<(String, bool)>),
+    /// News of the batch video optimisation.
+    Batch(crate::transcode::Event),
+    /// Hardware HEVC encoder found on this machine, if any.
+    Hardware(Option<&'static str>),
+    /// Originals folders, measured.
+    Quarantines(Vec<crate::transcode::Quarantine>),
+    /// Originals deleted for good, with what could not be.
+    Purged(crate::transcode::Quarantine, Vec<strata::Error>),
 }
 
 /// Sending half of the job channel. Every message wakes the UI up.
@@ -55,7 +77,8 @@ impl Mailbox {
     }
 
     /// Run `job` on a named background thread.
-    fn spawn(&self, name: &str, job: impl FnOnce(&Mailbox) + Send + 'static) {
+    pub(super) fn spawn(&self, name: &str, job: impl FnOnce(&Mailbox) + Send + 'static) {
+        crate::crash::note(name);
         let mailbox = self.clone();
         let spawned = std::thread::Builder::new()
             .name(format!("strata-{name}"))
@@ -129,12 +152,147 @@ impl StrataApp {
         });
     }
 
+    /// Asks GitHub, in the background, whether a newer release exists. A
+    /// failure (offline, rate limit) is silent: the check runs again at the
+    /// next launch.
+    pub fn check_for_update(&mut self) {
+        self.mailbox.spawn("update", |mb| match update::check() {
+            Ok(Some(release)) => mb.send(Msg::Update(release)),
+            Ok(None) => {}
+            Err(e) => eprintln!("mise à jour : {e}"),
+        });
+    }
+
+    pub fn refresh_autoclean(&mut self) {
+        self.mailbox.spawn("autoclean-status", |mb| {
+            mb.send(Msg::AutoClean(autoclean::status(), None));
+        });
+    }
+
+    /// Points an existing weekly schedule at this copy of Strata (after an
+    /// update or a move), silently.
+    pub fn repair_autoclean(&mut self) {
+        self.mailbox.spawn("autoclean-repair", |_| {
+            if let Some(exe) = autoclean::current_exe()
+                && let Err(e) = autoclean::repair(&exe)
+            {
+                eprintln!("nettoyage automatique : {e}");
+            }
+        });
+    }
+
+    /// Turns the weekly cleanup on or off.
+    pub fn set_autoclean(&mut self, on: bool) {
+        if std::mem::replace(&mut self.autoclean_busy, true) {
+            return;
+        }
+        self.mailbox.spawn("autoclean-set", move |mb| {
+            let result = if on {
+                autoclean::current_exe()
+                    .ok_or(strata::Error::NoHome)
+                    .and_then(|exe| autoclean::enable(&exe))
+            } else {
+                autoclean::disable()
+            };
+            let msg = match (result, on) {
+                (Ok(()), true) => (
+                    format!("Nettoyage automatique activé : {}", autoclean::WHEN),
+                    true,
+                ),
+                (Ok(()), false) => ("Nettoyage automatique désactivé".to_owned(), true),
+                (Err(e), _) => (format!("Nettoyage automatique — {e}"), false),
+            };
+            mb.send(Msg::AutoClean(autoclean::status(), Some(msg)));
+        });
+    }
+
+    /// Runs the automatic cleanup now, as the scheduler would.
+    pub fn run_autoclean_now(&mut self) {
+        if std::mem::replace(&mut self.autoclean_busy, true) {
+            return;
+        }
+        self.cleanup_busy = true;
+        self.mailbox.spawn("autoclean-run", |mb| {
+            let r = autoclean::run();
+            let msg = if r.failed == 0 {
+                (
+                    format!("Caches vidés · {} libérés", util::size(r.freed)),
+                    true,
+                )
+            } else {
+                (
+                    format!(
+                        "Caches vidés · {} libérés, {} fichier(s) en cours d'utilisation laissés",
+                        util::size(r.freed),
+                        r.failed
+                    ),
+                    false,
+                )
+            };
+            mb.send(Msg::AutoClean(autoclean::status(), Some(msg)));
+            mb.send(Msg::Cleanup(cleanup::discover()));
+        });
+    }
+
+    /// Empties every target the user allowed, one after the other.
+    pub(super) fn run_smart_clean(&mut self, targets: Vec<Target>) {
+        self.smart_cleaning = true;
+        self.smart_done = None;
+        self.cleanup_busy = true;
+        self.mailbox.spawn("smart-clean", move |mb| {
+            let (mut freed, mut failed) = (0, 0);
+            for t in &targets {
+                failed += cleanup::empty(t).len();
+                let left: u64 = t
+                    .paths
+                    .iter()
+                    .filter_map(|p| crate::fs::dir_size(p))
+                    .map(|s| s.0)
+                    .sum();
+                freed += t.size.saturating_sub(left);
+            }
+            mb.send(Msg::SmartCleaned(freed, failed));
+            mb.send(Msg::Cleanup(cleanup::discover()));
+        });
+    }
+
     pub fn refresh_cleanup(&mut self) {
         if std::mem::replace(&mut self.cleanup_busy, true) {
             return;
         }
         self.mailbox.spawn("cleanup", |mb| {
             mb.send(Msg::Cleanup(cleanup::discover()));
+        });
+        self.refresh_browsers();
+    }
+
+    pub fn refresh_browsers(&mut self) {
+        self.mailbox
+            .spawn("browsers", |mb| mb.send(Msg::Browsers(tabs::running())));
+    }
+
+    /// Reads the tabs of `b` (macOS asks for permission the first time, other
+    /// systems read the browser's session file),
+    /// then opens the confirmation.
+    pub fn ask_close_tabs(&mut self, b: Browser) {
+        if self.tabs_busy.replace(b).is_some() {
+            return;
+        }
+        self.mailbox.spawn("tabs-list", move |mb| {
+            mb.send(Msg::TabsListed(b, tabs::list(b)))
+        });
+    }
+
+    /// Saves the list of tabs, then closes the browser's windows.
+    pub(super) fn close_tabs(&mut self, b: Browser, list: Vec<Tab>) {
+        self.tabs_busy = Some(b);
+        self.mailbox.spawn("tabs-close", move |mb| {
+            let n = list.len();
+            let result = tabs::save_dir()
+                .ok_or(strata::Error::NoHome)
+                .and_then(|dir| tabs::save_and_close(b, list, &dir, &util::stamp(util::now())))
+                .map(|path| (n, path));
+            mb.send(Msg::TabsClosed(b, result));
         });
     }
 
@@ -222,6 +380,63 @@ impl StrataApp {
                     }
                 }
                 Msg::Uninstalled(name, report) => self.on_uninstalled(&name, &report),
+                Msg::Browsers(list) => self.browsers = list,
+                Msg::Batch(event) => self.on_batch(event),
+                Msg::Hardware(found) => self.hw_encoder = Some(found),
+                Msg::Quarantines(list) => self.quarantines = list,
+                Msg::Purged(q, failed) => {
+                    match failed.first() {
+                        None => self.toast(
+                            format!("{} libérés : originaux supprimés", util::size(q.size)),
+                            true,
+                        ),
+                        Some(e) => self.toast(
+                            format!("{} original(aux) non supprimé(s) — {e}", failed.len()),
+                            false,
+                        ),
+                    }
+                    self.refresh_quarantines();
+                }
+                Msg::TabsListed(b, result) => {
+                    self.tabs_busy = None;
+                    match result {
+                        Ok(list) if list.is_empty() => {
+                            self.toast(format!("{} n'a aucun onglet ouvert", b.label()), true);
+                        }
+                        Ok(list) => self.pending_tabs = Some((b, list)),
+                        Err(e) => self.toast(format!("{} — {e}", b.label()), false),
+                    }
+                }
+                Msg::TabsClosed(b, result) => {
+                    self.tabs_busy = None;
+                    match result {
+                        Ok((n, path)) => self.toast(
+                            format!(
+                                "{n} onglet(s) de {} fermés · liste enregistrée : {}",
+                                b.label(),
+                                path.display()
+                            ),
+                            true,
+                        ),
+                        Err(e) => self.toast(format!("{} — {e}", b.label()), false),
+                    }
+                }
+                Msg::SmartCleaned(freed, failed) => {
+                    self.smart_cleaning = false;
+                    self.smart_done = Some((freed, failed));
+                    self.toast(format!("{} libérés", util::size(freed)), failed == 0);
+                }
+                Msg::AutoClean(status, msg) => {
+                    self.autoclean = Some(status);
+                    self.autoclean_busy = false;
+                    if let Some((text, ok)) = msg {
+                        self.toast(text, ok);
+                    }
+                }
+                Msg::Update(release) => {
+                    self.toast(format!("Strata {} est disponible", release.version), true);
+                    self.update = Some(release);
+                }
             }
         }
     }

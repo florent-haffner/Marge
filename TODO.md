@@ -2,13 +2,32 @@
 
 ## Distribution
 
+- [ ] Renommer Strata en **Relief** (décidé le 26 novembre 2026) : « Strata » est déjà pris (crate `strata`,
+      gestionnaire de fichiers lgse/strata, marques STRATA pour des logiciels). Descripteur : « Relief — Analyse
+      et nettoyage du disque » / « Disk Space & Cleanup ». À faire dans l'ordre : vérifier les marques (INPI,
+      EUIPO, USPTO), les domaines et l'App Store ; renommer le dépôt GitHub ; puis le code (crate, binaire,
+      `Info.plist` et identifiant, tâche planifiée `io.github.…`, URL de mise à jour, icônes, doc). Prévoir la
+      migration de l'ancienne tâche planifiée `…strata.auto-clean`.
+      Vérifié le 26 novembre 2026 : aucune app « Relief » d'analyse ou de nettoyage de disque ; App Store
+      occupé par des apps de dettes et de bien-être ; marque américaine RELIEF (90252354) abandonnée ;
+      `relief.app` et `getrelief.app` pris, **`relief.dev` et `reliefdisk.app` libres** ; INPI et EUIPO non
+      vérifiés.
 - [x] Release macOS : `.dmg` universel (Apple Silicon + Intel) publié par
       `.github/workflows/release-macos.yml` à chaque tag `v*` (`make dmg UNIVERSAL=1`).
-- [ ] Release Linux (`.tar.gz` et AppImage) et Windows (`.zip` ou installeur `.msi`) : un job par plateforme
-      qui dépose ses fichiers dans la même release que macOS.
-- [ ] Signature et notarisation macOS (sinon Gatekeeper bloque au premier lancement), signature Windows.
-- [ ] Icône Windows (`.ico` dans l'exécutable) et entrée de bureau Linux.
-- [ ] CI sur chaque push : `make check` sur les trois plateformes.
+- [x] Release Linux (AppImage et `.tar.gz`, x86_64 et ARM64) et Windows (`.zip`) dans la même release que macOS
+      (`.github/workflows/release.yml`). À valider au premier tag : ces jobs n'ont pas encore tourné.
+- [x] Signature Developer ID et notarisation macOS prêtes dans le workflow et le Makefile, actives dès que les
+      secrets existent (voir README).
+- [ ] Compte Apple Developer (99 $/an) et secrets `MACOS_*` / `NOTARY_*` dans le dépôt.
+- [ ] Signature Windows : SignPath Foundation (gratuit pour l'open source, sur candidature) ou Azure Trusted
+      Signing (~10 $/mois) ; d'ici là, SmartScreen avertit au premier lancement.
+- [ ] Installeur Windows (`.msi` avec `cargo-wix`, ou `winget`) et paquets Linux (`.deb`, Flathub), Homebrew Cask.
+- [ ] AppImage autonome (GTK embarqué avec linuxdeploy) si GTK 3 absent pose problème.
+- [x] Icône Windows (`.ico` dans l'exécutable, `build.rs`) et entrée de bureau Linux (`packaging/linux`).
+- [x] Vérification des mises à jour au lancement (API GitHub, annonce dans la barre latérale et « À propos »).
+- [ ] Mises à jour : réglage persistant pour la désactiver (avec les préférences), et téléchargement +
+      installation en un clic (vérification de l'empreinte SHA-256, remplacement de `Strata.app`).
+- [x] CI sur chaque push : formatage, clippy et tests sur les trois plateformes (`.github/workflows/ci.yml`).
 
 ## Premier lancement et autorisations
 
@@ -35,14 +54,44 @@
 
 ## Nettoyage
 
-- [ ] Nettoyage automatique planifié : vider la corbeille des éléments de plus de N jours, purger les caches
-      au-delà d'une taille donnée. Sous-commande `strata clean --trash-older-than 30d --caches` sans interface,
-      installée à la demande comme agent launchd (macOS), timer systemd utilisateur (Linux) ou tâche planifiée
-      (Windows), toujours soumise à `safety.rs`.
+- [x] Nettoyage automatique hebdomadaire des caches de développement (`Strata --auto-clean`, agent launchd,
+      timer systemd utilisateur, tâche planifiée Windows), activé d'un bouton dans Nettoyage, rappelé dans
+      Suggestions.
+- [ ] Tester l'activation réelle sur les trois systèmes (launchctl, systemctl --user, schtasks) : seul le format
+      des fichiers est vérifié par les tests.
+- [ ] Nettoyage automatique de la corbeille (éléments de plus de 30 jours : dates fiables sous Linux via
+      `Trash/info`, à défaut conseiller l'option du Finder « Supprimer les éléments après 30 jours »).
+- [ ] Choisir la fréquence (chaque jour, semaine, mois) et les caches inclus, avec les préférences.
 - [ ] Cookies et données de sites des navigateurs : opt-in explicite, par navigateur et par site (garder les
       sites où l'on est connecté), navigateur fermé obligatoire.
 - [ ] Corbeille Windows : afficher la taille (aujourd'hui seulement le nombre d'éléments).
 - [ ] Caches supplémentaires : Gradle, Maven, Go, conda, Docker (`docker system df`), Spotify, Slack, Teams.
+
+## Navigateurs
+
+- [x] macOS : « Ranger les onglets » dans Nettoyage (`src/tabs/`) pour Safari, Chrome, Edge, Brave, Arc,
+      Vivaldi, Opera et Chromium, via AppleScript : liste lue, enregistrée en fichier de favoris HTML daté dans
+      `~/Documents/Strata`, confirmation, puis fermeture des fenêtres. Rien n'est fermé si l'enregistrement
+      échoue.
+- [x] Firefox (toutes plateformes) : liste lue dans `sessionstore-backups/recovery.jsonlz4` (LZ4 décodé sans
+      dépendance), puis Firefox quitte (AppleScript `quit` sur Mac).
+- [x] Windows : sessions Chromium (`User Data\<profil>\Sessions\Session_*`, format SNSS rejoué, profils
+      ouverts lus dans `Local State`), processus trouvés par `tasklist`, fermeture par `taskkill` sans `/F`
+      (`WM_CLOSE` sur les fenêtres).
+- [x] Linux : mêmes sessions (paquets natifs, Flatpak et Snap), processus lus dans `/proc`, fenêtres fermées par
+      `wmctrl -c` ; sans `wmctrl` (ou sous Wayland pur), `SIGTERM` pour les navigateurs Chromium et message
+      d'explication pour Firefox.
+- [ ] Tester sur de vraies machines : rien n'a été exécuté hors macOS, et sur ce Mac la lecture des sessions n'a
+      été testée que sur des fichiers fabriqués (macOS protège les dossiers de Chrome et Firefox). À vérifier :
+      autorisation « Automatisation », Arc et Opera (dictionnaires AppleScript différents), sessions chiffrées
+      (format SNSS version 5) et leur fréquence, comportement de `taskkill` avec les processus d'arrière-plan.
+- [ ] Session restaurée au relancement : un navigateur réglé pour « reprendre là où on s'était arrêté » rouvre
+      les onglets fermés sous Windows et Linux (et Firefox partout). Le dire est fait ; proposer de désactiver
+      ce réglage, sans toucher aux fichiers du navigateur.
+- [ ] Linux sous Wayland : fermer Firefox proprement sans `wmctrl` (D-Bus du bureau, extension GNOME…).
+- [ ] Profils multiples de Firefox ouverts en même temps : seul le plus récent est lu aujourd'hui.
+- [ ] Afficher le nombre d'onglets et la mémoire de chaque navigateur avant de demander (sans déclencher
+      l'autorisation macOS tant que l'utilisateur n'a rien demandé).
 
 ## Applications
 
@@ -52,6 +101,44 @@
 - [ ] Applications installées par Homebrew Cask : passer par `brew uninstall --cask --zap`.
 - [ ] Date de dernière utilisation (métadonnées Spotlight sur Mac) pour repérer les applications oubliées.
 - [ ] Restes plus profonds sur Mac : `Group Containers`, extensions et services système, avec confirmation dédiée.
+
+## Vidéos
+
+- [x] Réencodage HEVC réglé pour la lecture partout et selon la résolution (`src/suggest/video.rs`, détail
+      dans `docs/mesures.md`) : 4:2:0 Main/Main 10, CRF et débit maximal par tranche (720p, 1080p, 4K), HDR10
+      et HLG conservés, Dolby Vision écarté, désentrelacement, son copié ou en AAC (5.1 gardé), sous-titres
+      conservés (MKV pour les sous-titres image). Vérifié avec ffmpeg 9 sur des vidéos d'essai
+      (`cargo test real_ffmpeg -- --ignored`).
+- [ ] Encodage matériel en option (VideoToolbox, NVENC, Quick Sync) : 10 à 20 fois plus rapide, mais fichiers
+      plus gros à qualité égale.
+- [ ] Après l'encodage, comparer la taille : si le fichier réencodé n'est pas nettement plus petit, le dire
+      (et ne jamais proposer de supprimer l'original sans comparaison).
+- [ ] Tester sur de vraies vidéos : iPhone (HEVC Dolby Vision, HLG), caméras 4:2:2, Blu-ray (PGS, TrueHD),
+      DVD (576i, anamorphose), et la lecture sur une télé, Plex, Android et VLC.
+- [x] **Optimisation par lots** (séries, bibliothèque Plex sur un NAS) : « Optimiser automatiquement… » dans la
+      carte des vidéos (`src/transcode.rs`, `src/ui/app/videos.rs`). Encodage sur l'ordinateur dans un dossier
+      temporaire local, vérification (durée, pistes, ≥ 10 % de gain), copie cachée puis remplacement sous le
+      même nom en `.mp4`, originaux déplacés dans « Originaux remplacés (Strata) » avec un `.plexignore`,
+      vidage proposé après 30 jours avec confirmation. Logiciel par défaut, matériel en option
+      (VideoToolbox testé ; NVENC et Quick Sync non testés). Progression dans les Suggestions et la barre
+      latérale, arrêt après la vidéo en cours ou tout de suite, reprise au lancement suivant, ordinateur
+      gardé éveillé (macOS). Seuil des suggestions vidéo abaissé à 200 Mo (épisodes en 720p).
+- [ ] Tester sur le vrai NAS : débit du partage pendant l'encodage, épisodes de plusieurs Go, Plex qui
+      réindexe le `.mp4` et ignore bien le dossier des originaux (`.plexignore` sur plusieurs niveaux).
+- [ ] Choisir un dossier à optimiser sans l'analyser entièrement (aujourd'hui : analyser le dossier, puis la
+      carte des vidéos des Suggestions).
+- [ ] Estimer la durée totale avant de lancer (vitesse mesurée sur les premières secondes).
+- [ ] Garder l'ordinateur éveillé aussi sous Windows et Linux (`SetThreadExecutionState`, `systemd-inhibit`).
+- [ ] Mettre en pause sans perdre l'encodage en cours (aujourd'hui « Arrêter maintenant » le recommence).
+
+## Fichiers
+
+- [x] Garde-fous : filtre prudent par défaut (≥ 1 Go, inutilisés depuis un an), « Tout mettre à la corbeille »
+      limité à 100 fichiers, case « J'ai vérifié la liste » obligatoire pour plusieurs éléments.
+- [ ] Dire ce qu'est un fichier inconnu avant de le supprimer : explication des fichiers connus (`Docker.raw` =
+      disque virtuel de Docker, bibliothèque Photos, sauvegardes iPhone, `.vmdk`…), application qui l'a créé
+      quand on peut la retrouver, et avertissement « ne pas supprimer sans savoir » sur les gros fichiers non
+      identifiés.
 
 ## Analyse
 
@@ -65,6 +152,26 @@
 - [ ] Cache de scan pour réouvrir instantanément le dernier résultat et comparer deux analyses (ce qui a grossi).
 - [ ] Exclusions configurables (motifs, dossiers) et préférences persistantes (thème, dernier dossier).
 - [ ] Suggestions photo : RAW déjà développés en JPEG/HEIC, rafales quasi identiques.
+
+## Plantages et signalement de bugs
+
+- [x] Rapport de plantage local (`src/crash.rs`) : un `panic` hook écrit version, système, message, endroit du
+      code, fil, dernière tâche et pile d'appels dans `<dossier de logs>/crashes`, sans rien envoyer.
+- [x] Au lancement suivant : « Strata s'est fermé de façon inattendue », rapport affiché avec le dossier
+      personnel et le nom d'utilisateur masqués, puis « Signaler sur GitHub… » (ticket prérempli, tronqué si
+      trop long), « Copier le rapport » ou « Ignorer » ; proposé une seule fois.
+- [x] « Signaler un bug… » dans « À propos » : ticket avec un modèle (ce qui se passe, ce qui devrait se passer,
+      étapes) et la version du système. `Strata --crash-test` pour vérifier le tout.
+- [ ] Pile d'appels lisible dans les versions publiées : aujourd'hui les symboles sont retirés (`strip`), seul
+      l'endroit du code est utile. Publier les symboles à part (`.dSYM`, `.pdb`) ou garder des tables légères.
+- [ ] Masquer aussi les noms de fichiers que contiendrait un message d'erreur (aujourd'hui seuls le dossier
+      personnel et le nom d'utilisateur le sont).
+- [ ] Plantage dans une tâche de fond : l'interface continue, mais la tâche ne répond jamais (indicateur qui
+      tourne). Le détecter et l'annoncer tout de suite plutôt qu'au lancement suivant.
+- [ ] Entrée « Signaler un bug… » dans le menu de l'application.
+- [ ] Journal des actions destructives (mises à la corbeille, vidages, désinstallations, onglets fermés) pour
+      expliquer un rapport et rassurer l'utilisateur sur ce qui a été fait.
+- [x] Mentionner tout cela dans `docs/confidentialite.md`.
 
 ## Interface
 
@@ -88,3 +195,15 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
       manuel dans la barre latérale ; textes extraits dans des fichiers de traduction (Fluent ou `rust-i18n`).
 - [ ] Recherche globale dans tout l'arbre (pas seulement le tableau de fichiers).
 - [ ] Ignorer une suggestion ou un élément de façon durable.
+
+## Plus tard : ouverture à une communauté
+
+Pas prioritaire : seulement si le projet attire des contributeurs au-delà du cercle actuel.
+
+- [ ] Réécrire la documentation (README, TODO, notes de release) en anglais, langue commune des projets libres,
+      en gardant éventuellement une version française.
+- [ ] Interface dans la langue du système, partout dans le logiciel : voir « Traduction selon la langue du
+      système » dans la section Interface.
+- [ ] Petit lien de soutien discret (Buy Me a Coffee, Ko-fi ou GitHub Sponsors) : `.github/FUNDING.yml`, une ligne
+      dans le README et dans la fenêtre « À propos ». Jamais de fenêtre qui s'ouvre seule ni de rappel insistant :
+      le logiciel reste gratuit et complet.

@@ -6,20 +6,37 @@ mod ui;
 
 // The core lives in the `strata` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
-use strata::{apps, cleanup, fs, model, places, safety, scan, stats, suggest, util, volume};
+use strata::{
+    apps, autoclean, cleanup, crash, fs, model, places, safety, scan, stats, suggest, tabs,
+    transcode, update, util, volume,
+};
 
 use std::path::PathBuf;
 
 use ui::app::View;
 
-const USAGE: &str = "Usage : Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark]";
+const USAGE: &str = "Usage : Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]";
 
 fn main() -> eframe::Result {
+    crash::install();
+    // Started by the system scheduler: clean, report, and exit without a window.
+    if std::env::args().any(|a| a == autoclean::ARGUMENT) {
+        let r = autoclean::run();
+        println!(
+            "Strata : {} libérés, {} échec(s)",
+            util::size(r.freed),
+            r.failed
+        );
+        std::process::exit(i32::from(r.failed > 0));
+    }
     let mut target = None;
     let mut view = None;
     let mut theme = egui::ThemePreference::System;
     let mut screenshot = None;
     let mut select_app = None;
+    let mut check_update = !update::disabled_by_env();
+    let mut ask_clean = false;
+    let mut demo_report = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -34,6 +51,15 @@ fn main() -> eframe::Result {
             "--view" => view = args.next().as_deref().and_then(View::parse),
             "--screenshot" => screenshot = args.next().map(PathBuf::from),
             "--app" => select_app = args.next(),
+            "--no-update-check" => check_update = false,
+            "--ask-clean" => ask_clean = true,
+            // Screenshots of the end of a video batch (docs).
+            "--demo-batch-report" => demo_report = true,
+            // Checks the crash report end to end (docs/developpement.md).
+            "--crash-test" => {
+                crash::note("--crash-test");
+                panic!("plantage d'essai demandé par --crash-test");
+            }
             "--export-iconset" => {
                 // Used by `make app-macos` to build Strata.icns with iconutil.
                 let dir = PathBuf::from(args.next().unwrap_or_else(|| "Strata.iconset".into()));
@@ -76,6 +102,22 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let mut app = ui::StrataApp::new(cc, target, view, theme);
+            // Screenshots must not depend on what GitHub answers.
+            if check_update && screenshot.is_none() {
+                app.check_for_update();
+            }
+            if screenshot.is_none() {
+                app.repair_autoclean();
+                app.crash = crash::pending();
+                // An interrupted batch is offered again; its leftovers go.
+                transcode::clean_temp();
+                app.resume_batch = transcode::queue_file().and_then(|f| transcode::saved_queue(&f));
+                app.refresh_quarantines();
+            }
+            app.ask_clean_on_start = ask_clean;
+            if demo_report {
+                app.batch_report = Some(ui::demo_batch_report());
+            }
             app.screenshot = screenshot;
             app.preselect_app = select_app;
             Ok(Box::new(app))

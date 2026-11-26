@@ -14,7 +14,13 @@ impl StrataApp {
             View::Apps => {
                 self.apps.is_some() && (self.app_selected.is_none() || self.app_leftovers.is_some())
             }
-            _ => matches!(self.phase, Phase::Ready) && !self.analyzing,
+            _ => {
+                matches!(self.phase, Phase::Ready)
+                    && !self.analyzing
+                    && self.cleanup.is_some()
+                    && !self.cleanup_busy
+                    && self.autoclean.is_some()
+            }
         };
         if !settled {
             self.ready_since = None;

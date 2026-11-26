@@ -94,3 +94,77 @@ pub(super) fn duplicates(tree: &Tree, files: &[NodeId], cancel: &AtomicBool) -> 
         items,
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scan::{ScanOptions, scan};
+    use std::fs;
+    use std::sync::Arc;
+    use std::time::{Duration, SystemTime};
+
+    fn written(path: &Path, data: &[u8], days_old: u64) {
+        fs::write(path, data).expect("write");
+        let t = SystemTime::now() - Duration::from_secs(days_old * 86_400);
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|f| f.set_times(fs::FileTimes::new().set_modified(t)))
+            .expect("set time");
+    }
+
+    fn names(tree: &Tree, s: &Suggestion) -> Vec<String> {
+        let mut v: Vec<String> = s
+            .items
+            .iter()
+            .map(|i| tree.node(i.node).name.to_string())
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn only_identical_files_are_duplicates_and_the_oldest_is_kept() {
+        let dir = crate::util::test_dir();
+        let r = dir.path();
+        let data: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
+        written(&r.join("original.bin"), &data, 300);
+        written(&r.join("copie1.bin"), &data, 10);
+        written(&r.join("copie2.bin"), &data, 20);
+        // Same size, one byte different at the start, middle or end.
+        for (name, at) in [
+            ("debut.bin", 10),
+            ("milieu.bin", data.len() / 2),
+            ("fin.bin", data.len() - 10),
+        ] {
+            let mut other = data.clone();
+            other[at] ^= 0xFF;
+            written(&r.join(name), &other, 400);
+        }
+        let tree = scan(r, &ScanOptions::default(), Arc::default()).expect("scan");
+        let files = tree.files_under(crate::model::ROOT);
+        let s = duplicates(&tree, &files, &AtomicBool::new(false)).expect("suggestion");
+        assert_eq!(
+            names(&tree, &s),
+            ["copie1.bin", "copie2.bin"],
+            "never a unique file"
+        );
+        assert!(
+            s.items.iter().all(|i| i.note.ends_with("original.bin")),
+            "oldest kept"
+        );
+        assert!(s.items.iter().all(|i| i.savings == 3_000_000));
+    }
+
+    #[test]
+    fn cancelling_proposes_nothing() {
+        let dir = crate::util::test_dir();
+        let data = vec![5u8; 2 << 20];
+        written(&dir.path().join("a"), &data, 1);
+        written(&dir.path().join("b"), &data, 2);
+        let tree = scan(dir.path(), &ScanOptions::default(), Arc::default()).expect("scan");
+        let files = tree.files_under(crate::model::ROOT);
+        let s = duplicates(&tree, &files, &AtomicBool::new(true)).expect("suggestion");
+        assert!(s.items.is_empty());
+    }
+}

@@ -28,6 +28,24 @@ pub fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Strata's own log folder: `~/Library/Logs/Strata` on macOS,
+/// `%LOCALAPPDATA%\Strata` on Windows, `$XDG_STATE_HOME/strata` (by default
+/// `~/.local/state/strata`) on Linux.
+pub fn log_dir() -> Option<PathBuf> {
+    let h = home()?;
+    Some(if cfg!(target_os = "macos") {
+        h.join("Library/Logs/Strata")
+    } else if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA")
+            .map_or_else(|| h.join("AppData/Local"), PathBuf::from)
+            .join("Strata")
+    } else {
+        std::env::var_os("XDG_STATE_HOME")
+            .map_or_else(|| h.join(".local/state"), PathBuf::from)
+            .join("strata")
+    })
+}
+
 /// Mount points served over the network (SMB, NFS, AFP, WebDAV, SSHFS…).
 pub fn network_mounts() -> Vec<PathBuf> {
     const NET: &[&str] = &[

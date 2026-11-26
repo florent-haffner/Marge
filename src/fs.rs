@@ -32,7 +32,9 @@ pub fn disk_usage(md: &Metadata) -> u64 {
 /// Files with several hard links already counted, so that data reachable
 /// through several paths is counted once (Docker's model store links every
 /// blob twice, for instance). Thread-safe: the scanner shares one set.
+/// Outside Unix, `std` exposes no inode number: the set stays unused there.
 #[derive(Debug, Default)]
+#[cfg_attr(not(unix), allow(dead_code))]
 pub struct HardLinks(Mutex<HashSet<(u64, u64)>>);
 
 impl HardLinks {

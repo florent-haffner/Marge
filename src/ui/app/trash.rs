@@ -14,6 +14,20 @@ pub struct PendingTrash {
     pub nodes: Vec<NodeId>,
     pub bytes: u64,
     pub label: String,
+    /// Several items: the user must tick "I checked the list" first.
+    pub acknowledged: bool,
+}
+
+impl PendingTrash {
+    /// A single item is confirmed by its button; several also need the box
+    /// ticked, so that nobody trashes a long list by reflex.
+    pub fn needs_acknowledgement(&self) -> bool {
+        self.nodes.len() > 1
+    }
+
+    pub fn can_confirm(&self) -> bool {
+        !self.needs_acknowledgement() || self.acknowledged
+    }
 }
 
 impl StrataApp {
@@ -43,6 +57,7 @@ impl StrataApp {
             nodes,
             bytes,
             label: label.into(),
+            acknowledged: false,
         });
     }
 
@@ -106,5 +121,23 @@ impl StrataApp {
         for set in self.checked.values_mut() {
             set.retain(|&n| tree.node(n).alive);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn several_items_need_the_box_ticked() {
+        let pending = |n: u32, acknowledged| PendingTrash {
+            nodes: (1..=n).collect(),
+            bytes: 0,
+            label: String::new(),
+            acknowledged,
+        };
+        assert!(pending(1, false).can_confirm());
+        assert!(!pending(2, false).can_confirm());
+        assert!(pending(2, true).can_confirm());
     }
 }

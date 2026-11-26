@@ -10,6 +10,7 @@ use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, icon_button, list_row};
+use crate::update::Release;
 
 const NAV_HEIGHT: f32 = 34.0;
 const PLACE_HEIGHT: f32 = 30.0;
@@ -104,13 +105,19 @@ impl StrataApp {
         }
     }
 
-    /// Theme switch and About.
+    /// Theme switch, About, and the new version when there is one.
     fn footer(&mut self, ui: &mut Ui, collapsed: bool) {
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
             ui.add_space(14.0);
             if collapsed {
                 if icon_button(ui, ph::INFO, "À propos de Strata").clicked() {
                     self.show_about = true;
+                }
+                if let Some(release) = &self.update {
+                    let tip = update_label(release);
+                    if icon_button(ui, ph::ARROW_CIRCLE_UP, &tip).clicked() {
+                        open_release(release);
+                    }
                 }
                 return;
             }
@@ -132,8 +139,88 @@ impl StrataApp {
                     }
                 });
             });
+            if let Some(b) = &self.batch {
+                ui.add_space(6.0);
+                if batch_row(ui, b, collapsed).clicked() {
+                    self.set_view(super::View::Suggestions);
+                }
+            }
+            if let Some(release) = &self.update {
+                ui.add_space(6.0);
+                if update_row(ui, release).clicked() {
+                    open_release(release);
+                }
+            }
         });
     }
+}
+
+/// Label of the new-version entry.
+pub(crate) fn update_label(release: &Release) -> String {
+    format!("Strata {} disponible", release.version)
+}
+
+/// Opens the release page in the browser.
+pub(super) fn open_release(release: &Release) {
+    if let Err(e) = open::that(release.url()) {
+        eprintln!("page de la version impossible à ouvrir : {e}");
+    }
+}
+
+/// Discreet entry above the theme switch: the new version, a click away.
+fn update_row(ui: &mut Ui, release: &Release) -> egui::Response {
+    let p = palette(ui.ctx());
+    let label = update_label(release);
+    let (rect, resp) = list_row(ui, PLACE_HEIGHT, false);
+    let resp = resp.on_hover_text("Ouvrir la page de téléchargement");
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+    let painter = ui.painter();
+    painter.text(
+        rect.left_center() + vec2(10.0, 0.0),
+        Align2::LEFT_CENTER,
+        ph::ARROW_CIRCLE_UP,
+        font(16.0, Weight::Regular),
+        p.accent,
+    );
+    painter.text(
+        rect.left_center() + vec2(34.0, 0.0),
+        Align2::LEFT_CENTER,
+        label,
+        font(13.0, Weight::Medium),
+        p.accent,
+    );
+    resp
+}
+
+/// The running video batch, a click away from its banner.
+fn batch_row(ui: &mut Ui, b: &super::videos::Batch, collapsed: bool) -> egui::Response {
+    let p = palette(ui.ctx());
+    let label = format!(
+        "Vidéos {}/{} · {:.0} %",
+        b.index + 1,
+        b.total,
+        b.fraction * 100.0
+    );
+    let (rect, resp) = list_row(ui, PLACE_HEIGHT, false);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+    let painter = ui.painter();
+    painter.text(
+        rect.left_center() + vec2(10.0, 0.0),
+        Align2::LEFT_CENTER,
+        ph::FILM_STRIP,
+        font(16.0, Weight::Regular),
+        p.accent,
+    );
+    if !collapsed {
+        painter.text(
+            rect.left_center() + vec2(34.0, 0.0),
+            Align2::LEFT_CENTER,
+            label,
+            font(13.0, Weight::Medium),
+            p.text,
+        );
+    }
+    resp.on_hover_text("Voir l'optimisation des vidéos")
 }
 
 fn brand(ui: &mut Ui, logo: &egui::TextureHandle, collapsed: bool) {

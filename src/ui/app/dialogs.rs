@@ -9,6 +9,7 @@ use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Sense, Stroke, 
 
 use super::StrataApp;
 use crate::apps::{App, Removal};
+use crate::tabs::Browser;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
@@ -31,7 +32,7 @@ const MAX_LISTED: usize = 200;
 
 impl StrataApp {
     pub(super) fn trash_modal(&mut self, ctx: &egui::Context) {
-        let (Some(pending), Some(tree)) = (&self.pending_trash, &self.tree) else {
+        let (Some(pending), Some(tree)) = (&mut self.pending_trash, &self.tree) else {
             return;
         };
         let p = palette(ctx);
@@ -48,6 +49,7 @@ impl StrataApp {
                 util::size(pending.bytes)
             ),
             action: "Mettre à la corbeille",
+            enabled: pending.can_confirm(),
         };
         let choice = widgets::confirm(ctx, &spec, |ui| {
             caption(
@@ -73,6 +75,14 @@ impl StrataApp {
                     );
                 }
             });
+            if pending.needs_acknowledgement() {
+                ui.add_space(8.0);
+                let ack = format!(
+                    "J'ai vérifié la liste de ces {} éléments",
+                    util::count(pending.nodes.len() as u64)
+                );
+                ui.checkbox(&mut pending.acknowledged, text(ack, 13.0, Weight::Medium));
+            }
         });
         match choice {
             Choice::Confirm => {
@@ -102,6 +112,7 @@ impl StrataApp {
                 util::size(target.size)
             ),
             action: "Supprimer définitivement",
+            enabled: true,
         };
         let choice = widgets::confirm(ctx, &spec, |ui| {
             ui.label(
@@ -146,6 +157,7 @@ impl StrataApp {
             title: format!("Désinstaller {} ?", app.name),
             subtitle: format!("{} · {version}", app.source.label()),
             action: "Désinstaller",
+            enabled: true,
         };
         let choice = widgets::confirm(ctx, &spec, |ui| {
             uninstall_body(ui, app, leftovers, *running);
@@ -158,6 +170,220 @@ impl StrataApp {
             }
             Choice::Cancel => self.pending_uninstall = None,
             Choice::Pending => {}
+        }
+    }
+
+    /// Permission for the smart cleanup: what will be emptied, ticked by
+    /// default, what never moves, and the weekly option.
+    pub(super) fn smart_modal(&mut self, ctx: &egui::Context) {
+        let auto_on = self.autoclean.as_ref().is_some_and(|s| s.enabled);
+        let Some(plan) = &mut self.pending_smart else {
+            return;
+        };
+        let p = palette(ctx);
+        let total = plan.selected_size();
+        let any = plan.selected().next().is_some();
+        let spec = Confirm {
+            id: "smart-modal",
+            width: 540.0,
+            glyph: ph::SPARKLE,
+            color: p.accent,
+            title: format!("Nettoyer {} ?", util::size(total)),
+            subtitle: "Voici ce que Strata va faire. Décoche ce que tu veux garder.".into(),
+            action: "Nettoyer",
+            enabled: any,
+        };
+        let choice = widgets::confirm(ctx, &spec, |ui| {
+            ui.label(text("Vider définitivement :", 13.0, Weight::Semibold));
+            ui.add_space(2.0);
+            listing(ui, 240.0, |ui| {
+                for (t, on) in &mut plan.items {
+                    ui.horizontal(|ui| {
+                        ui.checkbox(on, "");
+                        ui.label(text(icons::cleanup(t.id), 15.0, Weight::Regular).color(p.accent));
+                        ui.label(text(&t.label, 13.0, Weight::Medium));
+                        caption(ui, format!("· {}", t.group.label()));
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.label(text(util::size(t.size), 13.0, Weight::Semibold));
+                        });
+                    });
+                }
+            });
+            ui.add_space(8.0);
+            let browsers = plan
+                .selected()
+                .any(|t| t.group == crate::cleanup::Group::Browser);
+            if browsers {
+                ui.label(
+                    text(
+                        format!(
+                            "{}  Ferme les navigateurs cochés avant de continuer.",
+                            ph::WARNING
+                        ),
+                        12.5,
+                        Weight::Medium,
+                    )
+                    .color(p.warn),
+                );
+            }
+            ui.label(
+                text(
+                    format!(
+                        "{}  Ne bougent jamais : tes documents, photos, mots de passe, cookies et historiques.",
+                        ph::SHIELD_CHECK
+                    ),
+                    12.5,
+                    Weight::Regular,
+                )
+                .color(p.muted),
+            );
+            if !auto_on {
+                ui.add_space(8.0);
+                ui.checkbox(
+                    &mut plan.weekly,
+                    text(
+                        "Refaire automatiquement chaque semaine (caches de développement seulement)",
+                        13.0,
+                        Weight::Medium,
+                    ),
+                );
+            }
+        });
+        match choice {
+            Choice::Confirm => {
+                if let Some(plan) = self.pending_smart.take() {
+                    let weekly = plan.weekly;
+                    let targets: Vec<_> = plan.selected().cloned().collect();
+                    self.run_smart_clean(targets);
+                    if weekly {
+                        self.set_autoclean(true);
+                    }
+                }
+            }
+            Choice::Cancel => self.pending_smart = None,
+            Choice::Pending => {}
+        }
+    }
+
+    /// Confirmation before closing a browser's tabs: the list, where it will
+    /// be saved, and how to get the tabs back.
+    pub(super) fn tabs_modal(&mut self, ctx: &egui::Context) {
+        let Some((browser, list)) = &self.pending_tabs else {
+            return;
+        };
+        let p = palette(ctx);
+        let spec = Confirm {
+            id: "tabs-modal",
+            width: 540.0,
+            glyph: ph::BROWSERS,
+            color: p.accent,
+            title: format!(
+                "Fermer {} onglet(s) de {} ?",
+                util::count(list.len() as u64),
+                browser.label()
+            ),
+            subtitle: "Leur liste est enregistrée avant : rien n'est perdu.".into(),
+            action: "Enregistrer et fermer",
+            enabled: true,
+        };
+        let choice = widgets::confirm(ctx, &spec, |ui| {
+            listing(ui, 220.0, |ui| {
+                for t in list.iter().take(MAX_LISTED) {
+                    ui.add(egui::Label::new(text(&t.title, 12.5, Weight::Regular)).truncate())
+                        .on_hover_text(&t.url);
+                }
+                if list.len() > MAX_LISTED {
+                    caption(ui, format!("… et {} autres", list.len() - MAX_LISTED));
+                }
+            });
+            ui.add_space(8.0);
+            ui.label(
+                text(
+                    format!(
+                        "{}  La liste sera enregistrée dans Documents › Strata › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).",
+                        ph::FLOPPY_DISK,
+                        util::stamp(util::now())
+                    ),
+                    12.5,
+                    Weight::Regular,
+                )
+                .color(p.muted),
+            );
+            for note in tabs_notes(*browser) {
+                ui.label(text(note, 12.5, Weight::Regular).color(p.muted));
+            }
+        });
+        match choice {
+            Choice::Confirm => {
+                if let Some((b, list)) = self.pending_tabs.take() {
+                    self.close_tabs(b, list);
+                }
+            }
+            Choice::Cancel => self.pending_tabs = None,
+            Choice::Pending => {}
+        }
+    }
+
+    /// After a crash: the report as it would be sent, and the user's choice to
+    /// report it on GitHub, copy it, or leave it. Shown once.
+    pub(super) fn crash_modal(&mut self, ctx: &egui::Context) {
+        let Some(report) = self.crash.clone() else {
+            return;
+        };
+        let p = palette(ctx);
+        let (mut done, mut copied) = (false, false);
+        let resp = egui::Modal::new(egui::Id::unique("crash-modal")).show(ctx, |ui| {
+            ui.set_width(560.0);
+            widgets::dialog_header(
+                ui,
+                ph::BUG,
+                p.warn,
+                "Strata s'est fermé de façon inattendue",
+                "Signaler le problème aide à le corriger. Rien n'est envoyé sans toi.",
+            );
+            ui.add_space(10.0);
+            listing(ui, 220.0, |ui| {
+                ui.add(
+                    egui::Label::new(egui::RichText::new(&report.text).monospace().size(11.0))
+                        .wrap(),
+                );
+            });
+            ui.add_space(8.0);
+            ui.label(
+                text(
+                    format!(
+                        "{}  Ton dossier personnel et ton nom d'utilisateur sont masqués. « Signaler sur GitHub » ouvre un ticket prérempli que tu relis et envoies toi-même (compte GitHub requis).",
+                        ph::SHIELD_CHECK
+                    ),
+                    12.5,
+                    Weight::Regular,
+                )
+                .color(p.muted),
+            );
+            ui.add_space(14.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::primary_button(ui, "Signaler sur GitHub…").clicked() {
+                    if let Err(e) = open::that(crate::crash::crash_issue(&report)) {
+                        eprintln!("ticket impossible à ouvrir : {e}");
+                    }
+                    done = true;
+                }
+                if secondary_button(ui, ph::COPY, "Copier le rapport").clicked() {
+                    ui.ctx().copy_text(report.text.clone());
+                    copied = true;
+                }
+                if secondary_button(ui, "", "Ignorer").clicked() {
+                    done = true;
+                }
+            });
+        });
+        if copied {
+            self.toast("Rapport copié dans le presse-papiers", true);
+        }
+        if (done || resp.should_close())
+            && let Some(report) = self.crash.take()
+        {
+            crate::crash::dismiss(&report);
         }
     }
 
@@ -175,6 +401,17 @@ impl StrataApp {
                 ui.add_space(6.0);
                 ui.label(text("Strata", 22.0, Weight::Bold));
                 caption(ui, format!("Version {}", env!("CARGO_PKG_VERSION")));
+                if let Some(release) = &self.update {
+                    ui.hyperlink_to(
+                        text(
+                            format!("{}  Version {} disponible", ph::ARROW_CIRCLE_UP, release.version),
+                            13.0,
+                            Weight::Semibold,
+                        )
+                        .color(p.accent),
+                        release.url(),
+                    );
+                }
                 ui.add_space(6.0);
                 ui.label(
                     text(
@@ -188,6 +425,10 @@ impl StrataApp {
                 ui.hyperlink_to(
                     format!("{}  github.com/florent-haffner/Strata", ph::GITHUB_LOGO),
                     "https://github.com/florent-haffner/Strata",
+                );
+                ui.hyperlink_to(
+                    format!("{}  Signaler un bug…", ph::BUG),
+                    crate::crash::bug_issue(),
                 );
             });
             ui.add_space(14.0);
@@ -327,4 +568,29 @@ fn uninstall_body(ui: &mut Ui, app: &App, leftovers: &[std::path::PathBuf], runn
         ui,
         "Tout reste récupérable dans la corbeille tant qu'elle n'est pas vidée.",
     );
+}
+
+/// What closing does to this browser and how to get the tabs back.
+pub(crate) fn tabs_notes(b: Browser) -> Vec<String> {
+    let mut notes = Vec::new();
+    if b.reads_session() {
+        notes.push(format!(
+            "{}  Liste lue dans la session que {} enregistre toutes les quelques secondes : un onglet ouvert à l'instant peut manquer.",
+            ph::INFO,
+            b.label()
+        ));
+    }
+    notes.push(if b.quits() {
+        format!(
+            "{}  {} se ferme. S'il est réglé pour rouvrir la session précédente, il rouvrira ces onglets au prochain lancement ; sinon, son historique propose de restaurer la session précédente.",
+            ph::ARROW_COUNTER_CLOCKWISE,
+            b.label()
+        )
+    } else {
+        format!(
+            "{}  Ferme les fenêtres du navigateur ; ⇧⌘T les rouvre aussi dans la plupart des navigateurs.",
+            ph::ARROW_COUNTER_CLOCKWISE
+        )
+    });
+    notes
 }

@@ -15,6 +15,16 @@ use crate::util;
 
 const ROW_HEIGHT: f32 = 30.0;
 
+/// Default filter: only big files nobody has used for a year. Listing every
+/// file of a home folder (hundreds of thousands) invites a disastrous "trash
+/// them all"; the user widens the filter on purpose.
+pub const CAREFUL_MIN_MB: u32 = 1024;
+pub const CAREFUL_IDLE_DAYS: u32 = 365;
+
+/// Most files that "trash them all" accepts at once: beyond, nobody really
+/// checks the list.
+pub const MAX_BULK_TRASH: usize = 100;
+
 /// Sort column of the file table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SortKey {
@@ -24,7 +34,9 @@ pub enum SortKey {
     Accessed,
 }
 
-/// Filters of the file table (also set by clicks in the overview).
+/// Filters of the file table (also set by clicks in the overview). The
+/// default is the careful one ([`CAREFUL_MIN_MB`], [`CAREFUL_IDLE_DAYS`]);
+/// [`FileFilter::all`] lists everything.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileFilter {
     pub text: String,
@@ -38,6 +50,17 @@ pub struct FileFilter {
 impl Default for FileFilter {
     fn default() -> Self {
         Self {
+            min_mb: CAREFUL_MIN_MB,
+            older_than_days: CAREFUL_IDLE_DAYS,
+            ..Self::all()
+        }
+    }
+}
+
+impl FileFilter {
+    /// No restriction: every file, biggest first.
+    pub fn all() -> Self {
+        Self {
             text: String::new(),
             category: None,
             min_mb: 0,
@@ -46,9 +69,7 @@ impl Default for FileFilter {
             desc: true,
         }
     }
-}
 
-impl FileFilter {
     /// Does this file pass the filters (`now` in unix seconds)?
     pub fn matches(&self, n: &Node, now: i64) -> bool {
         let needle = self.text.to_lowercase();
@@ -169,13 +190,39 @@ fn filter_bar(ui: &mut Ui, filter: &mut FileFilter, focus_search: bool) {
                     .suffix(" j");
                 ui.add(idle.speed(5));
                 if *filter != FileFilter::default()
-                    && icon_button(ui, ph::ARROW_COUNTER_CLOCKWISE, "Réinitialiser les filtres")
-                        .clicked()
+                    && icon_button(
+                        ui,
+                        ph::ARROW_COUNTER_CLOCKWISE,
+                        "Revenir au filtre prudent (≥ 1 Go, inutilisés depuis 1 an)",
+                    )
+                    .clicked()
                 {
                     *filter = FileFilter::default();
                 }
             });
+            if *filter == FileFilter::default() {
+                ui.add_space(2.0);
+                ui.horizontal_wrapped(|ui| {
+                    caption(
+                        ui,
+                        "Par défaut, seuls les fichiers d'au moins 1 Go inutilisés depuis un an sont listés.",
+                    );
+                    if ui.link("Tout afficher").clicked() {
+                        *filter = FileFilter::all();
+                    }
+                });
+            }
         });
+}
+
+/// Why "trash them all" is not offered for these files, if it is not.
+pub(crate) fn bulk_trash_refusal(count: usize) -> Option<String> {
+    (count > MAX_BULK_TRASH).then(|| {
+        format!(
+            "{} fichiers, c'est trop pour les vérifier : affine les filtres (au plus {MAX_BULK_TRASH} à la fois).",
+            util::count(count as u64)
+        )
+    })
 }
 
 fn category_combo(ui: &mut Ui, category: &mut Option<Category>) {
@@ -200,10 +247,20 @@ fn summary(ui: &mut Ui, tree: &Tree, files: &[NodeId]) -> bool {
         ui.label(text(count, 13.5, Weight::Semibold));
         caption(ui, format!("· {}", util::size(total)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            trash_all = !files.is_empty()
-                && secondary_button(ui, ph::TRASH, "Tout mettre à la corbeille…")
-                    .on_hover_text("Les fichiers listés par ce filtre")
-                    .clicked();
+            if files.is_empty() {
+                return;
+            }
+            let refusal = bulk_trash_refusal(files.len());
+            let button = ui.add_enabled_ui(refusal.is_none(), |ui| {
+                secondary_button(ui, ph::TRASH, "Tout mettre à la corbeille…")
+            });
+            let resp = match &refusal {
+                Some(why) => button.inner.on_disabled_hover_text(why),
+                None => button
+                    .inner
+                    .on_hover_text("Les fichiers listés par ce filtre"),
+            };
+            trash_all = refusal.is_none() && resp.clicked();
         });
     });
     trash_all
@@ -386,34 +443,50 @@ mod tests {
                 .collect()
         };
         assert_eq!(
-            names(&FileFilter::default()),
+            names(&FileFilter::all()),
             ["film.mkv", "photo.jpg", "Note.txt"]
         );
         let by_text = FileFilter {
             text: "NOTE".into(),
-            ..Default::default()
+            ..FileFilter::all()
         };
         assert_eq!(names(&by_text), ["Note.txt"]);
         let by_cat = FileFilter {
             category: Some(Category::Image),
-            ..Default::default()
+            ..FileFilter::all()
         };
         assert_eq!(names(&by_cat), ["photo.jpg"]);
         let big = FileFilter {
             min_mb: 1000,
-            ..Default::default()
+            ..FileFilter::all()
         };
         assert_eq!(names(&big), ["film.mkv"]);
         let idle = FileFilter {
             older_than_days: 30,
-            ..Default::default()
+            ..FileFilter::all()
         };
         assert_eq!(names(&idle), ["film.mkv", "photo.jpg"]);
     }
 
     #[test]
+    fn default_lists_only_big_idle_files() {
+        let tree = sample();
+        // film.mkv: 3 GB, unused for 1000 days; photo.jpg: 5 MB; Note.txt: fresh.
+        let ids = FileFilter::default().apply(&tree, ROOT, 1000 * DAY);
+        assert_eq!(ids, [1]);
+    }
+
+    #[test]
+    fn bulk_trash_is_refused_beyond_the_limit() {
+        assert_eq!(bulk_trash_refusal(1), None);
+        assert_eq!(bulk_trash_refusal(MAX_BULK_TRASH), None);
+        let why = bulk_trash_refusal(250_000).expect("refused");
+        assert!(why.contains("affine les filtres"), "{why}");
+    }
+
+    #[test]
     fn header_clicks_toggle_or_switch_sort() {
-        let mut f = FileFilter::default();
+        let mut f = FileFilter::all();
         f.sort_by(SortKey::Size);
         assert!(!f.desc, "same column flips the order");
         f.sort_by(SortKey::Name);

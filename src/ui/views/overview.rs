@@ -85,7 +85,7 @@ pub(crate) fn key_figures(stats: &Stats, recoverable: Option<u64>, p: &Palette) 
 pub(crate) fn age_filter(bucket: usize) -> FileFilter {
     FileFilter {
         older_than_days: AGE_FILTER_DAYS.get(bucket).copied().unwrap_or(0),
-        ..Default::default()
+        ..FileFilter::all()
     }
 }
 
@@ -93,7 +93,7 @@ pub(crate) fn age_filter(bucket: usize) -> FileFilter {
 pub(crate) fn size_filter(bucket: usize) -> FileFilter {
     FileFilter {
         min_mb: SIZE_FILTER_MB.get(bucket).copied().unwrap_or(0),
-        ..Default::default()
+        ..FileFilter::all()
     }
 }
 
@@ -203,7 +203,7 @@ fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
                     {
                         nav = Some(Nav::Files(FileFilter {
                             category: Some(*cat),
-                            ..Default::default()
+                            ..FileFilter::all()
                         }));
                     }
                 }
@@ -270,7 +270,7 @@ fn extensions_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
         bar_list(ui, &rows, true).map(|i| {
             Nav::Files(FileFilter {
                 text: format!(".{}", stats.by_extension[i].0),
-                ..Default::default()
+                ..FileFilter::all()
             })
         })
     })
@@ -371,7 +371,7 @@ mod tests {
         assert_eq!(age_filter(3).older_than_days, 365);
         assert_eq!(size_filter(4).min_mb, 100);
         // Out of range: no filter rather than a panic.
-        assert_eq!(age_filter(99), FileFilter::default());
+        assert_eq!(age_filter(99), FileFilter::all());
     }
 
     #[test]

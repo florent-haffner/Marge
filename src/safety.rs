@@ -89,6 +89,18 @@ const HOME_SECRETS: &[&str] = &[
     ".password-store",
 ];
 
+/// Hidden entries of the home directory hold configuration and application
+/// state (shell profiles, browser and mail profiles, toolchains…): all of
+/// them are protected, except the inside of these regenerable caches and
+/// trash folders, the ones the cleanup tab empties.
+const HOME_HIDDEN_ALLOWED: &[&str] = &[
+    ".cache",
+    ".local/share/Trash",
+    ".npm/_cacache",
+    ".cargo/registry/cache",
+    ".Trash",
+];
+
 #[cfg(windows)]
 fn is_windows_system(path: &Path) -> bool {
     let lower = path.to_string_lossy().to_lowercase().replace('/', "\\");
@@ -179,6 +191,15 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
                         }
                     }
                 }
+                if first.starts_with('.') {
+                    let ok = HOME_HIDDEN_ALLOWED.iter().any(|a| {
+                        let a = home.join(a);
+                        path.starts_with(&a) && path != a
+                    });
+                    if !ok {
+                        return Some("configuration cachée");
+                    }
+                }
             }
         }
     }
@@ -199,6 +220,29 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
 pub fn cache_root_allowed(root: &Path) -> bool {
     let Some(home) = home() else { return false };
     root.starts_with(&home) && root != home && protected(&root.join("x")).is_none()
+}
+
+/// Is this one of the scheduler files Strata itself writes for its weekly
+/// cleanup (launchd agent, systemd units)? Only those may be replaced or
+/// removed when the user turns the automatic cleanup on or off.
+pub fn own_schedule_file(path: &Path) -> bool {
+    home().is_some_and(|h| own_schedule_file_in(path, &h))
+}
+
+fn own_schedule_file_in(path: &Path, home: &Path) -> bool {
+    let job = crate::autoclean::JOB;
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let ours = [
+        format!("{job}.plist"),
+        format!("{job}.service"),
+        format!("{job}.timer"),
+    ];
+    let dir_ok = path.parent().is_some_and(|d| {
+        d == home.join("Library/LaunchAgents") || d.ends_with("systemd/user") && d.starts_with(home)
+    });
+    ours.iter().any(|o| o == name) && dir_ok
 }
 
 /// Folders whose direct children are per-application data, relative to home.
@@ -224,6 +268,31 @@ const APP_DATA_BASES: &[&str] = &[
     "AppData/Roaming",
     "AppData/Local",
 ];
+
+/// Is this one of Strata's own state files (in its log folder)?
+pub fn own_state_file(path: &Path) -> bool {
+    crate::places::log_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
+}
+
+/// Is this a video Strata is encoding in its temporary folder?
+pub fn own_video_temp(path: &Path) -> bool {
+    path.parent() == Some(crate::transcode::temp_dir().as_path())
+}
+
+/// Is this the hidden copy of an optimised video, before it takes the
+/// original's name?
+pub fn own_video_part(path: &Path) -> bool {
+    path.file_name()
+        .map(|n| n.to_string_lossy())
+        .is_some_and(|n| n.starts_with('.') && n.ends_with(".strata-part"))
+}
+
+/// May the originals kept in this folder be deleted? Only a folder named as
+/// Strata names them, outside protected places.
+pub fn quarantine_purge_allowed(path: &Path) -> bool {
+    path.file_name() == Some(std::ffi::OsStr::new(crate::transcode::QUARANTINE))
+        && protected(path).is_none()
+}
 
 /// May this leftover of an uninstalled application go to the trash?
 ///
@@ -274,6 +343,24 @@ pub fn app_bundle_allowed(path: &Path, home: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_strata_schedule_files_are_its_own() {
+        let h = Path::new("/Users/alice");
+        let job = crate::autoclean::JOB;
+        let own = |s: String| own_schedule_file_in(Path::new(&s), h);
+        assert!(own(format!(
+            "/Users/alice/Library/LaunchAgents/{job}.plist"
+        )));
+        assert!(own(format!(
+            "/Users/alice/.config/systemd/user/{job}.timer"
+        )));
+        assert!(!own(
+            "/Users/alice/Library/LaunchAgents/com.other.plist".into()
+        ));
+        assert!(!own(format!("/Library/LaunchAgents/{job}.plist")));
+        assert!(!own(format!("/Users/alice/Documents/{job}.plist")));
+    }
 
     #[test]
     fn uninstall_paths() {
@@ -335,6 +422,62 @@ mod tests {
             "the folder itself stays"
         );
         assert!(p("/Users/alice/Library/Caches/Google/Chrome").is_none());
+    }
+
+    #[test]
+    fn only_strata_video_files_are_its_own() {
+        let q = crate::transcode::QUARANTINE;
+        assert!(quarantine_purge_allowed(
+            &Path::new("/Volumes/NAS/Séries").join(q)
+        ));
+        assert!(!quarantine_purge_allowed(Path::new("/Volumes/NAS/Séries")));
+        assert!(!quarantine_purge_allowed(
+            &Path::new("/").join(q).join("..")
+        ));
+        assert!(own_video_part(Path::new("/v/.ep.mp4.strata-part")));
+        assert!(!own_video_part(Path::new("/v/ep.mp4")));
+        assert!(own_video_temp(
+            &crate::transcode::temp_dir().join("1.ep.mp4")
+        ));
+        assert!(!own_video_temp(Path::new("/v/ep.mp4")));
+        assert!(!own_state_file(Path::new("/v/videos-en-attente.json")));
+    }
+
+    #[test]
+    fn cache_roots_must_be_inside_the_home() {
+        let Some(home) = crate::places::home() else {
+            return;
+        };
+        assert!(!cache_root_allowed(&home), "never the whole home");
+        assert!(!cache_root_allowed(&home.join(".ssh")));
+        assert!(!cache_root_allowed(Path::new("/")));
+        assert!(cache_root_allowed(&home.join(".cargo/registry/cache")));
+        if cfg!(target_os = "macos") {
+            assert!(cache_root_allowed(&home.join("Library/Caches/Homebrew")));
+            assert!(!cache_root_allowed(&home.join("Library/Mail")));
+        }
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn hidden_home_entries_are_protected() {
+        let h = Path::new("/home/alice");
+        let p = |s: &str| protected_with_home(Path::new(s), Some(h));
+        assert!(p("/home/alice/.bashrc").is_some());
+        assert!(p("/home/alice/.mozilla/firefox/abc.default").is_some());
+        assert!(p("/home/alice/.thunderbird").is_some());
+        assert!(p("/home/alice/.steam/steam/steamapps").is_some());
+        assert!(p("/home/alice/.var/app/org.gimp.GIMP").is_some());
+        assert!(p("/home/alice/.cargo/bin/rg").is_some());
+        assert!(p("/home/alice/.cache").is_some(), "the folder itself stays");
+        assert!(p("/home/alice/.cache/pip/http").is_none());
+        assert!(p("/home/alice/.npm/_cacache/content-v2").is_none());
+        assert!(p("/home/alice/.cargo/registry/cache/x.crate").is_none());
+        assert!(p("/home/alice/.cache/../.bashrc").is_some());
+        assert!(
+            p("/home/alice/dev/app/.venv").is_none(),
+            "only the home's own hidden entries"
+        );
     }
 
     #[test]

@@ -168,3 +168,64 @@ impl Stats {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::ROOT;
+    use crate::scan::{ScanOptions, scan};
+    use std::fs;
+    use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn figures_add_up() {
+        let dir = crate::util::test_dir();
+        let r = dir.path();
+        fs::create_dir_all(r.join("photos")).unwrap();
+        let files = [
+            ("photos/a.jpg", 300_000usize, 10u64),
+            ("photos/b.jpg", 100_000, 800),
+            ("notes.txt", 4_000, 2_000),
+            ("film.mp4", 2_000_000, 30),
+        ];
+        for (name, size, days) in files {
+            let p = r.join(name);
+            fs::write(&p, vec![1u8; size]).unwrap();
+            let t = SystemTime::now() - Duration::from_secs(days * 86_400);
+            fs::File::options()
+                .write(true)
+                .open(&p)
+                .and_then(|f| f.set_times(fs::FileTimes::new().set_modified(t)))
+                .unwrap();
+        }
+        let tree = scan(r, &ScanOptions::default(), Default::default()).unwrap();
+        let s = Stats::compute(&tree, ROOT, crate::util::now());
+        assert_eq!(s.files, 4);
+        let sum = |v: &[Bucket]| {
+            v.iter()
+                .map(|b| (b.size, b.count))
+                .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+        };
+        assert_eq!(sum(&s.by_age), (s.total_size, 4));
+        assert_eq!(sum(&s.by_size), (s.total_size, 4));
+        let by_cat: u64 = s.by_category.iter().map(|c| c.1).sum();
+        assert_eq!(by_cat, s.total_size);
+        assert_eq!(s.by_category[0].0, Category::Video, "heaviest first");
+        // b.jpg and notes.txt are over a year old.
+        let stale = (tree.node(tree.find(&r.join("photos/b.jpg")).unwrap()).size
+            + tree.node(tree.find(&r.join("notes.txt")).unwrap()).size) as f32;
+        assert!((s.stale_ratio - stale / s.total_size as f32).abs() < 1e-4);
+        assert_eq!(s.oldest, tree.find(&r.join("notes.txt")));
+        assert_eq!(s.newest, tree.find(&r.join("photos/a.jpg")));
+        // The video holds most bytes: the weighted median age is its own.
+        assert_eq!(s.median_age_days, 30);
+        // Focusing a folder only counts what it holds.
+        let photos = Stats::compute(
+            &tree,
+            tree.find(&r.join("photos")).unwrap(),
+            crate::util::now(),
+        );
+        assert_eq!(photos.files, 2);
+        assert_eq!(photos.by_category.len(), 1);
+    }
+}

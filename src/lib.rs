@@ -2,10 +2,14 @@
 //!
 //! - [`scan`] walks a folder in parallel into a [`model::Tree`];
 //! - [`stats`] summarizes a subtree, [`suggest`] proposes optimisations;
-//! - [`cleanup`] empties caches and the trash, [`apps`] uninstalls applications;
+//! - [`cleanup`] empties caches and the trash, [`autoclean`] schedules it weekly,
+//!   [`apps`] uninstalls applications;
 //! - [`safety`] decides what may ever be deleted, [`fs`] is the only path to the trash;
 //! - [`places`] lists quick locations, [`volume`] measures their capacity,
 //!   [`util`] formats sizes and dates;
+//! - [`update`] looks for a newer release on GitHub, [`tabs`] saves then closes
+//!   browser tabs, [`crash`] keeps crash reports for the user to send;
+//! - [`transcode`] optimises a batch of videos and keeps their originals aside;
 //! - [`error`] is the error type shared by all of them.
 //!
 //! The graphical interface lives in the `Strata` binary (`src/ui`).
@@ -13,7 +17,9 @@
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
 pub mod apps;
+pub mod autoclean;
 pub mod cleanup;
+pub mod crash;
 pub mod error;
 pub mod fs;
 pub mod model;
@@ -22,6 +28,9 @@ pub mod safety;
 pub mod scan;
 pub mod stats;
 pub mod suggest;
+pub mod tabs;
+pub mod transcode;
+pub mod update;
 pub mod util;
 pub mod volume;
 

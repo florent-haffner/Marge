@@ -35,6 +35,9 @@ pub struct Confirm<'a> {
     pub subtitle: String,
     /// Label of the (red) confirmation button.
     pub action: &'a str,
+    /// The confirmation button is greyed out until this holds (e.g. "I
+    /// checked the list" ticked in the body).
+    pub enabled: bool,
 }
 
 /// Show a modal with a header, `body`, and Cancel / `action` buttons.
@@ -48,7 +51,7 @@ pub fn confirm(ctx: &egui::Context, spec: &Confirm<'_>, body: impl FnOnce(&mut U
         body(ui);
         ui.add_space(14.0);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if danger_button(ui, spec.action, true).clicked() {
+            if danger_button(ui, spec.action, spec.enabled).clicked() && spec.enabled {
                 choice = Choice::Confirm;
             }
             if secondary_button(ui, "", "Annuler").clicked() {

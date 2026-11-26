@@ -345,22 +345,10 @@ fn header(ui: &mut Ui, tree: &Tree, focus: NodeId) -> Option<Action> {
 }
 
 fn legend_items(p: &Palette) -> Vec<(String, Color32)> {
-    const SHOWN: [Category; 8] = [
-        Category::Video,
-        Category::Image,
-        Category::Audio,
-        Category::Document,
-        Category::Archive,
-        Category::Code,
-        Category::Application,
-        Category::Other,
-    ];
+    // System files are rare in a user folder: the legend leaves them out.
+    let shown = Category::ALL.into_iter().filter(|c| *c != Category::System);
     std::iter::once(("Dossiers".to_owned(), p.accent))
-        .chain(
-            SHOWN
-                .iter()
-                .map(|c| (c.label().to_owned(), category_color(*c))),
-        )
+        .chain(shown.map(|c| (c.label().to_owned(), category_color(c))))
         .collect()
 }
 

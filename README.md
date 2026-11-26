@@ -25,11 +25,16 @@ oubliés, caches régénérables…
 - **Explorateur** : arbre dépliable avec la part de chaque élément, et treemap « squarified » sur deux niveaux
   (clic pour zoomer, clic droit pour révéler dans le Finder / l'Explorateur).
 - **Fichiers** : tableau virtualisé, triable (taille, nom, dates) et filtrable (nom, catégorie, taille minimale,
-  inactivité).
+  inactivité). Par prudence, il ne liste d'abord que les fichiers d'au moins 1 Go inutilisés depuis un an
+  (« Tout afficher » pour le reste), et « Tout mettre à la corbeille » s'arrête à 100 fichiers à la fois.
 - **Suggestions** :
   - vidéos à recompresser en H.265/HEVC (analyse du codec et du débit par pixel avec `ffprobe` quand il est
     installé, sinon estimation d'après l'extension) → script `ffmpeg` qui écrit un `.hevc.mp4` à côté de
-    l'original ;
+    l'original, réglé selon la résolution pour rester lisible partout (télés, Plex, téléphones, VLC) : 4:2:0
+    Main ou Main 10, HDR conservé, son et sous-titres gardés (voir [docs/mesures.md](docs/mesures.md)) ;
+    « Optimiser automatiquement… » le fait lui-même pour toute une série, même sur un NAS : chaque vidéo
+    vérifiée prend la place de son original sous le même nom (Plex la retrouve), l'original étant gardé
+    30 jours dans un dossier que Plex ignore ;
   - doublons (même taille + empreinte du début, du milieu et de la fin) ;
   - gros fichiers oubliés (> 100 Mo, ni modifiés ni ouverts depuis 2 ans) ;
   - valeurs aberrantes (> 3 écarts-types en taille logarithmique dans leur catégorie, inutilisées depuis 6 mois) ;
@@ -38,6 +43,18 @@ oubliés, caches régénérables…
     à compresser ; fichiers temporaires et téléchargements interrompus.
 - **Nettoyage** : taille de la corbeille, des caches des navigateurs (Chrome, Safari, Firefox, Edge, Brave, Arc)
   et des outils de développement (Homebrew, pip/uv, npm, Cargo, Xcode), vidage en un clic avec confirmation.
+- **Nettoyage intelligent** : dès le lancement, un bandeau en tête de l'accueil, de la vue d'ensemble et du
+  Nettoyage annonce ce qui peut être libéré sans risque (corbeille, caches des navigateurs et du développement).
+  Un clic ouvre la liste de ce qui sera vidé, tout coché ; rien ne part sans cette autorisation, et on peut y
+  demander de le refaire chaque semaine.
+- **Onglets des navigateurs** : « Ranger les onglets » enregistre la liste des onglets ouverts de Safari,
+  Chrome, Firefox, Edge, Brave, Arc, Vivaldi, Opera ou Chromium dans un fichier de favoris réimportable
+  (`~/Documents/Strata`), puis ferme leurs fenêtres après confirmation. Sur Mac, la liste vient du navigateur
+  (AppleScript) ; sous Windows et Linux, et pour Firefox partout, du fichier de session qu'il tient à jour.
+  La fermeture passe par le bouton de fermeture des fenêtres (`WM_CLOSE`, `wmctrl`), jamais par un arrêt forcé.
+- **Nettoyage automatique** : un bouton, après avoir montré exactement ce qui sera vidé, demande au système
+  (launchd, systemd, Planificateur de tâches) de vider chaque semaine les caches de développement, qui se
+  reconstruisent seuls. Jamais la corbeille, les navigateurs ni les documents ; désactivable au même endroit.
 - **Applications** : liste des applications installées (Mac, Windows, Linux) avec leur taille, et
   désinstallation propre avec leurs données :
   - **macOS** : l'application va à la corbeille, puis ses données dans `~/Library` (Application Support, Caches,
@@ -52,6 +69,13 @@ oubliés, caches régénérables…
 - **Interface** : police du système, icônes vectorielles, thème clair / sombre qui suit le système (ou forcé
   depuis la barre latérale), barre latérale repliable, barre de titre intégrée sur macOS. Au lancement, Strata
   analyse le dossier personnel ; le sélecteur en haut de la fenêtre change de dossier à tout moment.
+- **Mises à jour** : au lancement, Strata demande à GitHub s'il existe une version plus récente et, le cas
+  échéant, l'annonce discrètement en bas de la barre latérale et dans « À propos » (un clic ouvre la page de
+  téléchargement). Une seule requête anonyme, sans aucune donnée sur la machine ni le disque ; hors ligne, rien
+  ne s'affiche. Désactivable avec `--no-update-check` ou la variable d'environnement `STRATA_NO_UPDATE_CHECK=1`.
+- **Plantages** : un rapport reste sur la machine ; au lancement suivant, Strata le montre (dossier personnel et
+  nom masqués) et propose de le signaler par un ticket GitHub prérempli, jamais envoyé sans toi. « Signaler un
+  bug… » dans « À propos ».
 - **Raccourcis** : ⌘1 à ⌘6 pour les vues, ⌘O choisir un dossier, ⌘R réanalyser, ⌘F filtrer les fichiers,
   ⌘B barre latérale, ⌫ ou ⌘↑ dossier parent, Échap désélectionner (Ctrl à la place de ⌘ sous Linux et Windows).
 
@@ -59,23 +83,15 @@ oubliés, caches régénérables…
 
 Strata ne fait jamais de bêtise sur le système :
 
-- **aucun fichier système** n'est touché, sur aucune plateforme : `/System`, `/Library`, `/Applications`,
-  `/usr`, `/etc`, `/var`, `/opt`, `/private`… sous macOS et Linux ; `C:\Windows`, `Program Files`, `ProgramData`…
-  sous Windows. Ni les racines de disque, ni les points de montage, ni le dossier personnel lui-même ;
-- **aucune donnée d'application** : dans `~/Library` (macOS), `AppData` (Windows) ou `~/.config` (Linux), seuls
-  les caches listés peuvent être vidés ; `.ssh`, `.gnupg`, `.aws`, `.kube`… et les applications installées
-  (`.app`) sont exclus ;
-- **aucun petit fichier** n'est proposé par les suggestions (moins de 1 Mo : marqueurs, verrous, caches que
-  le système ou une application s'attend à trouver), ni rien dans un dossier caché (`~/.ollama`, `.git`…), sauf les
-  caches de build régénérables comme `.venv` ;
-- ces règles (`src/safety.rs`) s'appliquent à **chaque** action : elles filtrent les suggestions, et un clic sur
-  « Corbeille » dans l'arbre ou le tableau est refusé pour un chemin protégé ;
+- **aucun fichier système** ni **donnée d'application** n'est touché, sur aucune plateforme : seuls les caches
+  listés peuvent être vidés, et les secrets (`.ssh`, `.gnupg`, `.aws`…) sont exclus ;
+- les règles de `src/safety.rs` s'appliquent à **chaque** action, quel que soit le bouton cliqué ;
 - la suppression passe **par la corbeille du système**, après une confirmation qui liste les éléments ; seul le
-  vidage des caches et de la corbeille est définitif, et il le dit avant de le faire ;
-- la désinstallation n'accepte que l'application elle-même (dans un dossier Applications) et des dossiers placés
-  directement dans un dossier de données connu de l'utilisateur, jamais ce dossier lui-même ni les données d'Apple ;
-- les conversions ne suppriment rien : elles écrivent un nouveau fichier (`ffmpeg -n` n'écrase jamais) ;
-- les cookies, mots de passe et historiques des navigateurs ne sont jamais touchés.
+  vidage des caches et de la corbeille est définitif, et il le dit avant ;
+- les conversions ne suppriment rien, et les cookies, mots de passe et historiques ne sont jamais touchés.
+
+Le détail est dans [docs/garde-fous.md](docs/garde-fous.md). Strata n'envoie rien sur le réseau, à part une
+requête anonyme pour vérifier les mises à jour : voir [docs/confidentialite.md](docs/confidentialite.md).
 
 ## Téléchargement
 
@@ -84,7 +100,15 @@ Strata ne fait jamais de bêtise sur le système :
 L'application n'est pas encore signée par un compte développeur Apple : au premier lancement, clic droit ›
 **Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Strata.app`.
 
-Linux et Windows : à compiler depuis les sources pour l'instant (voir ci-dessous).
+**Linux** (x86_64 et ARM64) : `Strata-<version>-linux-<arch>.AppImage`, à rendre exécutable
+(`chmod +x`) puis à lancer ; ou l'archive `.tar.gz` qui contient le binaire seul. Il faut GTK 3 sur le système
+(présent sur les bureaux GNOME, KDE, Xfce…).
+
+**Windows** (x86_64) : décompresse `Strata-<version>-windows-x86_64.zip` et lance `Strata.exe`. Le binaire
+n'est pas encore signé : SmartScreen avertit au premier lancement (› **Informations complémentaires** ›
+**Exécuter quand même**).
+
+Chaque fichier est accompagné de son empreinte SHA-256 (`.sha256`).
 
 ## Compiler depuis les sources
 
@@ -114,6 +138,8 @@ make release                 # binaire optimisé dans target/release/Strata
 make app-macos               # paquet dist/Strata.app
 make dmg UNIVERSAL=1         # image disque macOS universelle (Apple Silicon + Intel)
 make dist                    # archive du binaire pour la plateforme courante
+make appimage                # Linux : AppImage (appimagetool requis)
+make icons                   # régénère les icônes Windows et Linux depuis l'icône dessinée
 ```
 
 Le Makefile trouve `cargo` même quand rustup (installé par Homebrew) n'est pas dans le PATH du shell.
@@ -121,66 +147,20 @@ Le Makefile trouve `cargo` même quand rustup (installé par Homebrew) n'est pas
 En ligne de commande :
 
 ```text
-Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark]
+Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]
 ```
 
 `--screenshot FICHIER.png` enregistre la fenêtre une fois l'analyse terminée puis quitte (sert aux captures
 de ce README).
 
-## Développement
+## Documentation
 
-```bash
-make check   # cargo fmt --check, clippy -D warnings, tests
-make test
-make fmt
-```
+Le dossier [`docs/`](docs/README.md) détaille :
 
-Tests : `make test` lance les tests du cœur (analyse, suggestions, garde-fous, erreurs…) et ceux de l'interface :
-la logique des vues (filtres, tri, fil d'Ariane, sélection…) et des scénarios de bout en bout qui pilotent la vraie
-application sans écran avec [`egui_kittest`](https://crates.io/crates/egui_kittest) (analyse d'un dossier, navigation,
-raccourcis, recherche, dialogue de corbeille annulé, dossier illisible).
-
-Les vues sont découpées en fonctions courtes qui renvoient ce que l'utilisateur a demandé (une navigation, une
-action) au lieu de modifier l'état au milieu du dessin ; les erreurs du cœur sont typées (`strata::Error`).
-
-Règles de code vérifiées par `make check` (voir `[lints]` dans `Cargo.toml`) : pas de code `unsafe`, idiomes
-Rust 2018, pas d'`unwrap` hors des tests, ni `dbg!` ni `todo!`, et aucun avertissement de clippy.
-
-Le dépôt contient une bibliothèque (`strata`, le cœur, sans interface) et l'exécutable `Strata` (l'interface egui).
-
-| Module                    | Rôle                                                                  |
-|---------------------------|-----------------------------------------------------------------------|
-| `src/scan.rs`             | parcours parallèle, progression, arbre aplati en arène                |
-| `src/model.rs`            | arène de nœuds (`Tree`, `Node`), catégories de fichiers               |
-| `src/stats.rs`            | statistiques d'un sous-arbre (répartitions, âge médian…)              |
-| `src/suggest/`            | suggestions : filtre commun, vidéo (`ffprobe`), doublons, heuristiques |
-| `src/cleanup.rs`          | corbeille et caches connus (navigateurs, outils de développement)     |
-| `src/apps/`               | applications installées : un module par plateforme, désinstallation   |
-| `src/safety.rs`           | chemins protégés, vérifiés avant toute suppression                    |
-| `src/fs.rs`               | espace occupé (fichiers creux, liens physiques), révéler, ouvrir, seule fonction de mise à la corbeille |
-| `src/places.rs`           | emplacements rapides, volumes et montages réseau                      |
-| `src/volume.rs`           | capacité d'un volume : total, utilisé, libre                          |
-| `src/util.rs`             | formatage des tailles, nombres, âges et dates                         |
-| `src/ui/app/`             | état de l'application et fenêtre : tâches de fond, barre latérale, barre du haut, écrans, dialogues, raccourcis |
-| `src/ui/views/`           | une vue par fichier : vue d'ensemble, explorateur, fichiers, suggestions, nettoyage, applications |
-| `src/ui/widgets/`         | widgets par famille : mise en page, boutons, graphiques, treemap, dialogues |
-| `src/ui/fonts.rs`, `icons.rs`, `theme.rs`, `png.rs` | police système, icônes, palettes, écriture PNG |
-
-Les tailles affichées sont l'espace réellement occupé sur le disque : un fichier creux (le disque virtuel
-`Docker.raw`, qui annonce 1,8 To pour quelques dizaines de Go écrits) compte ses blocs alloués, et un fichier
-à plusieurs liens physiques n'est compté qu'une fois. Sous Windows, c'est encore la taille apparente. Les clones
-APFS (copies qui partagent leurs blocs) restent comptés à chaque copie. L'espace libre est celui que le système
-annonce : sur macOS, il n'inclut pas l'espace « purgeable » que le Finder ajoute. Sur les volumes montés en `noatime` et sur beaucoup de partages réseau,
-la date de dernière ouverture n'est pas fiable : les suggestions retiennent toujours la plus récente des deux
-dates.
-
-## Publier une version
-
-1. Monter `version` dans `Cargo.toml` et committer.
-2. Créer et pousser le tag correspondant : `git tag v0.2.0 && git push origin v0.2.0`.
-3. Le workflow [`release-macos.yml`](.github/workflows/release-macos.yml) vérifie que le tag correspond à la
-   version, lance `make check`, construit le `.dmg` universel et le dépose dans la release GitHub du tag, avec
-   son empreinte SHA-256. On peut aussi le relancer à la main sur un tag existant (« Run workflow »).
+- [comment les tailles sont mesurées et d'où viennent les suggestions](docs/mesures.md) ;
+- [les garde-fous](docs/garde-fous.md) et [la confidentialité](docs/confidentialite.md) ;
+- [l'architecture du code](docs/architecture.md), [le développement](docs/developpement.md) (`make check`,
+  tests, règles Git) et [la distribution](docs/distribution.md) (publier une version, signature macOS).
 
 La suite est dans [TODO.md](TODO.md).
 

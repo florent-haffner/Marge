@@ -16,6 +16,13 @@ pub enum Weight {
 }
 
 impl Weight {
+    const ALL: [Weight; 4] = [
+        Weight::Regular,
+        Weight::Medium,
+        Weight::Semibold,
+        Weight::Bold,
+    ];
+
     fn family_name(self) -> &'static str {
         match self {
             Weight::Regular => "w400",
@@ -99,12 +106,7 @@ pub fn install(ctx: &egui::Context) {
         .unwrap_or_default();
 
     let system = load_system_font();
-    for w in [
-        Weight::Regular,
-        Weight::Medium,
-        Weight::Semibold,
-        Weight::Bold,
-    ] {
+    for w in Weight::ALL {
         let mut family = Vec::new();
         if let Some(data) = &system {
             let key = format!("system-{}", w.family_name());
@@ -127,12 +129,7 @@ pub fn install(ctx: &egui::Context) {
         "phosphor".into(),
         FontData::from_static(egui_phosphor::variants::bytes::regular::FONT).into(),
     );
-    for w in [
-        Weight::Regular,
-        Weight::Medium,
-        Weight::Semibold,
-        Weight::Bold,
-    ] {
+    for w in Weight::ALL {
         if let Some(f) = fonts.families.get_mut(&w.family()) {
             f.insert(1.min(f.len()), "phosphor".into());
         }

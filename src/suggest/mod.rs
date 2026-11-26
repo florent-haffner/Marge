@@ -8,7 +8,7 @@
 
 mod duplicates;
 mod heuristics;
-mod video;
+pub mod video;
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -65,7 +65,7 @@ pub struct Suggestion {
 }
 
 impl Suggestion {
-    fn new(kind: Kind, title: &str, detail: String, action: Action, items: Vec<Item>) -> Self {
+    pub fn new(kind: Kind, title: &str, detail: String, action: Action, items: Vec<Item>) -> Self {
         let savings = items.iter().map(|i| i.savings).sum();
         let mut s = Suggestion {
             kind,
@@ -163,6 +163,7 @@ fn proposable(tree: &Tree, kind: Kind, id: NodeId) -> bool {
     tree.node(id).size >= MIN_ITEM_SIZE
         && !in_hidden_folder(tree, id, include_self)
         && crate::safety::protected(&tree.path(id)).is_none()
+        && !crate::transcode::in_quarantine(&tree.path(id))
 }
 
 /// Run every detector. `cancel` stops the expensive ones early.

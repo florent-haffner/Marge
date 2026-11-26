@@ -44,6 +44,26 @@ pub enum Error {
     #[error("le désinstalleur « {program} » a échoué ou a été annulé (code {code:?})")]
     UninstallerFailed { program: String, code: Option<i32> },
 
+    /// The system scheduler (launchctl, systemctl, schtasks) refused.
+    #[error("planification impossible avec « {program} » : {detail}")]
+    Scheduler { program: String, detail: String },
+
+    /// A browser refused to list or close its tabs.
+    #[error("navigateur : {0}")]
+    Browser(String),
+
+    /// A video could not be re-encoded or put in place of its original.
+    #[error("vidéo : {0}")]
+    Video(String),
+
+    /// The user's home folder is unknown.
+    #[error("dossier personnel introuvable")]
+    NoHome,
+
+    /// A network request (the update check) failed.
+    #[error("connexion impossible : {0}")]
+    Network(#[source] Box<dyn std::error::Error + Send + Sync>),
+
     /// A background thread or thread pool could not be created.
     #[error("tâche de fond impossible à lancer : {0}")]
     Thread(#[source] Box<dyn std::error::Error + Send + Sync>),

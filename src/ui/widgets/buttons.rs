@@ -121,6 +121,7 @@ pub fn chip(ui: &mut Ui, label: &str, color: Color32) -> Response {
         .rect_filled(rect, CornerRadius::same(255), color.gamma_multiply(0.14));
     ui.painter()
         .galley(rect.center() - galley.size() / 2.0, galley, color);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
     resp
 }
 

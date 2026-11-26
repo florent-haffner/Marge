@@ -9,9 +9,11 @@ mod cleanup;
 mod explorer;
 mod files;
 mod overview;
+mod smart;
 mod suggestions;
 
 pub use files::FileFilter;
+pub use smart::SmartPlan;
 
 use crate::model::NodeId;
 use crate::ui::app::{StrataApp, View};

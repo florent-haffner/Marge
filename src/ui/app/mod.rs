@@ -10,11 +10,12 @@ mod shortcuts;
 mod sidebar;
 mod topbar;
 mod trash;
+pub(crate) mod videos;
 
 use jobs::{Mailbox, Msg};
 use trash::PendingTrash;
 
-use crate::ui::views::FileFilter;
+use crate::ui::views::{FileFilter, SmartPlan};
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -28,12 +29,15 @@ use super::fonts::{self, icon as ph};
 use super::icons;
 use super::theme::{self, palette};
 use crate::apps::{App, Leftover};
+use crate::autoclean;
 use crate::cleanup::Target;
 use crate::model::{NodeId, ROOT, Tree};
 use crate::places::{self, Place};
 use crate::scan::{Progress, ScanOptions};
 use crate::stats::Stats;
 use crate::suggest::{self, Suggestion};
+use crate::tabs::{Browser, Tab};
+use crate::update::Release;
 use crate::util;
 use crate::volume::{self, Space};
 
@@ -162,6 +166,32 @@ pub struct StrataApp {
     pub cleanup: Option<Vec<Target>>,
     pub cleanup_busy: bool,
     pub pending_clean: Option<Target>,
+    /// Weekly automatic cleanup: `None` until read.
+    pub autoclean: Option<autoclean::Status>,
+    pub autoclean_busy: bool,
+    /// Smart cleanup: waiting for the user's go, running, or its outcome.
+    pub pending_smart: Option<SmartPlan>,
+    pub smart_cleaning: bool,
+    pub smart_done: Option<(u64, usize)>,
+    /// Browsers open right now (macOS), the one being read or closed, and
+    /// the tabs waiting for the user's go.
+    pub browsers: Vec<Browser>,
+    pub tabs_busy: Option<Browser>,
+    pub pending_tabs: Option<(Browser, Vec<Tab>)>,
+    /// Crash report from a previous run, offered once to be reported.
+    pub crash: Option<crate::crash::Report>,
+    /// Batch video optimisation: running, being confirmed, interrupted.
+    pub batch: Option<videos::Batch>,
+    pub pending_batch: Option<videos::PendingBatch>,
+    pub batch_report: Option<videos::BatchReport>,
+    pub resume_batch: Option<crate::transcode::Queue>,
+    /// Hardware HEVC encoder: `None` until looked for.
+    pub hw_encoder: Option<Option<&'static str>>,
+    /// Folders holding originals replaced by optimised videos.
+    pub quarantines: Vec<crate::transcode::Quarantine>,
+    pub pending_purge: Option<crate::transcode::Quarantine>,
+    /// `--ask-clean`: open the smart cleanup dialog once caches are measured.
+    pub ask_clean_on_start: bool,
     pub apps: Option<Vec<App>>,
     pub apps_busy: bool,
     pub apps_filter: String,
@@ -176,6 +206,8 @@ pub struct StrataApp {
     pub toast: Option<(String, bool, Instant)>,
     pub sidebar_collapsed: bool,
     pub show_about: bool,
+    /// Newer release found on GitHub at launch.
+    pub update: Option<Release>,
     view_changed: Instant,
     logo: egui::TextureHandle,
     /// `--screenshot FILE`: save the window once everything is loaded, then quit.
@@ -234,6 +266,23 @@ impl StrataApp {
             cleanup: None,
             cleanup_busy: false,
             pending_clean: None,
+            autoclean: None,
+            autoclean_busy: false,
+            pending_smart: None,
+            smart_cleaning: false,
+            smart_done: None,
+            ask_clean_on_start: false,
+            browsers: Vec::new(),
+            tabs_busy: None,
+            pending_tabs: None,
+            crash: None,
+            batch: None,
+            pending_batch: None,
+            batch_report: None,
+            resume_batch: None,
+            hw_encoder: None,
+            quarantines: Vec::new(),
+            pending_purge: None,
             apps: None,
             apps_busy: false,
             apps_filter: String::new(),
@@ -246,6 +295,7 @@ impl StrataApp {
             toast: None,
             sidebar_collapsed: false,
             show_about: false,
+            update: None,
             view_changed: Instant::now(),
             logo,
             screenshot: None,
@@ -255,9 +305,9 @@ impl StrataApp {
         if let Some(t) = target.or_else(places::home) {
             app.start_scan(t);
         }
-        if app.view == View::Cleanup {
-            app.refresh_cleanup();
-        }
+        app.refresh_autoclean();
+        // The smart cleanup banner shows what can be freed right away.
+        app.refresh_cleanup();
         if app.view == View::Apps {
             app.refresh_apps();
         }
@@ -327,14 +377,31 @@ impl StrataApp {
         space
     }
 
+    /// `--ask-clean` (screenshots): the dialog opens once caches are measured.
+    fn ask_clean_when_ready(&mut self) {
+        if self.ask_clean_on_start && self.cleanup.is_some() && !self.cleanup_busy {
+            self.ask_clean_on_start = false;
+            self.ask_smart_clean();
+        }
+    }
+
     pub fn toast(&mut self, msg: impl Into<String>, ok: bool) {
         self.toast = Some((msg.into(), ok, Instant::now()));
     }
 }
 
 impl eframe::App for StrataApp {
+    /// A running encode would go on without the window: it is stopped, and
+    /// the batch resumes at next launch.
+    fn on_exit(&mut self) {
+        if let Some(b) = &self.batch {
+            b.control.stop_now();
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.poll();
+        self.ask_clean_when_ready();
         let ctx = ui.ctx().clone();
         self.shortcuts(&ctx);
         let p = palette(&ctx);
@@ -385,6 +452,12 @@ impl eframe::App for StrataApp {
                     ui.set_opacity(0.3 + 0.7 * t);
                     ui.ctx().request_repaint();
                 }
+                let banner = self.view == View::Cleanup
+                    || self.view == View::Overview
+                    || self.view.needs_tree() && !matches!(self.phase, Phase::Ready);
+                if banner {
+                    self.smart_banner(ui);
+                }
                 match self.view {
                     View::Cleanup => return self.cleanup_view(ui),
                     View::Apps => return self.apps_view(ui),
@@ -407,6 +480,15 @@ impl eframe::App for StrataApp {
         self.trash_modal(&ctx);
         self.clean_modal(&ctx);
         self.uninstall_modal(&ctx);
+        self.smart_modal(&ctx);
+        self.tabs_modal(&ctx);
+        self.crash_modal(&ctx);
+        self.batch_modal(&ctx);
+        self.batch_report_modal(&ctx);
+        self.purge_modal(&ctx);
+        if self.batch.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(500));
+        }
         self.about_modal(&ctx);
         self.toast_ui(&ctx);
     }

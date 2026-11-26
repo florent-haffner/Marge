@@ -6,7 +6,7 @@
 //! the UI always asks for confirmation first.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::Error;
 
@@ -43,233 +43,184 @@ pub struct Target {
     pub note: &'static str,
 }
 
-fn candidates() -> Vec<(
+/// A cache location before measuring: group, label, icon id, paths, note.
+type Candidate = (
     Group,
     &'static str,
     &'static str,
     Vec<PathBuf>,
     &'static str,
-)> {
+);
+
+const TRASH_NOTE: &str = "Suppression définitive du contenu de la corbeille.";
+const BROWSER_NOTE: &str = "Ferme le navigateur avant de vider son cache. Les cookies, mots de passe et l'historique ne sont pas touchés.";
+
+/// `base` followed by each of `parts`.
+fn join(base: &Path, parts: &[&str]) -> PathBuf {
+    let mut p = base.to_path_buf();
+    p.extend(parts);
+    p
+}
+
+fn browser(label: &'static str, id: &'static str, paths: Vec<PathBuf>) -> Candidate {
+    (Group::Browser, label, id, paths, BROWSER_NOTE)
+}
+
+fn developer(
+    label: &'static str,
+    id: &'static str,
+    paths: Vec<PathBuf>,
+    note: &'static str,
+) -> Candidate {
+    (Group::Developer, label, id, paths, note)
+}
+
+fn candidates() -> Vec<Candidate> {
     let Some(h) = home() else { return Vec::new() };
+    let j = |parts: &[&str]| join(&h, parts);
     let mut out = Vec::new();
-    let j = |parts: &[&str]| -> PathBuf {
-        let mut p = h.clone();
-        for part in parts {
-            p.push(part);
-        }
-        p
-    };
-    let browser_note = "Ferme le navigateur avant de vider son cache. Les cookies, mots de passe et l'historique ne sont pas touchés.";
 
     if cfg!(target_os = "macos") {
-        out.push((
-            Group::Trash,
-            "Corbeille",
-            "trash",
-            vec![j(&[".Trash"])],
-            "Suppression définitive du contenu de la corbeille.",
-        ));
         let c = |s: &str| j(&["Library", "Caches", s]);
-        out.push((
-            Group::Browser,
-            "Google Chrome",
-            "browser",
-            vec![c("Google/Chrome")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Safari",
-            "safari",
-            vec![c("com.apple.Safari"), c("com.apple.WebKit.Networking")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Firefox",
-            "firefox",
-            vec![c("Firefox/Profiles")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Microsoft Edge",
-            "browser",
-            vec![c("Microsoft Edge")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Brave",
-            "brave",
-            vec![c("BraveSoftware")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Arc",
-            "arc",
-            vec![c("Arc"), c("company.thebrowser.Browser")],
-            browser_note,
-        ));
-        out.push((
-            Group::Developer,
-            "Homebrew",
-            "homebrew",
-            vec![c("Homebrew")],
-            "Téléchargements de bouteilles déjà installées (brew cleanup fait pareil).",
-        ));
-        out.push((
-            Group::Developer,
-            "pip / uv",
-            "python",
-            vec![c("pip"), c("uv")],
-            "Paquets Python téléchargés, re-téléchargés au besoin.",
-        ));
-        out.push((
-            Group::Developer,
-            "Xcode DerivedData",
-            "xcode",
-            vec![j(&["Library", "Developer", "Xcode", "DerivedData"])],
-            "Builds intermédiaires Xcode, régénérés à la prochaine compilation.",
-        ));
+        out.extend([
+            (
+                Group::Trash,
+                "Corbeille",
+                "trash",
+                vec![j(&[".Trash"])],
+                TRASH_NOTE,
+            ),
+            browser("Google Chrome", "browser", vec![c("Google/Chrome")]),
+            browser(
+                "Safari",
+                "safari",
+                vec![c("com.apple.Safari"), c("com.apple.WebKit.Networking")],
+            ),
+            browser("Firefox", "firefox", vec![c("Firefox/Profiles")]),
+            browser("Microsoft Edge", "browser", vec![c("Microsoft Edge")]),
+            browser("Brave", "brave", vec![c("BraveSoftware")]),
+            browser(
+                "Arc",
+                "arc",
+                vec![c("Arc"), c("company.thebrowser.Browser")],
+            ),
+            developer(
+                "Homebrew",
+                "homebrew",
+                vec![c("Homebrew")],
+                "Téléchargements de bouteilles déjà installées (brew cleanup fait pareil).",
+            ),
+            developer(
+                "pip / uv",
+                "python",
+                vec![c("pip"), c("uv")],
+                "Paquets Python téléchargés, re-téléchargés au besoin.",
+            ),
+            developer(
+                "Xcode DerivedData",
+                "xcode",
+                vec![j(&["Library", "Developer", "Xcode", "DerivedData"])],
+                "Builds intermédiaires Xcode, régénérés à la prochaine compilation.",
+            ),
+        ]);
     } else if cfg!(windows) {
         let local = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| j(&["AppData", "Local"]));
-        let l = |parts: &[&str]| {
-            let mut p = local.clone();
-            for part in parts {
-                p.push(part);
-            }
-            p
+        let l = |parts: &[&str]| join(&local, parts);
+        // Chromium browsers keep their caches in the default profile.
+        let chromium = |vendor: &[&str]| {
+            let profile = join(&l(vendor), &["User Data", "Default"]);
+            vec![profile.join("Cache"), profile.join("Code Cache")]
         };
-        out.push((
-            Group::Browser,
-            "Google Chrome",
-            "browser",
-            vec![
-                l(&["Google", "Chrome", "User Data", "Default", "Cache"]),
-                l(&["Google", "Chrome", "User Data", "Default", "Code Cache"]),
-            ],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Microsoft Edge",
-            "browser",
-            vec![
-                l(&["Microsoft", "Edge", "User Data", "Default", "Cache"]),
-                l(&["Microsoft", "Edge", "User Data", "Default", "Code Cache"]),
-            ],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Brave",
-            "brave",
-            vec![l(&[
-                "BraveSoftware",
-                "Brave-Browser",
-                "User Data",
-                "Default",
-                "Cache",
-            ])],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Firefox",
-            "firefox",
-            vec![l(&["Mozilla", "Firefox", "Profiles"])],
-            browser_note,
-        ));
-        out.push((
-            Group::Developer,
-            "Fichiers temporaires",
-            "temp",
-            vec![l(&["Temp"])],
-            "Dossier TEMP de l'utilisateur ; les fichiers en cours d'utilisation sont ignorés.",
-        ));
-        out.push((
-            Group::Developer,
-            "pip",
-            "python",
-            vec![l(&["pip", "Cache"])],
-            "Paquets Python téléchargés.",
-        ));
+        out.extend([
+            browser("Google Chrome", "browser", chromium(&["Google", "Chrome"])),
+            browser(
+                "Microsoft Edge",
+                "browser",
+                chromium(&["Microsoft", "Edge"]),
+            ),
+            browser(
+                "Brave",
+                "brave",
+                vec![l(&[
+                    "BraveSoftware",
+                    "Brave-Browser",
+                    "User Data",
+                    "Default",
+                    "Cache",
+                ])],
+            ),
+            browser(
+                "Firefox",
+                "firefox",
+                vec![l(&["Mozilla", "Firefox", "Profiles"])],
+            ),
+            developer(
+                "Fichiers temporaires",
+                "temp",
+                vec![l(&["Temp"])],
+                "Dossier TEMP de l'utilisateur ; les fichiers en cours d'utilisation sont ignorés.",
+            ),
+            developer(
+                "pip",
+                "python",
+                vec![l(&["pip", "Cache"])],
+                "Paquets Python téléchargés.",
+            ),
+        ]);
     } else {
         let xdg = std::env::var_os("XDG_CACHE_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| j(&[".cache"]));
         let c = |s: &str| xdg.join(s);
-        out.push((
-            Group::Trash,
-            "Corbeille",
-            "trash",
-            vec![
-                j(&[".local", "share", "Trash", "files"]),
-                j(&[".local", "share", "Trash", "info"]),
-            ],
-            "Suppression définitive du contenu de la corbeille.",
-        ));
-        out.push((
-            Group::Browser,
-            "Google Chrome / Chromium",
-            "browser",
-            vec![c("google-chrome"), c("chromium")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Firefox",
-            "firefox",
-            vec![c("mozilla/firefox")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Brave",
-            "brave",
-            vec![c("BraveSoftware")],
-            browser_note,
-        ));
-        out.push((
-            Group::Browser,
-            "Microsoft Edge",
-            "browser",
-            vec![c("microsoft-edge")],
-            browser_note,
-        ));
-        out.push((
-            Group::Developer,
-            "pip / uv",
-            "python",
-            vec![c("pip"), c("uv")],
-            "Paquets Python téléchargés.",
-        ));
-        out.push((
-            Group::Developer,
-            "Miniatures",
-            "thumbnails",
-            vec![c("thumbnails")],
-            "Vignettes d'images, recréées à l'affichage.",
-        ));
+        out.extend([
+            (
+                Group::Trash,
+                "Corbeille",
+                "trash",
+                vec![
+                    j(&[".local", "share", "Trash", "files"]),
+                    j(&[".local", "share", "Trash", "info"]),
+                ],
+                TRASH_NOTE,
+            ),
+            browser(
+                "Google Chrome / Chromium",
+                "browser",
+                vec![c("google-chrome"), c("chromium")],
+            ),
+            browser("Firefox", "firefox", vec![c("mozilla/firefox")]),
+            browser("Brave", "brave", vec![c("BraveSoftware")]),
+            browser("Microsoft Edge", "browser", vec![c("microsoft-edge")]),
+            developer(
+                "pip / uv",
+                "python",
+                vec![c("pip"), c("uv")],
+                "Paquets Python téléchargés.",
+            ),
+            developer(
+                "Miniatures",
+                "thumbnails",
+                vec![c("thumbnails")],
+                "Vignettes d'images, recréées à l'affichage.",
+            ),
+        ]);
     }
-    out.push((
-        Group::Developer,
-        "npm",
-        "npm",
-        vec![j(&[".npm", "_cacache"])],
-        "Cache de paquets npm (npm cache clean fait pareil).",
-    ));
-    out.push((
-        Group::Developer,
-        "Cargo (registre)",
-        "cargo",
-        vec![j(&[".cargo", "registry", "cache"])],
-        "Archives .crate téléchargées, re-téléchargées au besoin.",
-    ));
+    out.extend([
+        developer(
+            "npm",
+            "npm",
+            vec![j(&[".npm", "_cacache"])],
+            "Cache de paquets npm (npm cache clean fait pareil).",
+        ),
+        developer(
+            "Cargo (registre)",
+            "cargo",
+            vec![j(&[".cargo", "registry", "cache"])],
+            "Archives .crate téléchargées, re-téléchargées au besoin.",
+        ),
+    ]);
     out
 }
 
@@ -317,7 +268,7 @@ pub fn discover() -> Vec<Target> {
                 size: 0,
                 files: items.len() as u64,
                 blocked: false,
-                note: "Suppression définitive du contenu de la corbeille.",
+                note: TRASH_NOTE,
             },
         );
     }
@@ -390,5 +341,34 @@ mod tests {
         assert!(empty(&t).is_empty());
         assert!(root.is_dir());
         assert_eq!(crate::fs::dir_size(&root), Some((0, 0)));
+    }
+
+    #[test]
+    fn refuses_folders_outside_the_home_and_touches_nothing() {
+        // The system's temporary folder is outside the home on macOS and
+        // Linux; on Windows it is inside it, so the case does not apply.
+        if cfg!(windows) {
+            return;
+        }
+        let dir = tempfile::tempdir().expect("temporary folder");
+        let root = dir.path().join("cache");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("keep"), b"x").unwrap();
+        let t = Target {
+            group: Group::Developer,
+            label: "test".into(),
+            id: "",
+            paths: vec![root.clone()],
+            size: 1,
+            files: 1,
+            blocked: false,
+            note: "",
+        };
+        let failed = empty(&t);
+        assert!(
+            matches!(failed.as_slice(), [Error::Protected { .. }]),
+            "{failed:?}"
+        );
+        assert!(root.join("keep").exists());
     }
 }

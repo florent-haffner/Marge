@@ -260,6 +260,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn paths_round_trip_through_the_tree() {
+        use crate::scan::{ScanOptions, scan};
+        let dir = crate::util::test_dir();
+        std::fs::create_dir_all(dir.path().join("a/b")).expect("mkdir");
+        std::fs::write(dir.path().join("a/b/f.txt"), b"hello").expect("write");
+        let tree = scan(dir.path(), &ScanOptions::default(), Default::default()).expect("scan");
+        let file = dir.path().join("a/b/f.txt");
+        let id = tree.find(&file).expect("found");
+        assert_eq!(tree.path(id), file);
+        assert_eq!(tree.node(id).name.as_ref(), "f.txt");
+        let chain: Vec<&str> = tree
+            .ancestry(id)
+            .iter()
+            .map(|&n| tree.node(n).name.as_ref())
+            .collect();
+        assert_eq!(chain.len(), 4, "root, a, b, f.txt: {chain:?}");
+        assert_eq!(tree.files_under(ROOT), [id]);
+        assert!(tree.find(&dir.path().join("a/nope")).is_none());
+        assert!(tree.find(Path::new("/ailleurs")).is_none());
+    }
+
+    #[test]
     fn extensions() {
         assert_eq!(extension_of("movie.MKV").as_deref(), Some("mkv"));
         assert_eq!(extension_of(".bashrc"), None);
