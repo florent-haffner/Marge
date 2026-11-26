@@ -17,7 +17,7 @@ use trash::PendingTrash;
 use crate::ui::views::FileFilter;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -35,6 +35,10 @@ use crate::scan::{Progress, ScanOptions};
 use crate::stats::Stats;
 use crate::suggest::{self, Suggestion};
 use crate::util;
+use crate::volume::{self, Space};
+
+/// How long a volume capacity is reused before being queried again.
+const VOLUME_TTL: Duration = Duration::from_secs(5);
 
 /// Space left for the macOS traffic lights when the content runs under the
 /// transparent title bar.
@@ -127,6 +131,8 @@ pub struct StrataApp {
     pub theme_pref: ThemePreference,
     pub opts: ScanOptions,
     pub places: Vec<Place>,
+    /// Recent volume capacities by path, refreshed every few seconds.
+    volumes: HashMap<PathBuf, (Instant, Option<Space>)>,
     mailbox: Mailbox,
     rx: crossbeam_channel::Receiver<Msg>,
     pub error: Option<strata::Error>,
@@ -203,6 +209,7 @@ impl StrataApp {
             theme_pref,
             opts: ScanOptions::default(),
             places: places::discover(),
+            volumes: HashMap::new(),
             mailbox,
             rx,
             error: None,
@@ -304,6 +311,20 @@ impl StrataApp {
         if matches!(self.phase, Phase::Home) && self.tree.is_some() {
             self.phase = Phase::Ready;
         }
+    }
+
+    /// Capacity of the volume holding `path`, queried again after
+    /// [`VOLUME_TTL`] so that freed space shows up without a rescan.
+    pub fn volume(&mut self, path: &Path) -> Option<Space> {
+        if let Some((at, space)) = self.volumes.get(path)
+            && at.elapsed() < VOLUME_TTL
+        {
+            return *space;
+        }
+        let space = volume::space(path);
+        self.volumes
+            .insert(path.to_path_buf(), (Instant::now(), space));
+        space
     }
 
     pub fn toast(&mut self, msg: impl Into<String>, ok: bool) {

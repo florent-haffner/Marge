@@ -56,6 +56,12 @@ impl StrataApp {
                     ui.checkbox(&mut self.opts.same_filesystem, "Rester sur le même volume");
                 }
             });
+            if let Some(space) = places::home().and_then(|h| self.volume(&h)) {
+                ui.add_space(22.0);
+                ui.allocate_ui(vec2(ui.available_width().min(460.0), 0.0), |ui| {
+                    widgets::volume_card(ui, &space, None);
+                });
+            }
         });
     }
 

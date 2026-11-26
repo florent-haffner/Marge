@@ -2,7 +2,9 @@
 //!
 //! The scan walks the target directory with rayon (one task per directory
 //! entry), never follows symbolic links, and reports live progress through
-//! atomics so the UI can display it without locking.
+//! atomics so the UI can display it without locking. File sizes are the
+//! space really taken on disk (see [`crate::fs::disk_usage`]), each hard
+//! linked file counted once.
 
 use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
@@ -12,6 +14,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use rayon::prelude::*;
 
+use crate::fs::HardLinks;
 use crate::model::{Category, Node, NodeId, Tree, extension_of};
 use crate::{Error, Result};
 
@@ -71,6 +74,7 @@ struct Ctx<'a> {
     progress: &'a Progress,
     opts: &'a ScanOptions,
     root: &'a Path,
+    links: HardLinks,
     #[cfg_attr(not(unix), allow(dead_code))]
     root_dev: Option<u64>,
 }
@@ -160,7 +164,11 @@ fn scan_dir(path: &Path, ctx: &Ctx<'_>) -> Vec<RawNode> {
                     children,
                 })
             } else {
-                let size = md.len();
+                // Disk usage, not the apparent length: a sparse VM disk
+                // would otherwise outweigh the whole drive. Of several hard
+                // links to one file, whichever the walk meets first carries
+                // the size.
+                let size = ctx.links.size(&md);
                 ctx.progress.files.fetch_add(1, Ordering::Relaxed);
                 ctx.progress.bytes.fetch_add(size, Ordering::Relaxed);
                 Some(RawNode {
@@ -239,6 +247,7 @@ pub fn scan(root: &Path, opts: &ScanOptions, progress: Arc<Progress>) -> Result<
         progress: &progress,
         opts,
         root: &root,
+        links: HardLinks::default(),
         root_dev: device_of(&md),
     };
     let children = pool.install(|| scan_dir(&root, &ctx));
@@ -317,6 +326,37 @@ mod tests {
         let video = tree.find(&tree.root_path.join("a/b/big.mp4")).unwrap();
         assert_eq!(tree.node(video).category, Category::Video);
         assert!(tree.path(video).ends_with("a/b/big.mp4"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sparse_files_count_their_allocated_blocks() {
+        let dir = crate::util::test_dir();
+        let root = dir.path();
+        // 64 GiB announced, 4 KiB written: a VM disk image in miniature.
+        let mut f = fs::File::create(root.join("disk.raw")).unwrap();
+        std::io::Write::write_all(&mut f, &[1u8; 4096]).unwrap();
+        f.set_len(64 << 30).unwrap();
+        fs::write(root.join("real.bin"), vec![7u8; 8192]).unwrap();
+
+        let tree = scan(root, &ScanOptions::default(), Arc::default()).unwrap();
+        assert!(tree.root().size < 1 << 20, "size: {}", tree.root().size);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn hard_links_are_counted_once() {
+        let dir = crate::util::test_dir();
+        let root = dir.path();
+        fs::create_dir_all(root.join("blobs")).unwrap();
+        fs::create_dir_all(root.join("bundles")).unwrap();
+        fs::write(root.join("blobs/model"), vec![3u8; 10_000]).unwrap();
+        fs::hard_link(root.join("blobs/model"), root.join("bundles/model.gguf")).unwrap();
+
+        let tree = scan(root, &ScanOptions::default(), Arc::default()).unwrap();
+        assert_eq!(tree.root().size, 10_000);
+        assert_eq!(tree.root().files, 2);
+        assert_eq!(crate::fs::dir_size(root), Some((10_000, 2)));
     }
 
     #[test]

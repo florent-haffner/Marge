@@ -4,7 +4,8 @@
 //! - [`stats`] summarizes a subtree, [`suggest`] proposes optimisations;
 //! - [`cleanup`] empties caches and the trash, [`apps`] uninstalls applications;
 //! - [`safety`] decides what may ever be deleted, [`fs`] is the only path to the trash;
-//! - [`places`] lists quick locations, [`util`] formats sizes and dates;
+//! - [`places`] lists quick locations, [`volume`] measures their capacity,
+//!   [`util`] formats sizes and dates;
 //! - [`error`] is the error type shared by all of them.
 //!
 //! The graphical interface lives in the `Strata` binary (`src/ui`).
@@ -22,5 +23,6 @@ pub mod scan;
 pub mod stats;
 pub mod suggest;
 pub mod util;
+pub mod volume;
 
 pub use error::{Error, Result};

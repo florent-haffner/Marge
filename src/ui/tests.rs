@@ -69,6 +69,8 @@ fn scans_then_navigates_with_the_sidebar() {
     assert_eq!(tree.root().files, 4);
     h.get_by_label("Taille totale");
     h.get_by_label("Répartition par type");
+    h.get_by_label("Espace disque");
+    h.get_by_label("Ce dossier · 5,2\u{a0}Mo");
 
     h.get_by_label("Explorateur").click();
     h.run_steps(3);
@@ -142,6 +144,7 @@ fn unreadable_target_shows_the_error_on_the_welcome_screen() {
 
     assert!(matches!(h.state().phase, Phase::Home));
     h.get_by_label("Où passe ton espace disque ?");
+    h.get_by_label("Espace disque");
     assert!(h.state().error.as_ref().is_some_and(|e| e.path().is_some()));
 }
 

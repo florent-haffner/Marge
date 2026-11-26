@@ -1,10 +1,12 @@
-//! Charts: horizontal bars, donut and legend.
+//! Charts: horizontal bars, donut, legend and volume capacity.
 
-use egui::{Align2, Color32, CornerRadius, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
+use egui::{Align2, Color32, CornerRadius, Margin, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 
-use crate::ui::fonts::{Weight, font, text};
-use crate::ui::theme::palette;
+use super::{card, icon_badge};
+use crate::ui::fonts::{Weight, font, icon as ph, text};
+use crate::ui::theme::{Palette, palette};
 use crate::util;
+use crate::volume::Space;
 
 // Charts
 
@@ -182,4 +184,164 @@ pub fn legend(ui: &mut Ui, items: &[(String, Color32)]) {
             });
         }
     });
+}
+
+/// One share of a volume: label, bytes, color.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Share {
+    pub label: &'static str,
+    pub value: u64,
+    pub color: Color32,
+}
+
+/// Shares of a volume, in bar order: the scanned folder when given (never
+/// more than the used space), the rest of the used space, then the free space.
+pub fn volume_shares(space: &Space, folder: Option<u64>, p: &Palette) -> Vec<Share> {
+    let used = space.used();
+    let mut out = Vec::with_capacity(3);
+    match folder {
+        Some(f) => {
+            let f = f.min(used);
+            out.push(Share {
+                label: "Ce dossier",
+                value: f,
+                color: p.accent,
+            });
+            out.push(Share {
+                label: "Reste du disque",
+                value: used - f,
+                color: p.muted.gamma_multiply(0.55),
+            });
+        }
+        None => out.push(Share {
+            label: "Utilisé",
+            value: used,
+            color: p.accent,
+        }),
+    }
+    out.push(Share {
+        label: "Libre",
+        value: space.available,
+        color: p.good.gamma_multiply(0.45),
+    });
+    out
+}
+
+/// Card comparing used and free space of a volume, with the scanned folder's
+/// share when `folder` is given.
+pub fn volume_card(ui: &mut Ui, space: &Space, folder: Option<u64>) {
+    let p = palette(ui.ctx());
+    let tight = space.used_ratio() > 0.9;
+    card(ui).inner_margin(Margin::same(16)).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.horizontal(|ui| {
+            icon_badge(
+                ui,
+                ph::HARD_DRIVES,
+                if tight { p.warn } else { p.accent },
+                28.0,
+            );
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(text("Espace disque", 12.0, Weight::Medium).color(p.muted));
+                ui.label(
+                    text(
+                        format!(
+                            "{} libres sur {}",
+                            util::size(space.available),
+                            util::size(space.total)
+                        ),
+                        17.0,
+                        Weight::Semibold,
+                    )
+                    .color(if tight { p.warn } else { p.text }),
+                );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    text(
+                        format!("{:.0} % utilisés", space.used_ratio() * 100.0),
+                        12.0,
+                        Weight::Medium,
+                    )
+                    .color(p.muted),
+                );
+            });
+        });
+        ui.add_space(10.0);
+        let shares = volume_shares(space, folder, &p);
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 10.0), Sense::hover());
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, CornerRadius::same(5), p.border);
+        let total = space.total.max(1) as f32;
+        let mut x = rect.left();
+        for s in &shares {
+            let w = rect.width() * s.value as f32 / total;
+            let seg = Rect::from_min_max(
+                pos2(x, rect.top()),
+                pos2((x + w).min(rect.right()), rect.bottom()),
+            );
+            painter.rect_filled(seg, CornerRadius::ZERO, s.color);
+            x += w;
+        }
+        resp.on_hover_text(
+            shares
+                .iter()
+                .map(|s| format!("{} : {}", s.label, util::size(s.value)))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        );
+        ui.add_space(8.0);
+        legend(
+            ui,
+            &shares
+                .iter()
+                .map(|s| (format!("{} · {}", s.label, util::size(s.value)), s.color))
+                .collect::<Vec<_>>(),
+        );
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::theme::LIGHT;
+
+    fn values(shares: &[Share]) -> Vec<(&'static str, u64)> {
+        shares.iter().map(|s| (s.label, s.value)).collect()
+    }
+
+    #[test]
+    fn volume_shares_split_used_and_free() {
+        let space = Space {
+            total: 1000,
+            available: 400,
+        };
+        assert_eq!(
+            values(&volume_shares(&space, None, &LIGHT)),
+            [("Utilisé", 600), ("Libre", 400)]
+        );
+        assert_eq!(
+            values(&volume_shares(&space, Some(250), &LIGHT)),
+            [
+                ("Ce dossier", 250),
+                ("Reste du disque", 350),
+                ("Libre", 400)
+            ]
+        );
+    }
+
+    #[test]
+    fn folder_share_never_exceeds_used_space() {
+        let space = Space {
+            total: 1000,
+            available: 900,
+        };
+        let shares = volume_shares(&space, Some(5000), &LIGHT);
+        assert_eq!(
+            values(&shares),
+            [("Ce dossier", 100), ("Reste du disque", 0), ("Libre", 900)]
+        );
+        assert_eq!(shares.iter().map(|s| s.value).sum::<u64>(), space.total);
+    }
 }

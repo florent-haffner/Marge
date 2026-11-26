@@ -1,15 +1,67 @@
 //! File system helpers shared by the scanner, the cleaners and the UI:
 //! directory sizes, moving to the trash, revealing and opening files.
 
-use std::fs;
+use std::collections::HashSet;
+use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use crate::Error;
 
-/// Size and file count of a directory tree (symlinks not followed).
-/// Returns `None` when the root cannot be read.
+/// Bytes a file really takes on disk.
+///
+/// The apparent length overstates sparse files: a virtual machine disk such as
+/// Docker's `Docker.raw` announces 1.8 TB while only its 50 GB written are
+/// stored. The allocated blocks tell the truth there; taking the smaller of
+/// the two keeps small files at their exact length rather than a whole block.
+/// No allocated block at all is not trusted (some network file systems never
+/// report them): the length is kept. Windows reports no allocation through
+/// `std`, so the length is used there.
+pub fn disk_usage(md: &Metadata) -> u64 {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let allocated = md.blocks().saturating_mul(512);
+        if allocated > 0 {
+            return md.len().min(allocated);
+        }
+    }
+    md.len()
+}
+
+/// Files with several hard links already counted, so that data reachable
+/// through several paths is counted once (Docker's model store links every
+/// blob twice, for instance). Thread-safe: the scanner shares one set.
+#[derive(Debug, Default)]
+pub struct HardLinks(Mutex<HashSet<(u64, u64)>>);
+
+impl HardLinks {
+    /// Size to count for this file: its [`disk_usage`] the first time its data
+    /// is met, 0 for every other link to it.
+    pub fn size(&self, md: &Metadata) -> u64 {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if md.nlink() > 1 {
+                let first = self
+                    .0
+                    .lock()
+                    .map(|mut seen| seen.insert((md.dev(), md.ino())))
+                    .unwrap_or(true);
+                if !first {
+                    return 0;
+                }
+            }
+        }
+        disk_usage(md)
+    }
+}
+
+/// Disk usage and file count of a directory tree (symlinks not followed,
+/// hard links counted once). Returns `None` when the root cannot be read.
 pub fn dir_size(path: &Path) -> Option<(u64, u64)> {
     let rd = fs::read_dir(path).ok()?;
+    let links = HardLinks::default();
     let (mut size, mut files) = (0u64, 0u64);
     let mut stack: Vec<fs::ReadDir> = vec![rd];
     while let Some(rd) = stack.last_mut() {
@@ -24,7 +76,7 @@ pub fn dir_size(path: &Path) -> Option<(u64, u64)> {
                         stack.push(sub);
                     }
                 } else if md.is_file() {
-                    size += md.len();
+                    size += links.size(&md);
                     files += 1;
                 }
             }

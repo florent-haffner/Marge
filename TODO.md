@@ -41,7 +41,12 @@
 
 ## Analyse
 
-- [ ] Taille allouée sur disque en plus de la taille apparente ; dédoublonnage des liens physiques.
+- [x] Espace réellement occupé (blocs alloués des fichiers creux) et liens physiques comptés une fois (Unix).
+- [ ] Espace occupé sous Windows (`GetCompressedFileSizeW`, aujourd'hui taille apparente).
+- [ ] Afficher la taille apparente à côté de l'espace occupé quand elles diffèrent beaucoup (fichiers creux).
+- [ ] Fichiers iCloud évincés (« dataless ») : 0 octet local, aujourd'hui comptés à leur taille apparente.
+- [ ] Espace libre de chaque disque et partage de la barre latérale sur l'accueil, mesuré en tâche de fond
+      (un partage réseau injoignable ne doit pas figer l'interface).
 - [ ] Empreinte complète (BLAKE3) optionnelle pour confirmer les doublons avant suppression.
 - [ ] Cache de scan pour réouvrir instantanément le dernier résultat et comparer deux analyses (ce qui a grossi).
 - [ ] Exclusions configurables (motifs, dossiers) et préférences persistantes (thème, dernier dossier).

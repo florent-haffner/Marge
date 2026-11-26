@@ -14,7 +14,7 @@ use crate::ui::icons;
 use crate::ui::theme::{Palette, category_color, palette, series_color, severity_color};
 use crate::ui::widgets::{
     BarRow, ValueRow, bar_list, caption, card, donut, grid, section_title, skeleton, stat_card,
-    value_row,
+    value_row, volume_card,
 };
 use crate::util;
 
@@ -118,6 +118,7 @@ impl StrataApp {
         let Some(stats) = self.stats().cloned() else {
             return;
         };
+        let volume = self.volume(&tree.path(self.focus));
         let p = palette(ui.ctx());
         let recoverable =
             (!self.analyzing).then(|| self.suggestions.iter().map(|s| s.savings).sum());
@@ -129,6 +130,10 @@ impl StrataApp {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.add_space(4.0);
+                if let Some(space) = &volume {
+                    volume_card(ui, space, Some(stats.total_size));
+                    ui.add_space(12.0);
+                }
                 let figures = key_figures(&stats, recoverable, &p);
                 grid(ui, figures.len(), 200.0, 5, |ui, i| {
                     let f = &figures[i];

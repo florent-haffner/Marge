@@ -6,7 +6,7 @@ mod ui;
 
 // The core lives in the `strata` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
-use strata::{apps, cleanup, fs, model, places, safety, scan, stats, suggest, util};
+use strata::{apps, cleanup, fs, model, places, safety, scan, stats, suggest, util, volume};
 
 use std::path::PathBuf;
 

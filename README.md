@@ -17,6 +17,8 @@ oubliés, caches régénérables…
 
 - **Analyse parallèle** (rayon) d'un dossier local ou réseau (SMB, NFS, AFP, SSHFS… repérés automatiquement),
   sans suivre les liens symboliques ; progression en direct et annulation.
+- **Espace disque** du volume, sur l'accueil et en tête de la vue d'ensemble : utilisé, libre, total, et la
+  part du dossier analysé.
 - **Vue d'ensemble** de l'emplacement ciblé : taille, nombre de fichiers, âge médian pondéré par la taille,
   part de données dormantes, répartition par type (anneau), âge des données, distribution des tailles,
   extensions et dossiers les plus lourds. Tout se recalcule quand on descend dans l'arborescence.
@@ -155,16 +157,20 @@ Le dépôt contient une bibliothèque (`strata`, le cœur, sans interface) et l'
 | `src/cleanup.rs`          | corbeille et caches connus (navigateurs, outils de développement)     |
 | `src/apps/`               | applications installées : un module par plateforme, désinstallation   |
 | `src/safety.rs`           | chemins protégés, vérifiés avant toute suppression                    |
-| `src/fs.rs`               | taille d'un dossier, révéler, ouvrir, seule fonction de mise à la corbeille |
+| `src/fs.rs`               | espace occupé (fichiers creux, liens physiques), révéler, ouvrir, seule fonction de mise à la corbeille |
 | `src/places.rs`           | emplacements rapides, volumes et montages réseau                      |
+| `src/volume.rs`           | capacité d'un volume : total, utilisé, libre                          |
 | `src/util.rs`             | formatage des tailles, nombres, âges et dates                         |
 | `src/ui/app/`             | état de l'application et fenêtre : tâches de fond, barre latérale, barre du haut, écrans, dialogues, raccourcis |
 | `src/ui/views/`           | une vue par fichier : vue d'ensemble, explorateur, fichiers, suggestions, nettoyage, applications |
 | `src/ui/widgets/`         | widgets par famille : mise en page, boutons, graphiques, treemap, dialogues |
 | `src/ui/fonts.rs`, `icons.rs`, `theme.rs`, `png.rs` | police système, icônes, palettes, écriture PNG |
 
-Les tailles affichées sont les tailles apparentes (un fichier creux ou des liens physiques peuvent donc compter
-plus que l'espace réellement occupé). Sur les volumes montés en `noatime` et sur beaucoup de partages réseau,
+Les tailles affichées sont l'espace réellement occupé sur le disque : un fichier creux (le disque virtuel
+`Docker.raw`, qui annonce 1,8 To pour quelques dizaines de Go écrits) compte ses blocs alloués, et un fichier
+à plusieurs liens physiques n'est compté qu'une fois. Sous Windows, c'est encore la taille apparente. Les clones
+APFS (copies qui partagent leurs blocs) restent comptés à chaque copie. L'espace libre est celui que le système
+annonce : sur macOS, il n'inclut pas l'espace « purgeable » que le Finder ajoute. Sur les volumes montés en `noatime` et sur beaucoup de partages réseau,
 la date de dernière ouverture n'est pas fiable : les suggestions retiennent toujours la plus récente des deux
 dates.
 
