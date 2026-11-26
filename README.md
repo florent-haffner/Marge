@@ -95,20 +95,27 @@ requête anonyme pour vérifier les mises à jour : voir [docs/confidentialite.m
 
 ## Téléchargement
 
-**macOS** (Apple Silicon et Intel, macOS 11+) : télécharge `Relief-<version>-macos-universal.dmg` depuis les
-[releases](https://github.com/florent-haffner/Relief/releases), ouvre-le et glisse Relief dans Applications.
-L'application n'est pas encore signée par un compte développeur Apple : au premier lancement, clic droit ›
-**Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Relief.app`.
+Dernière version : **[0.1.0](https://github.com/florent-haffner/Relief/releases/tag/v0.1.0)**
+([toutes les versions](https://github.com/florent-haffner/Relief/releases)).
 
-**Linux** (x86_64 et ARM64) : `Relief-<version>-linux-<arch>.AppImage`, à rendre exécutable
-(`chmod +x`) puis à lancer ; ou l'archive `.tar.gz` qui contient le binaire seul. Il faut GTK 3 sur le système
-(présent sur les bureaux GNOME, KDE, Xfce…).
+| Système                                 | Fichier                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| macOS 11+ (Apple Silicon et Intel)      | [Relief-0.1.0-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-macos-universal.dmg)                    |
+| Windows (x86_64)                        | [Relief-0.1.0-windows-x86_64.zip](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-windows-x86_64.zip)                      |
+| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-x86_64-unknown-linux-gnu.tar.gz)   |
+| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
 
-**Windows** (x86_64) : décompresse `Relief-<version>-windows-x86_64.zip` et lance `Relief.exe`. Le binaire
-n'est pas encore signé : SmartScreen avertit au premier lancement (› **Informations complémentaires** ›
-**Exécuter quand même**).
+**macOS** : ouvre le `.dmg` et glisse Relief dans Applications. L'application n'est pas encore signée par un
+compte développeur Apple : au premier lancement, clic droit › **Ouvrir**, ou
+`xattr -dr com.apple.quarantine /Applications/Relief.app`.
 
-Chaque fichier est accompagné de son empreinte SHA-256 (`.sha256`).
+**Linux** : rends l'AppImage exécutable (`chmod +x Relief-*.AppImage`) puis lance-la ; l'archive `.tar.gz`
+contient le binaire seul. Il faut GTK 3 sur le système (présent sur les bureaux GNOME, KDE, Xfce…).
+
+**Windows** : décompresse le `.zip` et lance `Relief.exe`. Le binaire n'est pas encore signé : SmartScreen
+avertit au premier lancement (› **Informations complémentaires** › **Exécuter quand même**).
+
+Chaque fichier est accompagné de son empreinte SHA-256 (`.sha256`, sur la page de la version).
 
 ## Compiler depuis les sources
 

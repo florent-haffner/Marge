@@ -10,6 +10,8 @@
      Linux (x86_64 et ARM64), le `.zip` pour Windows.
 
    On peut aussi le relancer à la main sur un tag existant (« Run workflow »).
+4. Une fois les fichiers en ligne, remplacer l'ancienne version par la nouvelle dans les liens de la section
+   « Téléchargement » du [README](../README.md) (les noms de fichiers contiennent la version).
 
 Dès que la release est publiée, les copies de Relief déjà installées l'annoncent au lancement suivant
 (voir [Confidentialité](confidentialite.md)).
