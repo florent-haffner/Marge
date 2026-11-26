@@ -1,56 +1,58 @@
 # Distribution
 
-## Publier une version
+## Publishing a version
 
-1. Monter `version` dans `Cargo.toml` et committer.
-2. Créer et pousser le tag correspondant : `git tag v0.2.0 && git push origin v0.2.0`.
-3. Le workflow [`release.yml`](../.github/workflows/release.yml) :
-   - vérifie que le tag correspond à la version et crée la release GitHub du tag ;
-   - y dépose, avec leurs empreintes SHA-256 : le `.dmg` universel pour macOS, l'AppImage et le `.tar.gz` pour
-     Linux (x86_64 et ARM64), le `.zip` pour Windows.
+1. Bump `version` in `Cargo.toml` and commit.
+2. Create and push the matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. The [`release.yml`](../.github/workflows/release.yml) workflow:
+   - checks that the tag matches the version and creates the tag's GitHub release;
+   - uploads to it, with their SHA-256 checksums: the universal `.dmg` for macOS, the AppImage and `.tar.gz` for
+     Linux (x86_64 and ARM64), the `.zip` for Windows.
 
-   On peut aussi le relancer à la main sur un tag existant (« Run workflow »).
-4. Une fois les fichiers en ligne, remplacer l'ancienne version par la nouvelle dans les liens de la section
-   « Téléchargement » du [README](../README.md) (les noms de fichiers contiennent la version).
+   It can also be started by hand on an existing tag (« Run workflow »).
+4. Once the files are online, replace the old version with the new one in the links of the README's
+   « Download » section, including the macOS terminal commands (file and volume names contain the version).
 
-Dès que la release est publiée, les copies de Relief déjà installées l'annoncent au lancement suivant
-(voir [Confidentialité](confidentialite.md)).
+As soon as the release is published, installed copies of Relief announce it at their next launch (see
+[Privacy](privacy.md)).
 
-Le workflow [`ci.yml`](../.github/workflows/ci.yml) lance formatage, clippy et tests sur les trois plateformes à
-chaque push sur `master` et à chaque pull request.
+The [`ci.yml`](../.github/workflows/ci.yml) workflow runs formatting, clippy and tests on all three platforms on
+every push to `master` and every pull request.
 
-## Paquets
+## Packages
 
-| Plateforme | Cible Make            | Fichier                                         | Remarques                             |
+| Platform   | Make target           | File                                            | Notes                                 |
 |------------|-----------------------|-------------------------------------------------|---------------------------------------|
 | macOS      | `make dmg UNIVERSAL=1`| `Relief-<version>-macos-universal.dmg`          | Apple Silicon + Intel, macOS 11+      |
-| Linux      | `make appimage`       | `Relief-<version>-linux-<arch>.AppImage`        | `appimagetool` requis ; GTK 3 pris sur le système |
-| Linux      | `make dist`           | `Relief-<version>-<triplet>.tar.gz`             | binaire seul                          |
-| Windows    | (workflow)            | `Relief-<version>-windows-x86_64.zip`           | icône intégrée par `build.rs`         |
+| Linux      | `make appimage`       | `Relief-<version>-linux-<arch>.AppImage`        | needs `appimagetool`; GTK 3 taken from the system |
+| Linux      | `make dist`           | `Relief-<version>-<triplet>.tar.gz`             | bare binary                           |
+| Windows    | (workflow)            | `Relief-<version>-windows-x86_64.zip`           | icon embedded by `build.rs`           |
 
-Les icônes Windows (`packaging/windows/Relief.ico`) et Linux (`packaging/linux/relief.png`) sont dérivées de
-l'icône dessinée par l'application : `make icons` les régénère.
+The application icon is drawn in code (`src/ui/icons.rs`), with a simpler drawing for small sizes. The Windows
+(`packaging/windows/Relief.ico`) and Linux (`packaging/linux/relief.png`) icons are derived from it:
+`make icons` regenerates them, and `make app-macos` builds `Relief.icns` from it.
 
-## Signature macOS
+## macOS signing
 
-Sans secrets, l'application est signée ad hoc : Gatekeeper la bloque au premier lancement, et depuis
-macOS 15 il faut passer par Réglages Système › Confidentialité et sécurité › Ouvrir quand même (le clic
-droit › Ouvrir ne suffit plus). Pour la signer avec un compte Apple Developer (99 $/an) et la notariser, il
-suffit d'ajouter ces secrets au dépôt (Settings › Secrets and variables › Actions) :
+Without secrets, the application is signed ad hoc: Gatekeeper blocks it on first launch, and since macOS 15 the
+user has to go through System Settings › Privacy & Security › Open Anyway, or run
+`xattr -dr com.apple.quarantine /Applications/Relief.app` (right-click › Open is no longer enough). To sign it
+with an Apple Developer account ($99/year) and notarize it, add these secrets to the repository (Settings ›
+Secrets and variables › Actions):
 
-| Secret                       | Contenu                                                              |
+| Secret                       | Contents                                                             |
 |------------------------------|----------------------------------------------------------------------|
-| `MACOS_CERTIFICATE`          | certificat « Developer ID Application » exporté en `.p12`, en base64 |
-| `MACOS_CERTIFICATE_PASSWORD` | mot de passe du `.p12`                                               |
-| `MACOS_SIGN_IDENTITY`        | nom de l'identité, ex. `Developer ID Application: Nom (TEAMID)`      |
-| `NOTARY_KEY_P8`              | clé API App Store Connect (contenu du fichier `.p8`)                 |
-| `NOTARY_KEY_ID`              | identifiant de la clé                                                |
-| `NOTARY_ISSUER`              | identifiant de l'émetteur (Issuer ID)                                |
+| `MACOS_CERTIFICATE`          | "Developer ID Application" certificate exported as `.p12`, in base64 |
+| `MACOS_CERTIFICATE_PASSWORD` | password of the `.p12`                                               |
+| `MACOS_SIGN_IDENTITY`        | identity name, e.g. `Developer ID Application: Name (TEAMID)`        |
+| `NOTARY_KEY_P8`              | App Store Connect API key (contents of the `.p8` file)               |
+| `NOTARY_KEY_ID`              | key identifier                                                       |
+| `NOTARY_ISSUER`              | issuer identifier (Issuer ID)                                        |
 
-En local : `make dmg UNIVERSAL=1 SIGN_IDENTITY="Developer ID Application: …"` puis
-`make notarize UNIVERSAL=1 NOTARY_KEY=clé.p8 NOTARY_KEY_ID=… NOTARY_ISSUER=…`.
+Locally: `make dmg UNIVERSAL=1 SIGN_IDENTITY="Developer ID Application: …"` then
+`make notarize UNIVERSAL=1 NOTARY_KEY=key.p8 NOTARY_KEY_ID=… NOTARY_ISSUER=…`.
 
-## Signature Windows
+## Windows signing
 
-Pas encore : SmartScreen avertit au premier lancement. Pistes notées dans le TODO : SignPath Foundation (gratuit
-pour l'open source, sur candidature) ou Azure Trusted Signing.
+Not yet: SmartScreen warns on first launch. Options noted in the TODO: SignPath Foundation (free for open
+source, on application) or Azure Trusted Signing.

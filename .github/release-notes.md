@@ -1,22 +1,25 @@
 ## Installation
 
-**macOS** (Apple Silicon et Intel, macOS 11 ou plus récent)
+**macOS** (Apple Silicon and Intel, macOS 11 or later)
 
-1. Télécharge `Relief-<version>-macos-universal.dmg`, ouvre l'image disque et glisse **Relief** dans
+1. Download `Relief-<version>-macos-universal.dmg`, open the disk image and drag **Relief** into
    **Applications**.
-2. L'application n'est pas encore notarisée par Apple : au premier lancement, macOS affiche « Élément
-   « Relief » non ouvert ». Clique sur **Terminé** (pas sur « Placer dans la corbeille »), puis ouvre
-   **Réglages Système › Confidentialité et sécurité** et clique sur **Ouvrir quand même** dans la section
-   Sécurité ; ou, dans un terminal : `xattr -dr com.apple.quarantine /Applications/Relief.app`.
-   Sur macOS 14 et avant, un clic droit sur Relief › **Ouvrir** suffit aussi.
+2. The application is not notarized by Apple yet: on first launch, macOS says "Relief" Not Opened. Click
+   **Done** (not "Move to Trash"), then remove the quarantine flag in a terminal:
 
-**Linux** (x86_64 et ARM64) : télécharge `Relief-<version>-linux-<arch>.AppImage`, puis
-`chmod +x Relief-*.AppImage` et lance-le. GTK 3 doit être installé (c'est le cas sur les bureaux courants).
-L'archive `.tar.gz` contient le binaire seul.
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Relief.app
+   ```
 
-**Windows** (x86_64) : décompresse `Relief-<version>-windows-x86_64.zip` et lance `Relief.exe`. Le binaire n'est
-pas encore signé : SmartScreen avertit au premier lancement (› **Informations complémentaires** › **Exécuter
-quand même**).
+   Or open **System Settings › Privacy & Security** and click **Open Anyway** in the Security section. On
+   macOS 14 and earlier, right-click Relief › **Open** also works.
 
-Pour une analyse fine des vidéos, installe aussi ffmpeg (`brew install ffmpeg`, `sudo apt install ffmpeg`,
-`winget install ffmpeg`). Chaque fichier est accompagné de son empreinte SHA-256.
+**Linux** (x86_64 and ARM64): download `Relief-<version>-linux-<arch>.AppImage`, then
+`chmod +x Relief-*.AppImage` and run it. GTK 3 must be installed (it is on common desktops). The `.tar.gz`
+archive holds the bare binary.
+
+**Windows** (x86_64): unzip `Relief-<version>-windows-x86_64.zip` and run `Relief.exe`. The binary is not signed
+yet: SmartScreen warns on first launch (› **More info** › **Run anyway**).
+
+For detailed video analysis, also install ffmpeg (`brew install ffmpeg`, `sudo apt install ffmpeg`,
+`winget install ffmpeg`). Every file comes with its SHA-256 checksum. The interface is in French for now.

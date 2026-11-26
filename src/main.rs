@@ -55,7 +55,7 @@ fn main() -> eframe::Result {
             "--ask-clean" => ask_clean = true,
             // Screenshots of the end of a video batch (docs).
             "--demo-batch-report" => demo_report = true,
-            // Checks the crash report end to end (docs/developpement.md).
+            // Checks the crash report end to end (docs/development.md).
             "--crash-test" => {
                 crash::note("--crash-test");
                 panic!("plantage d'essai demandé par --crash-test");

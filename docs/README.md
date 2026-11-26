@@ -1,17 +1,17 @@
-# Documentation de Relief
+# Relief documentation
 
-Le [README](../README.md) présente Relief, son installation et son usage. Ces pages vont plus loin :
+The [README](../README.md) introduces Relief, how to install it and how to use it. These pages go further:
 
-| Page                                    | Pour qui            | Contenu                                                               |
-|-----------------------------------------|---------------------|-----------------------------------------------------------------------|
-| [Garde-fous](garde-fous.md)             | utilisateurs        | ce que Relief ne touchera jamais, et comment c'est garanti            |
-| [Mesures et suggestions](mesures.md)    | utilisateurs        | comment les tailles sont comptées, d'où viennent les suggestions      |
-| [Confidentialité](confidentialite.md)   | utilisateurs        | ce qui sort de la machine (presque rien)                              |
-| [Architecture](architecture.md)         | contributeurs       | bibliothèque et interface, modules, flux de données, règles de code   |
-| [Développement](developpement.md)       | contributeurs       | compiler, tester, règles Git du dépôt                                 |
-| [Distribution](distribution.md)         | mainteneurs         | publier une version, CI, signature macOS, paquets Linux et Windows    |
+| Page                                       | For             | Contents                                                              |
+|--------------------------------------------|-----------------|-----------------------------------------------------------------------|
+| [Safeguards](safeguards.md)                | users           | what Relief will never touch, and how that is guaranteed              |
+| [Measurements and suggestions](measurements.md) | users      | how sizes are counted, where suggestions come from                    |
+| [Privacy](privacy.md)                      | users           | what leaves the machine (almost nothing)                              |
+| [Architecture](architecture.md)            | contributors    | library and interface, modules, data flow, code rules                 |
+| [Development](development.md)              | contributors    | building, testing, the repository's Git rules                         |
+| [Distribution](distribution.md)            | maintainers     | publishing a version, CI, macOS signing, Linux and Windows packages   |
 
-Les captures d'écran du README sont dans [`screenshots/`](screenshots) ; elles se régénèrent avec
-`Relief DOSSIER --view VUE --theme light|dark --screenshot FICHIER.png`.
+The README screenshots live in [`screenshots/`](screenshots); regenerate them with
+`Relief FOLDER --view VIEW --theme light|dark --screenshot FILE.png`.
 
-La suite prévue est dans [TODO.md](../TODO.md).
+The roadmap is in [TODO.md](../TODO.md) (in French).

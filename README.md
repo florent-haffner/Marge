@@ -1,137 +1,157 @@
 # Relief
 
-**Où passe ton espace disque ?** Relief est un analyseur de stockage rapide pour macOS, Linux et Windows, écrit en
-Rust. Il dresse la carte d'un dossier, d'un disque ou d'un partage réseau monté, en tire des statistiques
-lisibles et propose des optimisations concrètes : vidéos à recompresser avec ffmpeg, doublons, gros fichiers
-oubliés, caches régénérables…
+**Where did your disk space go?** Relief is a fast storage analyzer for macOS, Linux and Windows, written in
+Rust. It maps a folder, a disk or a mounted network share, turns it into readable statistics and suggests
+concrete savings: videos to re-encode with ffmpeg, duplicates, forgotten large files, caches that rebuild
+themselves…
 
-![Vue d'ensemble, thème sombre](docs/screenshots/overview-dark.png)
+The interface is in French for now; this documentation quotes its labels as they appear on screen.
 
-| Explorateur (treemap)                                 | Suggestions                                                 |
+![Overview, dark theme](docs/screenshots/overview-dark.png)
+
+| Explorer (treemap)                                    | Suggestions                                                 |
 |-------------------------------------------------------|-------------------------------------------------------------|
-| ![Explorateur](docs/screenshots/explorer-light.png)   | ![Suggestions](docs/screenshots/suggestions-dark.png)       |
-| **Fichiers**                                          | **Nettoyage**                                               |
-| ![Fichiers](docs/screenshots/files-dark.png)          | ![Nettoyage](docs/screenshots/cleanup-light.png)            |
+| ![Explorer](docs/screenshots/explorer-light.png)      | ![Suggestions](docs/screenshots/suggestions-dark.png)       |
+| **Files**                                             | **Cleanup**                                                 |
+| ![Files](docs/screenshots/files-dark.png)             | ![Cleanup](docs/screenshots/cleanup-light.png)              |
 
-## Fonctionnalités
+## Features
 
-- **Analyse parallèle** (rayon) d'un dossier local ou réseau (SMB, NFS, AFP, SSHFS… repérés automatiquement),
-  sans suivre les liens symboliques ; progression en direct et annulation.
-- **Espace disque** du volume, sur l'accueil et en tête de la vue d'ensemble : utilisé, libre, total, et la
-  part du dossier analysé.
-- **Vue d'ensemble** de l'emplacement ciblé : taille, nombre de fichiers, âge médian pondéré par la taille,
-  part de données dormantes, répartition par type (anneau), âge des données, distribution des tailles,
-  extensions et dossiers les plus lourds. Tout se recalcule quand on descend dans l'arborescence.
-- **Explorateur** : arbre dépliable avec la part de chaque élément, et treemap « squarified » sur deux niveaux
-  (clic pour zoomer, clic droit pour révéler dans le Finder / l'Explorateur).
-- **Fichiers** : tableau virtualisé, triable (taille, nom, dates) et filtrable (nom, catégorie, taille minimale,
-  inactivité). Par prudence, il ne liste d'abord que les fichiers d'au moins 1 Go inutilisés depuis un an
-  (« Tout afficher » pour le reste), et « Tout mettre à la corbeille » s'arrête à 100 fichiers à la fois.
-- **Suggestions** :
-  - vidéos à recompresser en H.265/HEVC (analyse du codec et du débit par pixel avec `ffprobe` quand il est
-    installé, sinon estimation d'après l'extension) → script `ffmpeg` qui écrit un `.hevc.mp4` à côté de
-    l'original, réglé selon la résolution pour rester lisible partout (télés, Plex, téléphones, VLC) : 4:2:0
-    Main ou Main 10, HDR conservé, son et sous-titres gardés (voir [docs/mesures.md](docs/mesures.md)) ;
-    « Optimiser automatiquement… » le fait lui-même pour toute une série, même sur un NAS : chaque vidéo
-    vérifiée prend la place de son original sous le même nom (Plex la retrouve), l'original étant gardé
-    30 jours dans un dossier que Plex ignore ;
-  - doublons (même taille + empreinte du début, du milieu et de la fin) ;
-  - gros fichiers oubliés (> 100 Mo, ni modifiés ni ouverts depuis 2 ans) ;
-  - valeurs aberrantes (> 3 écarts-types en taille logarithmique dans leur catégorie, inutilisées depuis 6 mois) ;
-  - caches et artefacts régénérables (`node_modules`, `target/`, `.venv`, `__pycache__`, DerivedData…) ;
-  - installeurs et images disque déjà utilisés ; WAV/AIFF/BMP/TIFF à convertir sans perte ; gros journaux et CSV
-    à compresser ; fichiers temporaires et téléchargements interrompus.
-- **Nettoyage** : taille de la corbeille, des caches des navigateurs (Chrome, Safari, Firefox, Edge, Brave, Arc)
-  et des outils de développement (Homebrew, pip/uv, npm, Cargo, Xcode), vidage en un clic avec confirmation.
-- **Nettoyage intelligent** : dès le lancement, un bandeau en tête de l'accueil, de la vue d'ensemble et du
-  Nettoyage annonce ce qui peut être libéré sans risque (corbeille, caches des navigateurs et du développement).
-  Un clic ouvre la liste de ce qui sera vidé, tout coché ; rien ne part sans cette autorisation, et on peut y
-  demander de le refaire chaque semaine.
-- **Onglets des navigateurs** : « Ranger les onglets » enregistre la liste des onglets ouverts de Safari,
-  Chrome, Firefox, Edge, Brave, Arc, Vivaldi, Opera ou Chromium dans un fichier de favoris réimportable
-  (`~/Documents/Relief`), puis ferme leurs fenêtres après confirmation. Sur Mac, la liste vient du navigateur
-  (AppleScript) ; sous Windows et Linux, et pour Firefox partout, du fichier de session qu'il tient à jour.
-  La fermeture passe par le bouton de fermeture des fenêtres (`WM_CLOSE`, `wmctrl`), jamais par un arrêt forcé.
-- **Nettoyage automatique** : un bouton, après avoir montré exactement ce qui sera vidé, demande au système
-  (launchd, systemd, Planificateur de tâches) de vider chaque semaine les caches de développement, qui se
-  reconstruisent seuls. Jamais la corbeille, les navigateurs ni les documents ; désactivable au même endroit.
-- **Applications** : liste des applications installées (Mac, Windows, Linux) avec leur taille, et
-  désinstallation propre avec leurs données :
-  - **macOS** : l'application va à la corbeille, puis ses données dans `~/Library` (Application Support, Caches,
-    Preferences, Containers, Saved Application State, HTTPStorages, WebKit, LaunchAgents), retrouvées par son
-    identifiant exact ou ses noms ; les applications d'Apple ne sont jamais proposées ;
-  - **Windows** : le désinstalleur officiel enregistré par l'application est lancé, puis ses dossiers dans
-    `%APPDATA%` et `%LOCALAPPDATA%` vont à la corbeille ;
-  - **Linux** : `flatpak uninstall`, `snap remove` ou le gestionnaire de paquets (`apt`, `dnf`, `pacman`, `zypper`)
-    via `pkexec`, AppImage à la corbeille, puis `~/.config`, `~/.local/share`, `~/.cache`, `~/.var/app` ou `~/snap` ;
-  - chaque dossier de données est listé et peut être décoché ; si le désinstalleur échoue, rien d'autre n'est
-    supprimé.
-- **Interface** : police du système, icônes vectorielles, thème clair / sombre qui suit le système (ou forcé
-  depuis la barre latérale), barre latérale repliable, barre de titre intégrée sur macOS. Au lancement, Relief
-  analyse le dossier personnel ; le sélecteur en haut de la fenêtre change de dossier à tout moment.
-- **Mises à jour** : au lancement, Relief demande à GitHub s'il existe une version plus récente et, le cas
-  échéant, l'annonce discrètement en bas de la barre latérale et dans « À propos » (un clic ouvre la page de
-  téléchargement). Une seule requête anonyme, sans aucune donnée sur la machine ni le disque ; hors ligne, rien
-  ne s'affiche. Désactivable avec `--no-update-check` ou la variable d'environnement `RELIEF_NO_UPDATE_CHECK=1`.
-- **Plantages** : un rapport reste sur la machine ; au lancement suivant, Relief le montre (dossier personnel et
-  nom masqués) et propose de le signaler par un ticket GitHub prérempli, jamais envoyé sans toi. « Signaler un
-  bug… » dans « À propos ».
-- **Raccourcis** : ⌘1 à ⌘6 pour les vues, ⌘O choisir un dossier, ⌘R réanalyser, ⌘F filtrer les fichiers,
-  ⌘B barre latérale, ⌫ ou ⌘↑ dossier parent, Échap désélectionner (Ctrl à la place de ⌘ sous Linux et Windows).
+- **Parallel scan** (rayon) of a local or network folder (SMB, NFS, AFP, SSHFS… detected automatically),
+  without following symbolic links; live progress and cancellation.
+- **Disk space** of the volume, on the home screen and at the top of the overview: used, free, total, and the
+  share taken by the scanned folder.
+- **Overview** of the chosen location: size, file count, size-weighted median age, share of dormant data,
+  breakdown by type (ring chart), data age, size distribution, heaviest extensions and folders. Everything is
+  recomputed as you go down the tree.
+- **Explorer**: an expandable tree showing each item's share, and a two-level squarified treemap (click to zoom
+  in, right-click to reveal in the Finder / Explorer).
+- **Files**: a virtualized table, sortable (size, name, dates) and filterable (name, category, minimum size,
+  inactivity). To stay on the safe side, it first lists only files of at least 1 GB unused for a year
+  (« Tout afficher » shows the rest), and « Tout mettre à la corbeille » stops at 100 files at a time.
+- **Suggestions**:
+  - videos to re-encode in H.265/HEVC (codec and bits per pixel read by `ffprobe` when it is installed,
+    estimated from the extension otherwise) → an `ffmpeg` script that writes a `.hevc.mp4` next to the
+    original, tuned per resolution so it plays everywhere (TVs, Plex, phones, VLC): 4:2:0 Main or Main 10,
+    HDR kept, audio and subtitles kept (see [docs/measurements.md](docs/measurements.md));
+    « Optimiser automatiquement… » does it itself for a whole series, even on a NAS: each verified video takes
+    its original's place under the same name (Plex finds it again), and the original is kept for 30 days in a
+    folder Plex ignores;
+  - duplicates (same size + fingerprint of the start, middle and end);
+  - forgotten large files (> 100 MB, neither modified nor opened for 2 years);
+  - outliers (> 3 standard deviations in log size within their category, unused for 6 months);
+  - regenerable caches and build artifacts (`node_modules`, `target/`, `.venv`, `__pycache__`, DerivedData…);
+  - installers and disk images already used; WAV/AIFF/BMP/TIFF to convert losslessly; large logs and CSV files
+    to compress; temporary files and interrupted downloads.
+- **Cleanup**: size of the trash, of browser caches (Chrome, Safari, Firefox, Edge, Brave, Arc) and of developer
+  tool caches (Homebrew, pip/uv, npm, Cargo, Xcode), emptied in one click after confirmation.
+- **Smart cleanup**: right at launch, a banner at the top of the home screen, the overview and Cleanup announces
+  what can be freed safely (trash, browser and developer caches). One click opens the list of what will be
+  emptied, all checked; nothing goes without that approval, and you can ask for it to be repeated every week.
+- **Browser tabs**: « Ranger les onglets » saves the list of open tabs from Safari, Chrome, Firefox, Edge, Brave,
+  Arc, Vivaldi, Opera or Chromium to a bookmarks file you can import again (`~/Documents/Relief`), then closes
+  their windows after confirmation. On a Mac the list comes from the browser (AppleScript); on Windows and Linux,
+  and for Firefox everywhere, from the session file the browser keeps up to date. Windows are closed the way
+  their close button does (`WM_CLOSE`, `wmctrl`), never by force.
+- **Automatic cleanup**: after showing exactly what will be emptied, one button asks the system (launchd,
+  systemd, Task Scheduler) to empty the developer caches, which rebuild themselves, every week. Never the trash,
+  browsers or documents; it can be turned off from the same place.
+- **Applications**: installed applications (Mac, Windows, Linux) with their size, and clean uninstallation
+  together with their data:
+  - **macOS**: the application goes to the trash, then its data in `~/Library` (Application Support, Caches,
+    Preferences, Containers, Saved Application State, HTTPStorages, WebKit, LaunchAgents), found by its exact
+    identifier or its names; Apple's own applications are never offered;
+  - **Windows**: the official uninstaller registered by the application runs, then its folders in `%APPDATA%`
+    and `%LOCALAPPDATA%` go to the trash;
+  - **Linux**: `flatpak uninstall`, `snap remove` or the package manager (`apt`, `dnf`, `pacman`, `zypper`)
+    through `pkexec`, AppImage to the trash, then `~/.config`, `~/.local/share`, `~/.cache`, `~/.var/app` or
+    `~/snap`;
+  - each data folder is listed and can be unchecked; if the uninstaller fails, nothing else is removed.
+- **Interface**: system font, vector icons, light / dark theme following the system (or forced from the
+  sidebar), collapsible sidebar, integrated title bar on macOS. At launch Relief scans the home folder; the
+  picker at the top of the window switches folders at any time.
+- **Updates**: at launch, Relief asks GitHub whether a newer version exists and, if so, says so discreetly at
+  the bottom of the sidebar and in « À propos » (one click opens the download page). A single anonymous request,
+  with nothing about the machine or the disk; offline, nothing shows. Turn it off with `--no-update-check` or the
+  environment variable `RELIEF_NO_UPDATE_CHECK=1`.
+- **Crashes**: a report stays on the machine; at the next launch Relief shows it (home folder and user name
+  masked) and offers to report it through a prefilled GitHub issue, never sent without you. « Signaler un bug… »
+  in « À propos ».
+- **Shortcuts**: ⌘1 to ⌘6 for the views, ⌘O pick a folder, ⌘R rescan, ⌘F filter files, ⌘B sidebar, ⌫ or ⌘↑
+  parent folder, Esc deselect (Ctrl instead of ⌘ on Linux and Windows).
 
-## Garde-fous
+## Safeguards
 
-Relief ne fait jamais de bêtise sur le système :
+Relief never does anything silly to the system:
 
-- **aucun fichier système** ni **donnée d'application** n'est touché, sur aucune plateforme : seuls les caches
-  listés peuvent être vidés, et les secrets (`.ssh`, `.gnupg`, `.aws`…) sont exclus ;
-- les règles de `src/safety.rs` s'appliquent à **chaque** action, quel que soit le bouton cliqué ;
-- la suppression passe **par la corbeille du système**, après une confirmation qui liste les éléments ; seul le
-  vidage des caches et de la corbeille est définitif, et il le dit avant ;
-- les conversions ne suppriment rien, et les cookies, mots de passe et historiques ne sont jamais touchés.
+- **no system file** and **no application data** is ever touched, on any platform: only listed caches can be
+  emptied, and secrets (`.ssh`, `.gnupg`, `.aws`…) as well as the hidden items of the home folder are excluded;
+- the rules in `src/safety.rs` apply to **every** action, whatever the button clicked;
+- deletion goes **through the system trash**, after a confirmation that lists the items; only emptying caches
+  and the trash is final, and it says so beforehand;
+- conversions delete nothing, and cookies, passwords and histories are never touched.
 
-Le détail est dans [docs/garde-fous.md](docs/garde-fous.md). Relief n'envoie rien sur le réseau, à part une
-requête anonyme pour vérifier les mises à jour : voir [docs/confidentialite.md](docs/confidentialite.md).
+Details are in [docs/safeguards.md](docs/safeguards.md). Relief sends nothing over the network apart from one
+anonymous request to check for updates: see [docs/privacy.md](docs/privacy.md).
 
-## Téléchargement
+## Download
 
-Dernière version : **[0.1.0](https://github.com/florent-haffner/Relief/releases/tag/v0.1.0)**
-([toutes les versions](https://github.com/florent-haffner/Relief/releases)).
+Latest version: **[0.1.0](https://github.com/florent-haffner/Relief/releases/tag/v0.1.0)**
+([all versions](https://github.com/florent-haffner/Relief/releases)).
 
-| Système                                 | Fichier                                                                                    |
+| System                                  | File                                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |
-| macOS 11+ (Apple Silicon et Intel)      | [Relief-0.1.0-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-macos-universal.dmg)                    |
-| Windows (x86_64)                        | [Relief-0.1.0-windows-x86_64.zip](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-windows-x86_64.zip)                      |
-| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-x86_64-unknown-linux-gnu.tar.gz)   |
+| macOS 11+ (Apple Silicon and Intel)     | [Relief-0.1.0-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-macos-universal.dmg) |
+| Windows (x86_64)                        | [Relief-0.1.0-windows-x86_64.zip](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-windows-x86_64.zip) |
+| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
 | Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
 
-**macOS** : ouvre le `.dmg` et glisse Relief dans Applications. L'application n'est pas encore notarisée par
-Apple : au premier lancement, macOS affiche « Élément « Relief » non ouvert ». Clique sur **Terminé** (pas sur
-« Placer dans la corbeille »), puis au choix :
+Every file comes with its SHA-256 checksum (`.sha256`, on the release page).
 
-- **Réglages Système › Confidentialité et sécurité**, section Sécurité : **Ouvrir quand même**, puis confirme
-  (le bouton reste affiché environ une heure après la tentative d'ouverture) ;
-- ou, dans un terminal : `xattr -dr com.apple.quarantine /Applications/Relief.app`.
+### macOS
 
-Sur macOS 14 et avant, un clic droit sur Relief › **Ouvrir** suffit aussi.
-
-**Linux** : rends l'AppImage exécutable (`chmod +x Relief-*.AppImage`) puis lance-la ; l'archive `.tar.gz`
-contient le binaire seul. Il faut GTK 3 sur le système (présent sur les bureaux GNOME, KDE, Xfce…).
-
-**Windows** : décompresse le `.zip` et lance `Relief.exe`. Le binaire n'est pas encore signé : SmartScreen
-avertit au premier lancement (› **Informations complémentaires** › **Exécuter quand même**).
-
-Chaque fichier est accompagné de son empreinte SHA-256 (`.sha256`, sur la page de la version).
-
-## Compiler depuis les sources
-
-Il faut la chaîne Rust (édition 2024, Rust ≥ 1.88) :
+Open the `.dmg` and drag Relief into Applications. The application is not notarized by Apple yet, so on first
+launch macOS shows « Élément « Relief » non ouvert » ("Relief" Not Opened). Click **Done** (not « Move to
+Trash »), then remove the quarantine flag that macOS puts on downloaded files:
 
 ```bash
-brew install rustup && rustup default stable   # macOS ; ailleurs : https://rustup.rs
+xattr -dr com.apple.quarantine /Applications/Relief.app
 ```
 
-Optionnel, pour l'analyse fine des vidéos : `ffmpeg` (qui fournit `ffprobe`).
+Or, without a terminal: **System Settings › Privacy & Security**, Security section, **Open Anyway**, then
+confirm (the button stays for about an hour after the blocked launch). On macOS 14 and earlier, right-click
+Relief › **Open** also works.
+
+Everything from the terminal (download, install, first launch):
+
+```bash
+curl -LO https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-macos-universal.dmg
+hdiutil attach -nobrowse Relief-0.1.0-macos-universal.dmg
+ditto "/Volumes/Relief 0.1.0/Relief.app" /Applications/Relief.app
+hdiutil detach "/Volumes/Relief 0.1.0"
+xattr -dr com.apple.quarantine /Applications/Relief.app
+open /Applications/Relief.app
+```
+
+### Linux
+
+Make the AppImage executable (`chmod +x Relief-*.AppImage`) and run it; the `.tar.gz` archive holds the bare
+binary. GTK 3 must be installed (it is on GNOME, KDE, Xfce… desktops).
+
+### Windows
+
+Unzip the `.zip` and run `Relief.exe`. The binary is not signed yet: SmartScreen warns on first launch
+(› **More info** › **Run anyway**).
+
+## Building from source
+
+You need the Rust toolchain (edition 2024, Rust ≥ 1.88):
+
+```bash
+brew install rustup && rustup default stable   # macOS; elsewhere: https://rustup.rs
+```
+
+Optional, for detailed video analysis: `ffmpeg` (which provides `ffprobe`).
 
 ```bash
 brew install ffmpeg        # macOS
@@ -139,50 +159,49 @@ sudo apt install ffmpeg    # Debian / Ubuntu
 winget install ffmpeg      # Windows
 ```
 
-Sous Linux, la compilation demande aussi les en-têtes GTK pour la boîte de dialogue de dossier
-(`sudo apt install libgtk-3-dev`).
+On Linux, building also needs the GTK headers for the folder dialog (`sudo apt install libgtk-3-dev`).
 
-## Utilisation
+## Usage
 
 ```bash
-make run                     # lance l'application
-make run DIR=/Volumes/NAS    # analyse directement un dossier
-make release                 # binaire optimisé dans target/release/Relief
-make app-macos               # paquet dist/Relief.app
-make dmg UNIVERSAL=1         # image disque macOS universelle (Apple Silicon + Intel)
-make dist                    # archive du binaire pour la plateforme courante
-make appimage                # Linux : AppImage (appimagetool requis)
-make icons                   # régénère les icônes Windows et Linux depuis l'icône dessinée
+make run                     # start the application
+make run DIR=/Volumes/NAS    # scan a folder straight away
+make release                 # optimized binary in target/release/Relief
+make app-macos               # dist/Relief.app bundle
+make dmg UNIVERSAL=1         # universal macOS disk image (Apple Silicon + Intel)
+make dist                    # archive of the binary for the current platform
+make appimage                # Linux: AppImage (needs appimagetool)
+make icons                   # regenerate the Windows and Linux icons from the drawn icon
 ```
 
-Le Makefile trouve `cargo` même quand rustup (installé par Homebrew) n'est pas dans le PATH du shell.
+The Makefile finds `cargo` even when rustup (installed by Homebrew) is not on the shell's PATH.
 
-En ligne de commande :
+On the command line:
 
 ```text
-Relief [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]
+Relief [FOLDER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NAME] [--theme system|light|dark] [--no-update-check]
 ```
 
-`--screenshot FICHIER.png` enregistre la fenêtre une fois l'analyse terminée puis quitte (sert aux captures
-de ce README).
+`--screenshot FILE.png` saves the window once the scan is done, then quits (used for the screenshots in this
+README).
 
 ## Documentation
 
-Le dossier [`docs/`](docs/README.md) détaille :
+The [`docs/`](docs/README.md) folder covers:
 
-- [comment les tailles sont mesurées et d'où viennent les suggestions](docs/mesures.md) ;
-- [les garde-fous](docs/garde-fous.md) et [la confidentialité](docs/confidentialite.md) ;
-- [l'architecture du code](docs/architecture.md), [le développement](docs/developpement.md) (`make check`,
-  tests, règles Git) et [la distribution](docs/distribution.md) (publier une version, signature macOS).
+- [how sizes are measured and where suggestions come from](docs/measurements.md);
+- [the safeguards](docs/safeguards.md) and [privacy](docs/privacy.md);
+- [the code architecture](docs/architecture.md), [development](docs/development.md) (`make check`, tests, Git
+  rules) and [distribution](docs/distribution.md) (publishing a version, macOS signing).
 
-La suite est dans [TODO.md](TODO.md).
+What comes next is in [TODO.md](TODO.md) (in French).
 
-## Licence
+## License
 
-Relief est distribué au choix sous l'une des deux licences suivantes :
+Relief is distributed under either of the following licenses, at your option:
 
-- licence Apache, version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) ;
-- licence MIT ([LICENSE-MIT](LICENSE-MIT)).
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE));
+- MIT license ([LICENSE-MIT](LICENSE-MIT)).
 
-Sauf mention contraire, toute contribution proposée pour être intégrée à Relief est soumise à cette même double
-licence, sans condition supplémentaire.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Relief shall be
+dual licensed as above, without any additional terms or conditions.

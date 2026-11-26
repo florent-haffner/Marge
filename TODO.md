@@ -105,7 +105,7 @@
 ## Vidéos
 
 - [x] Réencodage HEVC réglé pour la lecture partout et selon la résolution (`src/suggest/video.rs`, détail
-      dans `docs/mesures.md`) : 4:2:0 Main/Main 10, CRF et débit maximal par tranche (720p, 1080p, 4K), HDR10
+      dans `docs/measurements.md`) : 4:2:0 Main/Main 10, CRF et débit maximal par tranche (720p, 1080p, 4K), HDR10
       et HLG conservés, Dolby Vision écarté, désentrelacement, son copié ou en AAC (5.1 gardé), sous-titres
       conservés (MKV pour les sous-titres image). Vérifié avec ffmpeg 9 sur des vidéos d'essai
       (`cargo test real_ffmpeg -- --ignored`).
@@ -171,7 +171,7 @@
 - [ ] Entrée « Signaler un bug… » dans le menu de l'application.
 - [ ] Journal des actions destructives (mises à la corbeille, vidages, désinstallations, onglets fermés) pour
       expliquer un rapport et rassurer l'utilisateur sur ce qui a été fait.
-- [x] Mentionner tout cela dans `docs/confidentialite.md`.
+- [x] Mentionner tout cela dans `docs/privacy.md`.
 
 ## Interface
 
