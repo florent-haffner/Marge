@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Analyseur d'espace disque rapide et multiplateforme, avec suggestions d'optimisation"
 repository = "https://github.com/florent-haffner/Strata"
+license = "MIT OR Apache-2.0"
 readme = "README.md"
 
 # The executable carries the product name: it is what macOS shows in the

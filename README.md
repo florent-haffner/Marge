@@ -177,3 +177,13 @@ dates.
    son empreinte SHA-256. On peut aussi le relancer à la main sur un tag existant (« Run workflow »).
 
 La suite est dans [TODO.md](TODO.md).
+
+## Licence
+
+Strata est distribué au choix sous l'une des deux licences suivantes :
+
+- licence Apache, version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) ;
+- licence MIT ([LICENSE-MIT](LICENSE-MIT)).
+
+Sauf mention contraire, toute contribution proposée pour être intégrée à Strata est soumise à cette même double
+licence, sans condition supplémentaire.
