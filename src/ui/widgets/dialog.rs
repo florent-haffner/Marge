@@ -2,7 +2,7 @@
 
 use egui::{Align, Color32, Layout, Ui};
 
-use super::{caption, danger_button, icon_badge, secondary_button};
+use super::{badge_heading, danger_button, secondary_button};
 use crate::ui::fonts::{Weight, text};
 
 /// What the user did with a confirmation dialog this frame.
@@ -16,12 +16,14 @@ pub enum Choice {
 /// Header of a dialog: tinted icon, title and subtitle.
 pub fn dialog_header(ui: &mut Ui, glyph: &str, color: Color32, title: &str, sub: &str) {
     ui.horizontal(|ui| {
-        icon_badge(ui, glyph, color, 38.0);
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 1.0;
-            ui.label(text(title, 17.0, Weight::Semibold));
-            caption(ui, sub);
-        });
+        badge_heading(
+            ui,
+            glyph,
+            color,
+            38.0,
+            text(title, 17.0, Weight::Semibold),
+            sub,
+        );
     });
 }
 

@@ -89,6 +89,38 @@ pub fn dir_size(path: &Path) -> Option<(u64, u64)> {
 }
 
 /// Write a generated shell script, executable on Unix.
+/// Writes `content` to a new file in `dir` named `{stem}.{ext}`, or
+/// `{stem} (2).{ext}`, `(3)`… when the name is taken: never over an existing
+/// file. Creates `dir` if needed.
+pub fn write_new(dir: &Path, stem: &str, ext: &str, content: &str) -> crate::Result<PathBuf> {
+    use std::io::Write;
+    std::fs::create_dir_all(dir).map_err(|e| crate::Error::io(dir, e))?;
+    for n in 1..10_000 {
+        let path = dir.join(if n == 1 {
+            format!("{stem}.{ext}")
+        } else {
+            format!("{stem} ({n}).{ext}")
+        });
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut f) => {
+                f.write_all(content.as_bytes())
+                    .map_err(|e| crate::Error::io(&path, e))?;
+                return Ok(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(crate::Error::io(&path, e)),
+        }
+    }
+    Err(crate::Error::io(
+        dir,
+        std::io::Error::other("trop de fichiers portant ce nom"),
+    ))
+}
+
 pub fn write_script(path: &Path, content: &str) -> crate::Result<()> {
     fs::write(path, content).map_err(|e| Error::io(path, e))?;
     #[cfg(unix)]

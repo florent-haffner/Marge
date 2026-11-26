@@ -10,8 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::Result;
 use crate::update::REPOSITORY;
-use crate::{Error, Result};
 
 /// Last background task started, to give a report some context.
 static LAST_TASK: Mutex<String> = Mutex::new(String::new());
@@ -110,32 +110,7 @@ pub fn compose(c: &Crash<'_>) -> String {
 
 /// Writes a report in `dir`, never over another one.
 pub fn write_in(dir: &Path, stamp: &str, text: &str) -> Result<PathBuf> {
-    std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-    for n in 1..1000 {
-        let path = dir.join(if n == 1 {
-            format!("Plantage {stamp}.txt")
-        } else {
-            format!("Plantage {stamp} ({n}).txt")
-        });
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(mut f) => {
-                use std::io::Write;
-                f.write_all(text.as_bytes())
-                    .map_err(|e| Error::io(&path, e))?;
-                return Ok(path);
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(Error::io(&path, e)),
-        }
-    }
-    Err(Error::io(
-        dir,
-        std::io::Error::other("trop de rapports de plantage"),
-    ))
+    crate::fs::write_new(dir, &format!("Plantage {stamp}"), "txt", text)
 }
 
 /// A report not shown to the user yet.

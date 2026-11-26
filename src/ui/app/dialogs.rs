@@ -18,12 +18,8 @@ use crate::util;
 
 /// Keyboard shortcuts listed in the About dialog.
 fn shortcuts() -> [(String, &'static str); 7] {
-    use crate::ui::cmd_key as cmd;
-    let parent = if cfg!(target_os = "macos") {
-        "⌫   ⌘↑".to_owned()
-    } else {
-        "Retour arrière   Ctrl+Haut".to_owned()
-    };
+    use crate::ui::{ARROW_UP, BACKSPACE, cmd_key as cmd};
+    let parent = format!("{BACKSPACE}   {}", cmd(ARROW_UP));
     [
         (format!("{} … {}", cmd("1"), cmd("6")), "Changer de vue"),
         (cmd("O"), "Choisir un dossier"),
@@ -598,11 +594,7 @@ pub(crate) fn tabs_notes(b: Browser) -> Vec<String> {
         format!(
             "{}  Ferme les fenêtres du navigateur ; {} les rouvre aussi dans la plupart des navigateurs.",
             ph::ARROW_COUNTER_CLOCKWISE,
-            if cfg!(target_os = "macos") {
-                "⇧⌘T"
-            } else {
-                "Ctrl+Maj+T"
-            }
+            crate::ui::cmd_shift_key("T")
         )
     });
     notes

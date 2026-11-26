@@ -12,8 +12,8 @@ use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette, severity_color};
 use crate::ui::widgets::{
-    caption, card, chip, danger_button, empty_state, icon_badge, icon_button, primary_button,
-    secondary_button, skeleton, title_bar, total_figure,
+    badge_heading, caption, card, chip, danger_button, empty_state, icon_badge, icon_button,
+    primary_button, secondary_button, skeleton, title_bar, total_figure,
 };
 use crate::util;
 
@@ -383,15 +383,14 @@ fn autoclean_reminder(ui: &mut Ui) -> bool {
     card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
-            icon_badge(ui, ph::CALENDAR_CHECK, p.accent, 32.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(text("Les caches reviennent toujours", 14.0, Weight::Semibold));
-                caption(
-                    ui,
-                    "Active le nettoyage automatique : chaque semaine, Relief vide les caches qui se reconstruisent seuls, sans toucher à tes fichiers.",
-                );
-            });
+            badge_heading(
+                ui,
+                ph::CALENDAR_CHECK,
+                p.accent,
+                32.0,
+                text("Les caches reviennent toujours", 14.0, Weight::Semibold),
+                "Active le nettoyage automatique : chaque semaine, Relief vide les caches qui se reconstruisent seuls, sans toucher à tes fichiers.",
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 go = secondary_button(ui, ph::BROOM, "Voir le nettoyage automatique").clicked();
             });

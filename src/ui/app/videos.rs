@@ -13,7 +13,9 @@ use crate::suggest::video::Encoder;
 use crate::transcode::{self, Control, Event, Quarantine, Queue};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
-use crate::ui::widgets::{self, caption, card, icon_badge, primary_button, secondary_button};
+use crate::ui::widgets::{
+    self, badge_heading, caption, card, icon_badge, primary_button, secondary_button,
+};
 use crate::util;
 
 /// A batch being encoded.
@@ -557,24 +559,23 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
     card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
-            icon_badge(ui, ph::FILM_STRIP, p.accent, 36.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(text(
+            badge_heading(
+                ui,
+                ph::FILM_STRIP,
+                p.accent,
+                36.0,
+                text(
                     format!("Optimisation des vidéos · {}/{}", b.index + 1, b.total),
                     15.0,
                     Weight::Semibold,
-                ));
-                caption(
-                    ui,
-                    format!(
-                        "{} · {} remplacée(s), {} gagnés",
-                        b.name,
-                        b.done.len(),
-                        util::size(b.saved)
-                    ),
-                );
-            });
+                ),
+                format!(
+                    "{} · {} remplacée(s), {} gagnés",
+                    b.name,
+                    b.done.len(),
+                    util::size(b.saved)
+                ),
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if secondary_button(ui, ph::STOP, "Arrêter maintenant").clicked() {
                     action = Some(BannerAction::StopNow);
@@ -603,19 +604,21 @@ fn resume_card(ui: &mut Ui, q: &Queue) -> Option<BannerAction> {
     card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
-            icon_badge(ui, ph::FILM_STRIP, p.warn, 36.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(text(
+            badge_heading(
+                ui,
+                ph::FILM_STRIP,
+                p.warn,
+                36.0,
+                text(
                     format!(
                         "Optimisation interrompue : {} vidéo(s) restante(s)",
                         q.videos.len()
                     ),
                     15.0,
                     Weight::Semibold,
-                ));
-                caption(ui, q.root.display().to_string());
-            });
+                ),
+                q.root.display().to_string(),
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if primary_button(ui, "Reprendre").clicked() {
                     action = Some(BannerAction::Resume);

@@ -125,6 +125,25 @@ pub fn chip(ui: &mut Ui, label: &str, color: Color32) -> Response {
     resp
 }
 
+/// A tinted icon badge followed by a title and a muted subtitle: the head of
+/// cards, rows and dialogs. Call it inside a horizontal layout, before any
+/// right-aligned buttons.
+pub fn badge_heading(
+    ui: &mut Ui,
+    glyph: &str,
+    color: Color32,
+    side: f32,
+    title: egui::RichText,
+    sub: impl Into<String>,
+) {
+    icon_badge(ui, glyph, color, side);
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
+        ui.label(title);
+        super::caption(ui, sub);
+    });
+}
+
 /// Rounded square with a tinted background and an icon.
 pub fn icon_badge(ui: &mut Ui, glyph: &str, color: Color32, side: f32) {
     let (r, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());

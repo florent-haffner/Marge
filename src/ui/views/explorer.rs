@@ -328,11 +328,7 @@ fn header(ui: &mut Ui, tree: &Tree, focus: NodeId) -> Option<Action> {
             && icon_button(
                 ui,
                 ph::ARROW_UP_LEFT,
-                if cfg!(target_os = "macos") {
-                    "Dossier parent  ⌫"
-                } else {
-                    "Dossier parent  Retour arrière"
-                },
+                &format!("Dossier parent  {}", crate::ui::BACKSPACE),
             )
             .clicked()
         {

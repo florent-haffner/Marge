@@ -8,13 +8,30 @@ pub mod widgets;
 
 pub use app::ReliefApp;
 
-/// Label of a Command-key shortcut: `⌘O` on macOS, `Ctrl+O` elsewhere, where
-/// the shortcut uses Ctrl and the ⌘ sign is missing from most fonts.
+// Shortcut labels: macOS signs on a Mac; key names elsewhere, where the
+// shortcuts use Ctrl and those signs are missing from most fonts.
+const MAC: bool = cfg!(target_os = "macos");
+
+/// The Backspace key.
+pub const BACKSPACE: &str = if MAC { "⌫" } else { "Retour arrière" };
+/// The up arrow, as part of a shortcut.
+pub const ARROW_UP: &str = if MAC { "↑" } else { "Haut" };
+
+/// A Command-key shortcut: `⌘O` on macOS, `Ctrl+O` elsewhere.
 pub fn cmd_key(key: &str) -> String {
-    if cfg!(target_os = "macos") {
+    if MAC {
         format!("⌘{key}")
     } else {
         format!("Ctrl+{key}")
+    }
+}
+
+/// A Shift + Command shortcut: `⇧⌘T` on macOS, `Ctrl+Maj+T` elsewhere.
+pub fn cmd_shift_key(key: &str) -> String {
+    if MAC {
+        format!("⇧⌘{key}")
+    } else {
+        format!("Ctrl+Maj+{key}")
     }
 }
 

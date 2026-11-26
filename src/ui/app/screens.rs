@@ -83,16 +83,18 @@ impl ReliefApp {
                 card(ui).inner_margin(Margin::same(28)).show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        widgets::icon_badge(ui, ph::MAGNIFYING_GLASS, p.accent, 40.0);
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 2.0;
-                            ui.label(text(
+                        widgets::badge_heading(
+                            ui,
+                            ph::MAGNIFYING_GLASS,
+                            p.accent,
+                            40.0,
+                            text(
                                 format!("Analyse de {}", util::folder_name(&target)),
                                 17.0,
                                 Weight::Semibold,
-                            ));
-                            caption(ui, target.display().to_string());
-                        });
+                            ),
+                            target.display().to_string(),
+                        );
                     });
                     ui.add_space(18.0);
                     widgets::indeterminate_bar(ui, ui.available_width());

@@ -11,7 +11,7 @@ use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette};
 use crate::ui::widgets::{
-    caption, card, chip, grid, icon_badge, icon_button, primary_button, secondary_button,
+    badge_heading, caption, card, chip, grid, icon_button, primary_button, secondary_button,
     section_title, skeleton, title_bar, total_figure,
 };
 use crate::util;
@@ -126,12 +126,14 @@ fn autoclean_card(
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
             let color = if status.enabled { p.good } else { p.accent };
-            icon_badge(ui, ph::CALENDAR_CHECK, color, 36.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(text("Nettoyage automatique", 15.0, Weight::Semibold));
-                caption(ui, format!("Une fois par semaine, {}", autoclean::WHEN));
-            });
+            badge_heading(
+                ui,
+                ph::CALENDAR_CHECK,
+                color,
+                36.0,
+                text("Nettoyage automatique", 15.0, Weight::Semibold),
+                format!("Une fois par semaine, {}", autoclean::WHEN),
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if status.enabled {
                     chip(ui, "Activé", p.good);
@@ -196,15 +198,14 @@ fn tabs_card(ui: &mut Ui, browsers: &[Browser], busy: Option<Browser>) -> Option
     card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
-            icon_badge(ui, ph::BROWSERS, p.accent, 36.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(text("Onglets des navigateurs", 15.0, Weight::Semibold));
-                caption(
-                    ui,
-                    "Trop d'onglets ouverts ralentissent l'ordinateur. Relief enregistre d'abord leur liste, puis les ferme.",
-                );
-            });
+            badge_heading(
+                ui,
+                ph::BROWSERS,
+                p.accent,
+                36.0,
+                text("Onglets des navigateurs", 15.0, Weight::Semibold),
+                "Trop d'onglets ouverts ralentissent l'ordinateur. Relief enregistre d'abord leur liste, puis les ferme.",
+            );
         });
         ui.add_space(8.0);
         for &b in browsers {
@@ -273,17 +274,19 @@ fn target_card(ui: &mut Ui, t: &Target, busy: bool) -> bool {
 fn target_head(ui: &mut Ui, t: &Target, p: &Palette) {
     ui.horizontal(|ui| {
         let color = if t.blocked { p.warn } else { p.accent };
-        icon_badge(ui, icons::cleanup(t.id), color, 36.0);
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            ui.label(text(&t.label, 14.0, Weight::Semibold).color(p.text));
-            let sub = if t.blocked {
-                "accès refusé par le système".to_owned()
-            } else {
-                format!("{} fichiers", util::count(t.files))
-            };
-            caption(ui, sub);
-        });
+        let sub = if t.blocked {
+            "accès refusé par le système".to_owned()
+        } else {
+            format!("{} fichiers", util::count(t.files))
+        };
+        badge_heading(
+            ui,
+            icons::cleanup(t.id),
+            color,
+            36.0,
+            text(&t.label, 14.0, Weight::Semibold).color(p.text),
+            sub,
+        );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let color = if t.size > BIG_CACHE { p.warn } else { p.text };
             ui.label(text(util::size(t.size), 17.0, Weight::Semibold).color(color));

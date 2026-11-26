@@ -203,7 +203,18 @@ mod scheduler {
     use super::*;
 
     fn plist_path() -> Option<PathBuf> {
-        Some(home()?.join(format!("Library/LaunchAgents/{JOB}.plist")))
+        plist_of(JOB)
+    }
+
+    fn plist_of(job: &str) -> Option<PathBuf> {
+        Some(home()?.join(format!("Library/LaunchAgents/{job}.plist")))
+    }
+
+    /// Unloads the agent `job` and deletes its file.
+    fn remove(job: &str) -> Result<()> {
+        let path = plist_of(job).ok_or(Error::NoHome)?;
+        let _ = command("launchctl", &["bootout", &format!("{}/{job}", domain()?)]);
+        remove_own(&path)
     }
 
     fn escape(s: &str) -> String {
@@ -284,25 +295,15 @@ mod scheduler {
     }
 
     pub(super) fn uninstall() -> Result<()> {
-        let path = plist_path().ok_or(Error::NoHome)?;
-        let _ = command("launchctl", &["bootout", &format!("{}/{JOB}", domain()?)]);
-        remove_own(&path)
+        remove(JOB)
     }
 
     /// Removes the agent installed under the former name, if any.
     pub(super) fn remove_legacy() -> Result<bool> {
-        let path = home()
-            .ok_or(Error::NoHome)?
-            .join(format!("Library/LaunchAgents/{LEGACY_JOB}.plist"));
-        if !path.exists() {
+        if !plist_of(LEGACY_JOB).is_some_and(|p| p.exists()) {
             return Ok(false);
         }
-        let _ = command(
-            "launchctl",
-            &["bootout", &format!("{}/{LEGACY_JOB}", domain()?)],
-        );
-        remove_own(&path)?;
-        Ok(true)
+        remove(LEGACY_JOB).map(|()| true)
     }
 }
 
@@ -318,24 +319,32 @@ mod scheduler {
     }
 
     fn unit(ext: &str) -> Option<PathBuf> {
-        Some(unit_dir()?.join(format!("{JOB}.{ext}")))
+        unit_of(JOB, ext)
+    }
+
+    fn unit_of(job: &str, ext: &str) -> Option<PathBuf> {
+        Some(unit_dir()?.join(format!("{job}.{ext}")))
+    }
+
+    /// Stops the timer of `job` and deletes its two units.
+    fn remove(job: &str) -> Result<()> {
+        let _ = command(
+            "systemctl",
+            &["--user", "disable", "--now", &format!("{job}.timer")],
+        );
+        for ext in ["timer", "service"] {
+            remove_own(&unit_of(job, ext).ok_or(Error::NoHome)?)?;
+        }
+        let _ = command("systemctl", &["--user", "daemon-reload"]);
+        Ok(())
     }
 
     /// Removes the timer installed under the former name, if any.
     pub(super) fn remove_legacy() -> Result<bool> {
-        let dir = unit_dir().ok_or(Error::NoHome)?;
-        let timer = dir.join(format!("{LEGACY_JOB}.timer"));
-        if !timer.exists() {
+        if !unit_of(LEGACY_JOB, "timer").is_some_and(|p| p.exists()) {
             return Ok(false);
         }
-        let _ = command(
-            "systemctl",
-            &["--user", "disable", "--now", &format!("{LEGACY_JOB}.timer")],
-        );
-        remove_own(&timer)?;
-        remove_own(&dir.join(format!("{LEGACY_JOB}.service")))?;
-        let _ = command("systemctl", &["--user", "daemon-reload"]);
-        Ok(true)
+        remove(LEGACY_JOB).map(|()| true)
     }
 
     pub(super) fn service(exe: &Path) -> String {
@@ -375,15 +384,7 @@ mod scheduler {
     }
 
     pub(super) fn uninstall() -> Result<()> {
-        let _ = command(
-            "systemctl",
-            &["--user", "disable", "--now", &format!("{JOB}.timer")],
-        );
-        for ext in ["timer", "service"] {
-            remove_own(&unit(ext).ok_or(Error::NoHome)?)?;
-        }
-        let _ = command("systemctl", &["--user", "daemon-reload"]);
-        Ok(())
+        remove(JOB)
     }
 }
 
@@ -400,8 +401,11 @@ mod scheduler {
         if schtasks(&["/Query", "/TN", LEGACY_TASK]).is_err() {
             return Ok(false);
         }
-        schtasks(&["/Delete", "/F", "/TN", LEGACY_TASK])?;
-        Ok(true)
+        remove(LEGACY_TASK).map(|()| true)
+    }
+
+    fn remove(task: &str) -> Result<()> {
+        schtasks(&["/Delete", "/F", "/TN", task]).map(drop)
     }
 
     fn schtasks(args: &[&str]) -> Result<String> {
@@ -444,7 +448,7 @@ mod scheduler {
     }
 
     pub(super) fn uninstall() -> Result<()> {
-        schtasks(&["/Delete", "/F", "/TN", TASK]).map(drop)
+        remove(TASK)
     }
 }
 

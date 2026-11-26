@@ -170,26 +170,14 @@ pub(super) fn open_release(release: &Release) {
 /// Discreet entry above the theme switch: the new version, a click away.
 fn update_row(ui: &mut Ui, release: &Release) -> egui::Response {
     let p = palette(ui.ctx());
-    let label = update_label(release);
-    let (rect, resp) = list_row(ui, PLACE_HEIGHT, false);
-    let resp = resp.on_hover_text("Ouvrir la page de téléchargement");
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
-    let painter = ui.painter();
-    painter.text(
-        rect.left_center() + vec2(10.0, 0.0),
-        Align2::LEFT_CENTER,
+    status_row(
+        ui,
         ph::ARROW_CIRCLE_UP,
-        font(16.0, Weight::Regular),
+        &update_label(release),
         p.accent,
-    );
-    painter.text(
-        rect.left_center() + vec2(34.0, 0.0),
-        Align2::LEFT_CENTER,
-        label,
-        font(13.0, Weight::Medium),
-        p.accent,
-    );
-    resp
+        false,
+    )
+    .on_hover_text("Ouvrir la page de téléchargement")
 }
 
 /// The running video batch, a click away from its banner.
@@ -201,13 +189,27 @@ fn batch_row(ui: &mut Ui, b: &super::videos::Batch, collapsed: bool) -> egui::Re
         b.total,
         b.fraction * 100.0
     );
+    status_row(ui, ph::FILM_STRIP, &label, p.text, collapsed)
+        .on_hover_text("Voir l'optimisation des vidéos")
+}
+
+/// A clickable row at the bottom of the sidebar: an accent icon and a label
+/// (hidden when the sidebar is collapsed).
+fn status_row(
+    ui: &mut Ui,
+    icon: &str,
+    label: &str,
+    label_color: egui::Color32,
+    collapsed: bool,
+) -> egui::Response {
+    let p = palette(ui.ctx());
     let (rect, resp) = list_row(ui, PLACE_HEIGHT, false);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let painter = ui.painter();
     painter.text(
         rect.left_center() + vec2(10.0, 0.0),
         Align2::LEFT_CENTER,
-        ph::FILM_STRIP,
+        icon,
         font(16.0, Weight::Regular),
         p.accent,
     );
@@ -217,10 +219,10 @@ fn batch_row(ui: &mut Ui, b: &super::videos::Batch, collapsed: bool) -> egui::Re
             Align2::LEFT_CENTER,
             label,
             font(13.0, Weight::Medium),
-            p.text,
+            label_color,
         );
     }
-    resp.on_hover_text("Voir l'optimisation des vidéos")
+    resp
 }
 
 fn brand(ui: &mut Ui, logo: &egui::TextureHandle, collapsed: bool) {

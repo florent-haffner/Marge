@@ -196,32 +196,9 @@ pub fn save_dir() -> Option<PathBuf> {
 
 /// Writes the bookmarks file in `dir`, never over an existing file.
 pub fn save(saved: &[(Browser, Vec<Tab>)], dir: &Path, stamp: &str) -> Result<PathBuf> {
-    std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
     let title = format!("Onglets fermés par Relief le {stamp}");
     let html = bookmarks_html(saved, &title);
-    for n in 1.. {
-        let name = if n == 1 {
-            format!("Onglets {stamp}.html")
-        } else {
-            format!("Onglets {stamp} ({n}).html")
-        };
-        let path = dir.join(name);
-        let file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path);
-        match file {
-            Ok(mut f) => {
-                use std::io::Write;
-                f.write_all(html.as_bytes())
-                    .map_err(|e| Error::io(&path, e))?;
-                return Ok(path);
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(Error::io(&path, e)),
-        }
-    }
-    unreachable!("an unused file name always exists")
+    crate::fs::write_new(dir, &format!("Onglets {stamp}"), "html", &html)
 }
 
 /// Browsers open right now. Asking does not launch them, and needs no
