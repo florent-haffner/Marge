@@ -4,9 +4,11 @@
 
 1. Télécharge `Relief-<version>-macos-universal.dmg`, ouvre l'image disque et glisse **Relief** dans
    **Applications**.
-2. Si l'application n'est pas encore signée par un compte développeur Apple, macOS la bloque au premier
-   lancement : clic droit sur Relief › **Ouvrir**, puis confirme ; ou, dans un terminal :
-   `xattr -dr com.apple.quarantine /Applications/Relief.app`.
+2. L'application n'est pas encore notarisée par Apple : au premier lancement, macOS affiche « Élément
+   « Relief » non ouvert ». Clique sur **Terminé** (pas sur « Placer dans la corbeille »), puis ouvre
+   **Réglages Système › Confidentialité et sécurité** et clique sur **Ouvrir quand même** dans la section
+   Sécurité ; ou, dans un terminal : `xattr -dr com.apple.quarantine /Applications/Relief.app`.
+   Sur macOS 14 et avant, un clic droit sur Relief › **Ouvrir** suffit aussi.
 
 **Linux** (x86_64 et ARM64) : télécharge `Relief-<version>-linux-<arch>.AppImage`, puis
 `chmod +x Relief-*.AppImage` et lance-le. GTK 3 doit être installé (c'est le cas sur les bureaux courants).

@@ -33,9 +33,10 @@ l'icône dessinée par l'application : `make icons` les régénère.
 
 ## Signature macOS
 
-Sans secrets, l'application est signée ad hoc : Gatekeeper demande un clic droit › Ouvrir au premier
-lancement. Pour la signer avec un compte Apple Developer (99 $/an) et la notariser, il suffit d'ajouter ces
-secrets au dépôt (Settings › Secrets and variables › Actions) :
+Sans secrets, l'application est signée ad hoc : Gatekeeper la bloque au premier lancement, et depuis
+macOS 15 il faut passer par Réglages Système › Confidentialité et sécurité › Ouvrir quand même (le clic
+droit › Ouvrir ne suffit plus). Pour la signer avec un compte Apple Developer (99 $/an) et la notariser, il
+suffit d'ajouter ces secrets au dépôt (Settings › Secrets and variables › Actions) :
 
 | Secret                       | Contenu                                                              |
 |------------------------------|----------------------------------------------------------------------|

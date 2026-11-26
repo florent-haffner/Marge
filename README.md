@@ -105,9 +105,15 @@ Dernière version : **[0.1.0](https://github.com/florent-haffner/Relief/releases
 | Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-x86_64-unknown-linux-gnu.tar.gz)   |
 | Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
 
-**macOS** : ouvre le `.dmg` et glisse Relief dans Applications. L'application n'est pas encore signée par un
-compte développeur Apple : au premier lancement, clic droit › **Ouvrir**, ou
-`xattr -dr com.apple.quarantine /Applications/Relief.app`.
+**macOS** : ouvre le `.dmg` et glisse Relief dans Applications. L'application n'est pas encore notarisée par
+Apple : au premier lancement, macOS affiche « Élément « Relief » non ouvert ». Clique sur **Terminé** (pas sur
+« Placer dans la corbeille »), puis au choix :
+
+- **Réglages Système › Confidentialité et sécurité**, section Sécurité : **Ouvrir quand même**, puis confirme
+  (le bouton reste affiché environ une heure après la tentative d'ouverture) ;
+- ou, dans un terminal : `xattr -dr com.apple.quarantine /Applications/Relief.app`.
+
+Sur macOS 14 et avant, un clic droit sur Relief › **Ouvrir** suffit aussi.
 
 **Linux** : rends l'AppImage exécutable (`chmod +x Relief-*.AppImage`) puis lance-la ; l'archive `.tar.gz`
 contient le binaire seul. Il faut GTK 3 sur le système (présent sur les bureaux GNOME, KDE, Xfce…).
