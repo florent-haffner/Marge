@@ -231,7 +231,7 @@ fn flatten(raw: RawNode, parent: Option<NodeId>, nodes: &mut Vec<Node>) -> NodeI
 
 /// Scan `root` synchronously. Meant to be run on a background thread.
 pub fn scan(root: &Path, opts: &ScanOptions, progress: Arc<Progress>) -> Result<Tree> {
-    let root: PathBuf = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let root: PathBuf = crate::util::canonical(root).unwrap_or_else(|_| root.to_path_buf());
     let md = fs::metadata(&root).map_err(|e| Error::io(&root, e))?;
     if !md.is_dir() {
         return Err(Error::NotADirectory { path: root });

@@ -29,6 +29,10 @@ impl Space {
 
 /// Space of the volume holding `path`; `None` when it cannot be queried.
 pub fn space(path: &Path) -> Option<Space> {
+    // Windows reports the drive's space even for a path that does not exist.
+    if !path.try_exists().unwrap_or(false) {
+        return None;
+    }
     let stats = fs4::statvfs(path).ok()?;
     (stats.total_space() > 0).then(|| Space {
         total: stats.total_space(),

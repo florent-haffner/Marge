@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::cleanup::{self, Group, Target};
+#[cfg(not(windows))]
 use crate::places::home;
 use crate::{Error, Result, safety};
 

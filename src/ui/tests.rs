@@ -141,7 +141,7 @@ fn trash_asks_for_confirmation_and_cancel_keeps_the_file() {
         .state()
         .tree
         .as_ref()
-        .and_then(|t| t.find(&film.canonicalize().expect("path")));
+        .and_then(|t| t.find(&relief::util::canonical(&film).expect("path")));
     let id = id.expect("film in tree");
     h.state_mut().ask_trash(vec![id], "« film.mkv »");
     h.run_steps(3);
@@ -213,7 +213,7 @@ fn trashing_several_files_needs_the_list_checked() {
     let ids: Vec<_> = [&film, &notes]
         .iter()
         .filter_map(|p| {
-            let p = p.canonicalize().ok()?;
+            let p = relief::util::canonical(p).ok()?;
             h.state().tree.as_ref()?.find(&p)
         })
         .collect();

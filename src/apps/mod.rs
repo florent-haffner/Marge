@@ -364,14 +364,14 @@ mod tests {
             &app("Slack", "com.tinyspeck.slackmacgap", Source::MacBundle),
             h,
         );
-        let paths: Vec<String> = c.iter().map(|(p, _)| p.display().to_string()).collect();
-        assert!(paths.contains(&"/Users/alice/Library/Application Support/Slack".to_string()));
-        assert!(
-            paths
-                .contains(&"/Users/alice/Library/Containers/com.tinyspeck.slackmacgap".to_string())
-        );
-        assert!(paths.contains(
-            &"/Users/alice/Library/Preferences/com.tinyspeck.slackmacgap.plist".to_string()
+        // Compared as paths: Windows joins with `\`.
+        let has = |s: &str| c.iter().any(|(p, _)| p == Path::new(s));
+        assert!(has("/Users/alice/Library/Application Support/Slack"));
+        assert!(has(
+            "/Users/alice/Library/Containers/com.tinyspeck.slackmacgap"
+        ));
+        assert!(has(
+            "/Users/alice/Library/Preferences/com.tinyspeck.slackmacgap.plist"
         ));
         // A name that would escape its folder is never used.
         let c = leftover_candidates(&app("..", "../..", Source::MacBundle), h);

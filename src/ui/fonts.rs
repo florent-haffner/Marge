@@ -83,6 +83,25 @@ fn system_font_candidates() -> Vec<std::path::PathBuf> {
     v
 }
 
+/// Fonts with wide symbol coverage (arrows, ⌘, ⌫…), tried after the UI
+/// font on Linux, where egui's own fallback lacks them.
+const LINUX_SYMBOL_FALLBACKS: &[&str] = &[
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+];
+
+fn load_symbol_fallback() -> Option<FontData> {
+    if cfg!(any(target_os = "macos", windows)) {
+        return None;
+    }
+    LINUX_SYMBOL_FALLBACKS
+        .iter()
+        .find_map(|p| std::fs::read(p).ok())
+        .map(FontData::from_owned)
+}
+
 /// Load the first readable variable font with a `wght` axis.
 fn load_system_font() -> Option<FontData> {
     for path in system_font_candidates() {
@@ -106,6 +125,10 @@ pub fn install(ctx: &egui::Context) {
         .unwrap_or_default();
 
     let system = load_system_font();
+    let symbols = load_symbol_fallback();
+    if let Some(data) = symbols {
+        fonts.font_data.insert("symbols".into(), data.into());
+    }
     for w in Weight::ALL {
         let mut family = Vec::new();
         if let Some(data) = &system {
@@ -121,6 +144,9 @@ pub fn install(ctx: &egui::Context) {
         }
         // egui's fonts (and emoji) stay as fallbacks.
         family.extend(defaults.iter().cloned());
+        if fonts.font_data.contains_key("symbols") {
+            family.push("symbols".into());
+        }
         fonts.families.insert(w.family(), family);
     }
 

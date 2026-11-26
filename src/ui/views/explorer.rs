@@ -325,7 +325,16 @@ fn header(ui: &mut Ui, tree: &Tree, focus: NodeId) -> Option<Action> {
     let mut action = None;
     ui.horizontal(|ui| {
         if let Some(parent) = n.parent
-            && icon_button(ui, ph::ARROW_UP_LEFT, "Dossier parent  ⌫").clicked()
+            && icon_button(
+                ui,
+                ph::ARROW_UP_LEFT,
+                if cfg!(target_os = "macos") {
+                    "Dossier parent  ⌫"
+                } else {
+                    "Dossier parent  Retour arrière"
+                },
+            )
+            .clicked()
         {
             action = Some(Action::Focus(parent));
         }

@@ -124,6 +124,9 @@ fn is_windows_system(path: &Path) -> bool {
 }
 
 fn normalize(path: &Path) -> PathBuf {
+    // `\\?\C:\Windows` must be recognised as `C:\Windows`.
+    #[cfg(windows)]
+    let path = &crate::util::strip_verbatim(path.to_path_buf());
     let mut out = PathBuf::new();
     for c in path.components() {
         match c {

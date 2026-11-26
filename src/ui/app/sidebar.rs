@@ -287,7 +287,10 @@ fn nav_item(ui: &mut Ui, item: &NavItem) -> (Rect, bool) {
         badge(ui, rect, &item.badge, item.collapsed);
     }
     let tip = if item.enabled {
-        format!("{label}  ⌘{}", item.view.shortcut())
+        format!(
+            "{label}  {}",
+            crate::ui::cmd_key(&item.view.shortcut().to_string())
+        )
     } else {
         "Disponible une fois l'analyse terminée".to_owned()
     };

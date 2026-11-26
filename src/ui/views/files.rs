@@ -169,7 +169,11 @@ fn filter_bar(ui: &mut Ui, filter: &mut FileFilter, focus_search: bool) {
             ui.horizontal_wrapped(|ui| {
                 let edit = ui.add(
                     egui::TextEdit::singleline(&mut filter.text)
-                        .hint_text(format!("{}  Nom ou extension   ⌘F", ph::MAGNIFYING_GLASS))
+                        .hint_text(format!(
+                            "{}  Nom ou extension   {}",
+                            ph::MAGNIFYING_GLASS,
+                            crate::ui::cmd_key("F")
+                        ))
                         .desired_width(240.0)
                         .margin(Margin::symmetric(8, 6)),
                 );
@@ -235,7 +239,9 @@ fn category_combo(ui: &mut Ui, category: &mut Option<Category>) {
             for c in Category::ALL {
                 ui.selectable_value(category, Some(c), label(c));
             }
-        });
+        })
+        .response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Catégorie"));
 }
 
 /// Count and total of the listed files. Returns `true` on "trash them all".

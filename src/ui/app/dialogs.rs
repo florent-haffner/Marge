@@ -17,15 +17,23 @@ use crate::ui::widgets::{self, Choice, Confirm, caption, secondary_button};
 use crate::util;
 
 /// Keyboard shortcuts listed in the About dialog.
-const SHORTCUTS: [(&str, &str); 7] = [
-    ("⌘1 … ⌘6", "Changer de vue"),
-    ("⌘O", "Choisir un dossier"),
-    ("⌘R", "Réanalyser"),
-    ("⌘F", "Filtrer les fichiers"),
-    ("⌘B", "Barre latérale"),
-    ("⌫   ⌘↑", "Dossier parent"),
-    ("Échap", "Désélectionner, fermer"),
-];
+fn shortcuts() -> [(String, &'static str); 7] {
+    use crate::ui::cmd_key as cmd;
+    let parent = if cfg!(target_os = "macos") {
+        "⌫   ⌘↑".to_owned()
+    } else {
+        "Retour arrière   Ctrl+Haut".to_owned()
+    };
+    [
+        (format!("{} … {}", cmd("1"), cmd("6")), "Changer de vue"),
+        (cmd("O"), "Choisir un dossier"),
+        (cmd("R"), "Réanalyser"),
+        (cmd("F"), "Filtrer les fichiers"),
+        (cmd("B"), "Barre latérale"),
+        (parent, "Dossier parent"),
+        ("Échap".to_owned(), "Désélectionner, fermer"),
+    ]
+}
 
 /// Rows shown in a dialog listing many paths.
 const MAX_LISTED: usize = 200;
@@ -438,7 +446,7 @@ impl ReliefApp {
                 .num_columns(2)
                 .spacing([24.0, 6.0])
                 .show(ui, |ui| {
-                    for (k, v) in SHORTCUTS {
+                    for (k, v) in shortcuts() {
                         ui.label(text(k, 12.5, Weight::Semibold).color(p.accent));
                         ui.label(text(v, 12.5, Weight::Regular).color(p.muted));
                         ui.end_row();
@@ -588,8 +596,13 @@ pub(crate) fn tabs_notes(b: Browser) -> Vec<String> {
         )
     } else {
         format!(
-            "{}  Ferme les fenêtres du navigateur ; ⇧⌘T les rouvre aussi dans la plupart des navigateurs.",
-            ph::ARROW_COUNTER_CLOCKWISE
+            "{}  Ferme les fenêtres du navigateur ; {} les rouvre aussi dans la plupart des navigateurs.",
+            ph::ARROW_COUNTER_CLOCKWISE,
+            if cfg!(target_os = "macos") {
+                "⇧⌘T"
+            } else {
+                "Ctrl+Maj+T"
+            }
         )
     });
     notes

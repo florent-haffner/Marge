@@ -54,12 +54,13 @@ impl ReliefApp {
     pub(super) fn topbar(&mut self, ui: &mut Ui) {
         window_drag(ui);
         ui.horizontal_centered(|ui| {
-            let tip = if self.sidebar_collapsed {
-                "Afficher la barre latérale  ⌘B"
+            let action = if self.sidebar_collapsed {
+                "Afficher"
             } else {
-                "Masquer la barre latérale  ⌘B"
+                "Masquer"
             };
-            if icon_button(ui, ph::SIDEBAR_SIMPLE, tip).clicked() {
+            let tip = format!("{action} la barre latérale  {}", crate::ui::cmd_key("B"));
+            if icon_button(ui, ph::SIDEBAR_SIMPLE, &tip).clicked() {
                 self.sidebar_collapsed = !self.sidebar_collapsed;
             }
             ui.add_space(4.0);
@@ -199,7 +200,10 @@ fn picker_menu(resp: &Response, places: &[Place]) -> Option<Pick> {
             format!("{}   Choisir un dossier…", ph::FOLDER_PLUS),
             Weight::Medium,
         );
-        if ui.add(browse.shortcut_text("⌘O")).clicked() {
+        if ui
+            .add(browse.shortcut_text(crate::ui::cmd_key("O")))
+            .clicked()
+        {
             pick = Some(Pick::Browse);
         }
     });
@@ -236,7 +240,12 @@ fn breadcrumb(ui: &mut Ui, tree: &Tree, chain: &[NodeId]) -> Option<NodeId> {
 
 /// Scan duration and rescan button. Returns `true` on rescan.
 fn scan_info(ui: &mut Ui, tree: &Tree, elapsed: Duration) -> bool {
-    let rescan = icon_button(ui, ph::ARROWS_CLOCKWISE, "Réanalyser  ⌘R").clicked();
+    let rescan = icon_button(
+        ui,
+        ph::ARROWS_CLOCKWISE,
+        &format!("Réanalyser  {}", crate::ui::cmd_key("R")),
+    )
+    .clicked();
     let errors = if tree.errors > 0 {
         format!(" · {} inaccessibles", util::count(tree.errors))
     } else {
