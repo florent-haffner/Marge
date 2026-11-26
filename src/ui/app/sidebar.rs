@@ -42,7 +42,7 @@ struct NavItem {
 impl ReliefApp {
     pub(super) fn sidebar(&mut self, ui: &mut Ui, collapsed: bool) {
         ui.add_space(TITLEBAR_INSET + 14.0);
-        brand(ui, &self.logo, collapsed);
+        brand(ui, &self.logo_small, collapsed);
         ui.add_space(18.0);
         self.navigation(ui, collapsed);
         ui.add_space(20.0);

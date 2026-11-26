@@ -210,6 +210,8 @@ pub struct ReliefApp {
     pub update: Option<Release>,
     view_changed: Instant,
     logo: egui::TextureHandle,
+    /// The same mark drawn for small sizes (sidebar): fewer, thicker lines.
+    logo_small: egui::TextureHandle,
     /// `--screenshot FILE`: save the window once everything is loaded, then quit.
     pub screenshot: Option<PathBuf>,
     ready_since: Option<Instant>,
@@ -225,15 +227,18 @@ impl ReliefApp {
         fonts::install(&cc.egui_ctx);
         theme::install(&cc.egui_ctx);
         cc.egui_ctx.set_theme(theme_pref);
-        let logo = {
-            let size = 256;
+        let logo_texture = |name: &str, size: usize| {
             let img = egui::ColorImage::from_rgba_unmultiplied(
                 [size, size],
                 &icons::app_icon_rgba(size as u32),
             );
             cc.egui_ctx
-                .load_texture("relief-logo", img, egui::TextureOptions::LINEAR)
+                .load_texture(name, img, egui::TextureOptions::LINEAR)
         };
+        let logo = logo_texture("relief-logo", 256);
+        // Shown at 26 points: 64 px is sharp on Retina screens and uses the
+        // icon's simplified small-size drawing.
+        let logo_small = logo_texture("relief-logo-small", 64);
         let (mailbox, rx) = Mailbox::new(&cc.egui_ctx);
         let mut app = ReliefApp {
             view: view.unwrap_or(View::Overview),
@@ -298,6 +303,7 @@ impl ReliefApp {
             update: None,
             view_changed: Instant::now(),
             logo,
+            logo_small,
             screenshot: None,
             ready_since: None,
         };
