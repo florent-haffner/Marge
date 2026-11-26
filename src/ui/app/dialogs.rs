@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Sense, Stroke, Ui, vec2};
 
-use super::StrataApp;
+use super::ReliefApp;
 use crate::apps::{App, Removal};
 use crate::tabs::Browser;
 use crate::ui::fonts::{Weight, icon as ph, text};
@@ -30,7 +30,7 @@ const SHORTCUTS: [(&str, &str); 7] = [
 /// Rows shown in a dialog listing many paths.
 const MAX_LISTED: usize = 200;
 
-impl StrataApp {
+impl ReliefApp {
     pub(super) fn trash_modal(&mut self, ctx: &egui::Context) {
         let (Some(pending), Some(tree)) = (&mut self.pending_trash, &self.tree) else {
             return;
@@ -189,7 +189,7 @@ impl StrataApp {
             glyph: ph::SPARKLE,
             color: p.accent,
             title: format!("Nettoyer {} ?", util::size(total)),
-            subtitle: "Voici ce que Strata va faire. Décoche ce que tu veux garder.".into(),
+            subtitle: "Voici ce que Relief va faire. Décoche ce que tu veux garder.".into(),
             action: "Nettoyer",
             enabled: any,
         };
@@ -300,7 +300,7 @@ impl StrataApp {
             ui.label(
                 text(
                     format!(
-                        "{}  La liste sera enregistrée dans Documents › Strata › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).",
+                        "{}  La liste sera enregistrée dans Documents › Relief › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).",
                         ph::FLOPPY_DISK,
                         util::stamp(util::now())
                     ),
@@ -338,7 +338,7 @@ impl StrataApp {
                 ui,
                 ph::BUG,
                 p.warn,
-                "Strata s'est fermé de façon inattendue",
+                "Relief s'est fermé de façon inattendue",
                 "Signaler le problème aide à le corriger. Rien n'est envoyé sans toi.",
             );
             ui.add_space(10.0);
@@ -399,7 +399,7 @@ impl StrataApp {
                 let (r, _) = ui.allocate_exact_size(vec2(80.0, 80.0), Sense::hover());
                 widgets::app_mark(ui.painter(), r, &self.logo);
                 ui.add_space(6.0);
-                ui.label(text("Strata", 22.0, Weight::Bold));
+                ui.label(text("Relief", 22.0, Weight::Bold));
                 caption(ui, format!("Version {}", env!("CARGO_PKG_VERSION")));
                 if let Some(release) = &self.update {
                     ui.hyperlink_to(
@@ -423,8 +423,8 @@ impl StrataApp {
                 );
                 ui.add_space(6.0);
                 ui.hyperlink_to(
-                    format!("{}  github.com/florent-haffner/Strata", ph::GITHUB_LOGO),
-                    "https://github.com/florent-haffner/Strata",
+                    format!("{}  github.com/florent-haffner/Relief", ph::GITHUB_LOGO),
+                    "https://github.com/florent-haffner/Relief",
                 );
                 ui.hyperlink_to(
                     format!("{}  Signaler un bug…", ph::BUG),

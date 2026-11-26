@@ -1,4 +1,4 @@
-# Publie Strata dans la release GitHub du tag : .dmg universel pour macOS,
+# Publie Relief dans la release GitHub du tag : .dmg universel pour macOS,
 # AppImage et .tar.gz pour Linux (x86_64 et ARM64), .zip pour Windows.
 # Chaque fichier est accompagné de son empreinte SHA-256.
 name: Release
@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --title "Strata $TAG" --generate-notes \
+            gh release create "$TAG" --verify-tag --title "Relief $TAG" --generate-notes \
               --notes-file .github/release-notes.md
           fi
 
@@ -97,7 +97,7 @@ jobs:
           rm "$RUNNER_TEMP/certificate.p12"
           echo "SIGN_IDENTITY=$MACOS_SIGN_IDENTITY" >> "$GITHUB_ENV"
 
-      - name: Strata.app universel et image disque
+      - name: Relief.app universel et image disque
         run: make dmg UNIVERSAL=1
 
       - name: Notarisation
@@ -109,9 +109,9 @@ jobs:
 
       - name: Contrôle du paquet
         run: |
-          lipo -info dist/Strata.app/Contents/MacOS/Strata
-          codesign --verify --strict --verbose=2 dist/Strata.app
-          ./dist/Strata.app/Contents/MacOS/Strata --version
+          lipo -info dist/Relief.app/Contents/MacOS/Relief
+          codesign --verify --strict --verbose=2 dist/Relief.app
+          ./dist/Relief.app/Contents/MacOS/Relief --version
           if [ -n "$MACOS_CERTIFICATE" ] && [ -n "$NOTARY_KEY_P8" ]; then spctl --assess --type open --context context:primary-signature -v dist/*.dmg; fi
 
       - name: Dépôt dans la release
@@ -166,7 +166,7 @@ jobs:
           make dist
           make appimage
           (cd dist && for f in *.tar.gz; do sha256sum "$f" > "$f.sha256"; done)
-          ./dist/Strata-*.AppImage --version
+          ./dist/Relief-*.AppImage --version
 
       - name: Dépôt dans la release
         env:
@@ -200,9 +200,9 @@ jobs:
         run: |
           cargo build --release
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
-          $name = "Strata-$version-windows-x86_64"
+          $name = "Relief-$version-windows-x86_64"
           New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
-          Copy-Item target/release/Strata.exe, README.md, LICENSE-MIT, LICENSE-APACHE "dist/$name/"
+          Copy-Item target/release/Relief.exe, README.md, LICENSE-MIT, LICENSE-APACHE "dist/$name/"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -Force
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"

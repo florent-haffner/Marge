@@ -1,4 +1,4 @@
-//! The six main views, one module each, as `impl StrataApp` blocks.
+//! The six main views, one module each, as `impl ReliefApp` blocks.
 //!
 //! Sub-parts of a view are plain functions that return what the user asked
 //! for (a [`Nav`] request, a selection…) instead of mutating captured state:
@@ -16,7 +16,7 @@ pub use files::FileFilter;
 pub use smart::SmartPlan;
 
 use crate::model::NodeId;
-use crate::ui::app::{StrataApp, View};
+use crate::ui::app::{ReliefApp, View};
 
 /// A request to go to another view, raised by a click.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,7 +29,7 @@ pub enum Nav {
     Suggestions,
 }
 
-impl StrataApp {
+impl ReliefApp {
     /// Apply a navigation request.
     pub fn navigate(&mut self, nav: Nav) {
         match nav {

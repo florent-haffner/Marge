@@ -1,4 +1,4 @@
-# Strata — tâches courantes. `make help` pour la liste.
+# Relief — tâches courantes. `make help` pour la liste.
 
 # rustup installé par Homebrew est « keg-only » : ni cargo ni rustc ne sont dans le PATH du shell.
 # On ajoute ses dossiers au PATH des commandes lancées, et on désigne cargo par son chemin absolu :
@@ -9,7 +9,7 @@ space := $(empty) $(empty)
 export PATH := $(subst $(space),:,$(RUST_BIN)):$(PATH)
 
 CARGO   ?= $(firstword $(wildcard $(addsuffix /cargo,$(RUST_BIN))) cargo)
-APP     := Strata
+APP     := Relief
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 TARGET  ?=
 DIR     ?=
@@ -36,7 +36,7 @@ else
   MAC_DEP  := release
   MAC_ARCH := $(shell uname -m)
 endif
-DMG := $(DIST)/Strata-$(VERSION)-macos-$(MAC_ARCH).dmg
+DMG := $(DIST)/Relief-$(VERSION)-macos-$(MAC_ARCH).dmg
 
 # Signature macOS : « - » (ad hoc) par défaut ; une identité « Developer ID Application: … » active le
 # runtime renforcé et l'horodatage, exigés par la notarisation.
@@ -96,22 +96,22 @@ universal-macos: ## Binaire macOS universel (Apple Silicon + Intel)
 	@lipo -info $(MAC_BIN)
 
 # Sans identité (SIGN_IDENTITY=-), signature ad hoc : le paquet reste cohérent pour Gatekeeper sur Apple Silicon.
-app-macos: $(MAC_DEP) ## Paquet dist/Strata.app (UNIVERSAL=1 pour Apple Silicon + Intel)
-	@rm -rf $(DIST)/Strata.app && mkdir -p $(DIST)/Strata.app/Contents/MacOS
-	@mkdir -p $(DIST)/Strata.app/Contents/Resources
-	cp $(MAC_BIN) $(DIST)/Strata.app/Contents/MacOS/$(APP)
-	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(DIST)/Strata.app/Contents/Info.plist
-	@rm -rf $(DIST)/Strata.iconset && $(MAC_BIN) --export-iconset $(DIST)/Strata.iconset
-	iconutil -c icns -o $(DIST)/Strata.app/Contents/Resources/Strata.icns $(DIST)/Strata.iconset
-	@rm -rf $(DIST)/Strata.iconset
-	codesign --force --sign "$(SIGN_IDENTITY)" $(SIGN_FLAGS) $(DIST)/Strata.app
-	@echo "→ $(DIST)/Strata.app (glisse-le dans /Applications)"
+app-macos: $(MAC_DEP) ## Paquet dist/Relief.app (UNIVERSAL=1 pour Apple Silicon + Intel)
+	@rm -rf $(DIST)/Relief.app && mkdir -p $(DIST)/Relief.app/Contents/MacOS
+	@mkdir -p $(DIST)/Relief.app/Contents/Resources
+	cp $(MAC_BIN) $(DIST)/Relief.app/Contents/MacOS/$(APP)
+	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(DIST)/Relief.app/Contents/Info.plist
+	@rm -rf $(DIST)/Relief.iconset && $(MAC_BIN) --export-iconset $(DIST)/Relief.iconset
+	iconutil -c icns -o $(DIST)/Relief.app/Contents/Resources/Relief.icns $(DIST)/Relief.iconset
+	@rm -rf $(DIST)/Relief.iconset
+	codesign --force --sign "$(SIGN_IDENTITY)" $(SIGN_FLAGS) $(DIST)/Relief.app
+	@echo "→ $(DIST)/Relief.app (glisse-le dans /Applications)"
 
-dmg: app-macos ## Image disque dist/Strata-<version>-macos-<arch>.dmg
+dmg: app-macos ## Image disque dist/Relief-<version>-macos-<arch>.dmg
 	@rm -rf $(DIST)/dmg $(DMG) && mkdir -p $(DIST)/dmg
-	cp -R $(DIST)/Strata.app $(DIST)/dmg/
+	cp -R $(DIST)/Relief.app $(DIST)/dmg/
 	ln -s /Applications $(DIST)/dmg/Applications
-	hdiutil create -volname "Strata $(VERSION)" -srcfolder $(DIST)/dmg -fs HFS+ -format UDZO -ov $(DMG)
+	hdiutil create -volname "Relief $(VERSION)" -srcfolder $(DIST)/dmg -fs HFS+ -format UDZO -ov $(DMG)
 	@rm -rf $(DIST)/dmg
 	@if [ "$(SIGN_IDENTITY)" != "-" ]; then codesign --force --sign "$(SIGN_IDENTITY)" --timestamp $(DMG); fi
 	cd $(DIST) && shasum -a 256 $(notdir $(DMG)) > $(notdir $(DMG)).sha256
@@ -128,11 +128,11 @@ notarize: ## Notarise et agrafe l'image disque signée (SIGN_IDENTITY et NOTARY_
 	cd $(DIST) && shasum -a 256 $(notdir $(DMG)) > $(notdir $(DMG)).sha256
 
 # Linux : AppImage autonome, sauf GTK 3 et la glibc, pris sur le système. Il faut appimagetool dans le PATH.
-APPIMAGE := $(DIST)/Strata-$(VERSION)-linux-$(shell uname -m).AppImage
-appimage: release ## Linux : dist/Strata-<version>-linux-<arch>.AppImage (appimagetool requis)
+APPIMAGE := $(DIST)/Relief-$(VERSION)-linux-$(shell uname -m).AppImage
+appimage: release ## Linux : dist/Relief-<version>-linux-<arch>.AppImage (appimagetool requis)
 	@rm -rf $(DIST)/AppDir && mkdir -p $(DIST)/AppDir/usr/bin
 	cp target/$(if $(TARGET),$(TARGET)/)release/$(APP) $(DIST)/AppDir/usr/bin/
-	cp packaging/linux/strata.desktop packaging/linux/strata.png $(DIST)/AppDir/
+	cp packaging/linux/relief.desktop packaging/linux/relief.png $(DIST)/AppDir/
 	ln -s usr/bin/$(APP) $(DIST)/AppDir/AppRun
 	ARCH=$(shell uname -m) appimagetool $(DIST)/AppDir $(APPIMAGE)
 	@rm -rf $(DIST)/AppDir
@@ -141,6 +141,6 @@ appimage: release ## Linux : dist/Strata-<version>-linux-<arch>.AppImage (appima
 
 icons: build ## Régénère l'icône Windows (.ico) et l'icône Linux depuis l'icône dessinée
 	@rm -rf $(DIST)/icons && ./target/debug/$(APP)$(EXE) --export-iconset $(DIST)/icons
-	python3 scripts/make_ico.py $(DIST)/icons packaging/windows/Strata.ico
-	cp $(DIST)/icons/icon_256x256.png packaging/linux/strata.png
+	python3 scripts/make_ico.py $(DIST)/icons packaging/windows/Relief.ico
+	cp $(DIST)/icons/icon_256x256.png packaging/linux/relief.png
 	@rm -rf $(DIST)/icons

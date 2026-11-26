@@ -595,7 +595,7 @@ mod tests {
 
     #[test]
     fn tools_are_found_outside_the_path() {
-        // Strata opened from the Finder: almost nothing in PATH.
+        // Relief opened from the Finder: almost nothing in PATH.
         let found = tool("ffprobe");
         if found.is_absolute() {
             assert!(found.is_file());
@@ -604,11 +604,11 @@ mod tests {
             assert!(found.is_absolute(), "{found:?}");
         }
         assert_eq!(
-            tool("pas-un-outil-strata"),
+            tool("pas-un-outil-relief"),
             Path::new(if cfg!(windows) {
-                "pas-un-outil-strata.exe"
+                "pas-un-outil-relief.exe"
             } else {
-                "pas-un-outil-strata"
+                "pas-un-outil-relief"
             })
         );
     }

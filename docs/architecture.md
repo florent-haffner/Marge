@@ -2,8 +2,8 @@
 
 Le dépôt contient deux cibles :
 
-- la bibliothèque **`strata`** (`src/lib.rs`) : tout le cœur, sans interface ni dépendance graphique ;
-- l'exécutable **`Strata`** (`src/main.rs`, `src/ui/`) : l'interface egui, qui appelle la bibliothèque.
+- la bibliothèque **`relief`** (`src/lib.rs`) : tout le cœur, sans interface ni dépendance graphique ;
+- l'exécutable **`Relief`** (`src/main.rs`, `src/ui/`) : l'interface egui, qui appelle la bibliothèque.
 
 Cette séparation permet de tester le cœur seul et d'ajouter d'autres façades (ligne de commande JSON, serveur
 MCP : voir le TODO) sans toucher à l'interface.
@@ -42,7 +42,7 @@ cleanup / apps ──▶ cibles à vider ou désinstaller ──▶ fs::trash_al
 | `transcode.rs`    | optimisation des vidéos par lots : file, encodage, vérification, originaux mis de côté |
 | `update.rs`       | recherche d'une version plus récente sur GitHub                                   |
 | `util.rs`         | formatage des tailles, nombres, âges et dates                                     |
-| `error.rs`        | type d'erreur commun (`strata::Error`), messages en français                      |
+| `error.rs`        | type d'erreur commun (`relief::Error`), messages en français                      |
 
 ## Interface
 

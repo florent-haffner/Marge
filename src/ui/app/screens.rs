@@ -5,14 +5,14 @@ use std::time::Duration;
 
 use egui::{Margin, Sense, Ui, vec2};
 
-use super::{Phase, StrataApp};
+use super::{Phase, ReliefApp};
 use crate::places::{self};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, caption, card, primary_button, secondary_button};
 use crate::util;
 
-impl StrataApp {
+impl ReliefApp {
     // -- screens -------------------------------------------------------------
 
     pub(super) fn home(&mut self, ui: &mut Ui) {
@@ -25,7 +25,7 @@ impl StrataApp {
             ui.label(text("Où passe ton espace disque ?", 28.0, Weight::Bold).color(p.text));
             ui.label(
                 text(
-                    "Choisis un dossier, un disque ou un partage réseau : Strata en dresse la carte et propose quoi optimiser.",
+                    "Choisis un dossier, un disque ou un partage réseau : Relief en dresse la carte et propose quoi optimiser.",
                     14.0,
                     Weight::Regular,
                 )

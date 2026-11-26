@@ -1,9 +1,9 @@
-//! Looks for a newer release of Strata on GitHub.
+//! Looks for a newer release of Relief on GitHub.
 //!
 //! One anonymous request to the public GitHub API, nothing else: no
 //! identifier, no data about the machine or the disk, only a user agent
-//! naming Strata and its version. Disabled with `--no-update-check` or the
-//! `STRATA_NO_UPDATE_CHECK` environment variable.
+//! naming Relief and its version. Disabled with `--no-update-check` or the
+//! `RELIEF_NO_UPDATE_CHECK` environment variable.
 
 use std::fmt;
 use std::time::Duration;
@@ -11,9 +11,9 @@ use std::time::Duration;
 use crate::{Error, Result};
 
 /// Public page of the project.
-pub const REPOSITORY: &str = "https://github.com/florent-haffner/Strata";
+pub const REPOSITORY: &str = "https://github.com/florent-haffner/Relief";
 /// Latest published release (drafts and pre-releases excluded by GitHub).
-const LATEST_API: &str = "https://api.github.com/repos/florent-haffner/Strata/releases/latest";
+const LATEST_API: &str = "https://api.github.com/repos/florent-haffner/Relief/releases/latest";
 /// A slow or unreachable network must not keep a thread busy for long.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -77,10 +77,10 @@ pub fn newer(release: Option<Release>, current: Version) -> Option<Release> {
     release.filter(|r| r.version > current)
 }
 
-/// Whether the user turned the check off (`STRATA_NO_UPDATE_CHECK` set to
+/// Whether the user turned the check off (`RELIEF_NO_UPDATE_CHECK` set to
 /// anything but empty or `0`).
 pub fn disabled_by_env() -> bool {
-    std::env::var_os("STRATA_NO_UPDATE_CHECK").is_some_and(|v| !v.is_empty() && v != "0")
+    std::env::var_os("RELIEF_NO_UPDATE_CHECK").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
 /// Asks GitHub for the latest release; `Some` only when it is newer than this
@@ -88,7 +88,7 @@ pub fn disabled_by_env() -> bool {
 pub fn check() -> Result<Option<Release>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
-        .user_agent(format!("Strata/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Relief/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let response = agent

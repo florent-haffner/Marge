@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Strata
+Name=Relief
 GenericName=Disk Usage Analyzer
 GenericName[fr]=Analyseur d'espace disque
 Comment=See where your disk space goes and free it safely
 Comment[fr]=Voir où passe l'espace disque et le libérer sans risque
-Exec=Strata %f
-Icon=strata
+Exec=Relief %f
+Icon=relief
 Terminal=false
 Categories=Utility;System;Filesystem;
 Keywords=disk;space;usage;cleanup;storage;
-StartupWMClass=strata
+StartupWMClass=relief

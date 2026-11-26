@@ -6,7 +6,7 @@ pub mod theme;
 pub mod views;
 pub mod widgets;
 
-pub use app::StrataApp;
+pub use app::ReliefApp;
 
 #[cfg(test)]
 mod tests;

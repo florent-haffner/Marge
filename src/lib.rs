@@ -1,4 +1,4 @@
-//! Strata's core: everything except the user interface.
+//! Relief's core: everything except the user interface.
 //!
 //! - [`scan`] walks a folder in parallel into a [`model::Tree`];
 //! - [`stats`] summarizes a subtree, [`suggest`] proposes optimisations;
@@ -12,7 +12,7 @@
 //! - [`transcode`] optimises a batch of videos and keeps their originals aside;
 //! - [`error`] is the error type shared by all of them.
 //!
-//! The graphical interface lives in the `Strata` binary (`src/ui`).
+//! The graphical interface lives in the `Relief` binary (`src/ui`).
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 

@@ -1,6 +1,6 @@
 # Garde-fous
 
-Strata supprime des fichiers : il doit être impossible de lui faire casser le système ou perdre des données
+Relief supprime des fichiers : il doit être impossible de lui faire casser le système ou perdre des données
 d'application, quel que soit le bouton cliqué.
 
 ## Ce qui n'est jamais touché
@@ -47,10 +47,10 @@ Fichiers ne doit pas permettre de tout jeter d'un geste :
 ## Onglets des navigateurs
 
 - la liste des onglets est **toujours enregistrée avant** de fermer quoi que ce soit, dans un fichier de favoris
-  HTML daté (`~/Documents/Strata/Onglets <date>.html`) qui n'écrase jamais un fichier existant ;
+  HTML daté (`~/Documents/Relief/Onglets <date>.html`) qui n'écrase jamais un fichier existant ;
 - si l'enregistrement échoue, rien n'est fermé ;
 - le dialogue liste les onglets et dit où sera le fichier avant le clic sur « Enregistrer et fermer » ;
-- Strata ne lit les onglets que lorsque l'utilisateur le demande : macOS affiche alors sa propre demande
+- Relief ne lit les onglets que lorsque l'utilisateur le demande : macOS affiche alors sa propre demande
   d'autorisation (« Automatisation »).
 - les fichiers de session des navigateurs (Windows, Linux, Firefox) sont **lus, jamais modifiés** ;
 - la fermeture imite le bouton de fermeture des fenêtres (AppleScript, `WM_CLOSE` via `taskkill` sans `/F`,
@@ -61,12 +61,12 @@ Fichiers ne doit pas permettre de tout jeter d'un geste :
 
 - une vidéo ne remplace son original qu'après vérification (même durée, toutes les pistes, au moins 10 % plus
   petite) ; le fichier final n'arrive dans la bibliothèque qu'une fois complet ;
-- l'original n'est jamais supprimé à ce moment : il est **déplacé** dans `Originaux remplacés (Strata)`, et
+- l'original n'est jamais supprimé à ce moment : il est **déplacé** dans `Originaux remplacés (Relief)`, et
   remis en place si une étape échoue ;
 - seul ce dossier peut être vidé (`safety::quarantine_purge_allowed`), après 30 jours proposés et une
   confirmation qui dit que la suppression est définitive ;
-- Strata ne supprime que ses propres fichiers de travail : temporaires de `strata-videos`, copies cachées
-  `.strata-part`, file d'attente dans son dossier de logs ;
+- Relief ne supprime que ses propres fichiers de travail : temporaires de `relief-videos`, copies cachées
+  `.relief-part`, file d'attente dans son dossier de logs ;
 - un fichier qui porte déjà le nom final n'est jamais écrasé, et le Dolby Vision n'est jamais réencodé.
 
 ## Nettoyage automatique
@@ -80,9 +80,9 @@ Fichiers ne doit pas permettre de tout jeter d'un geste :
 
 ## Comment c'est garanti
 
-- **Un seul point de passage.** Les mises à la corbeille passent toutes par `strata::fs::trash_all`, qui
+- **Un seul point de passage.** Les mises à la corbeille passent toutes par `relief::fs::trash_all`, qui
   vérifie chaque chemin avec la règle de `src/safety.rs` que l'appelant lui passe. Le vidage définitif des
-  caches (`strata::cleanup::empty`) n'accepte que les dossiers de cache reconnus par
+  caches (`relief::cleanup::empty`) n'accepte que les dossiers de cache reconnus par
   `safety::cache_root_allowed`. Une suppression demandée depuis l'arbre, le tableau, une
   suggestion ou le nettoyage est refusée pour un chemin protégé, avec un message qui le dit.
 - **La corbeille d'abord.** Les fichiers vont dans la corbeille du système, après une confirmation qui liste

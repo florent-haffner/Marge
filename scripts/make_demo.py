@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a fake 'demo' folder for the README screenshots (docs/screenshots).
 
-Big files are fully sparse (no allocated block), so Strata counts their
+Big files are fully sparse (no allocated block), so Relief counts their
 apparent size (~104 GB) while they take ~20 MB on disk. A few small files hold
 real content so the duplicate finder has something to show.
 

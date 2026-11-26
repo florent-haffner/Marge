@@ -2,14 +2,14 @@
 //! executable. Nothing to do on other targets.
 
 fn main() {
-    println!("cargo:rerun-if-changed=packaging/windows/Strata.ico");
+    println!("cargo:rerun-if-changed=packaging/windows/Relief.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("packaging/windows/Strata.ico")
-        .set("ProductName", "Strata")
-        .set("FileDescription", "Strata");
+    res.set_icon("packaging/windows/Relief.ico")
+        .set("ProductName", "Relief")
+        .set("FileDescription", "Relief");
     if let Err(e) = res.compile() {
         // Cross-checking from macOS or Linux has no resource compiler: the
         // executable then simply has no icon. On Windows it is a real error.

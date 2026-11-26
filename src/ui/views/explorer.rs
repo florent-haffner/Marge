@@ -1,6 +1,6 @@
 //! Explorer: expandable tree on the left, treemap of the focused folder on the right.
 //!
-//! Every part returns an [`Action`]; [`StrataApp::apply_explorer`] applies it.
+//! Every part returns an [`Action`]; [`ReliefApp::apply_explorer`] applies it.
 
 use std::collections::HashSet;
 
@@ -8,7 +8,7 @@ use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Rect, Response,
 
 use crate::fs;
 use crate::model::{Category, NodeId, ROOT, Tree};
-use crate::ui::app::StrataApp;
+use crate::ui::app::ReliefApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, category_color, palette};
@@ -70,7 +70,7 @@ pub(crate) fn node_title(tree: &Tree, id: NodeId) -> String {
     }
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub fn explorer(&mut self, ui: &mut Ui) {
         let Some(tree) = self.tree.clone() else {
             return;

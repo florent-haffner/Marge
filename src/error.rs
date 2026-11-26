@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// Everything that can go wrong in Strata's core.
+/// Everything that can go wrong in Relief's core.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A safety rule refused to touch this path.

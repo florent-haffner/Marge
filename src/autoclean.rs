@@ -1,6 +1,6 @@
 //! Weekly automatic cleanup of the caches that rebuild themselves.
 //!
-//! The system scheduler runs `Strata --auto-clean` once a week, in the
+//! The system scheduler runs `Relief --auto-clean` once a week, in the
 //! background: a launchd agent on macOS (a missed run happens at wake-up), a
 //! systemd user timer on Linux, a scheduled task on Windows. Only the
 //! developer caches of [`cleanup`](crate::cleanup) are emptied: never the
@@ -17,7 +17,10 @@ use crate::{Error, Result, safety};
 /// Argument the scheduler passes to run a cleanup without a window.
 pub const ARGUMENT: &str = "--auto-clean";
 /// Stable name of the scheduled job (launchd label, systemd unit stem, task).
-pub const JOB: &str = "io.github.florent-haffner.strata.auto-clean";
+pub const JOB: &str = "io.github.florent-haffner.relief.auto-clean";
+/// Name of the job before the application was renamed from Strata to Relief:
+/// removed (and replaced by [`JOB`]) when found.
+pub const LEGACY_JOB: &str = "io.github.florent-haffner.strata.auto-clean";
 /// When it runs, in words, for the interface.
 pub const WHEN: &str = "chaque dimanche à midi (ou au réveil de l'ordinateur s'il dormait)";
 
@@ -117,9 +120,12 @@ pub fn disable() -> Result<()> {
     scheduler::uninstall()
 }
 
-/// When the weekly run is scheduled for another copy of Strata (moved,
+/// When the weekly run is scheduled for another copy of Relief (moved,
 /// updated, rebuilt elsewhere), points it at `exe` again.
 pub fn repair(exe: &Path) -> Result<()> {
+    if scheduler::remove_legacy()? {
+        return scheduler::install(exe);
+    }
     if scheduler::installed() && !scheduler::targets(exe) {
         scheduler::install(exe)?;
     }
@@ -138,7 +144,7 @@ fn last_report() -> Option<Report> {
     Report::decode(&std::fs::read_to_string(report_path()?).ok()?)
 }
 
-/// Where each run records its outcome: Strata's own folder, per platform.
+/// Where each run records its outcome: Relief's own folder, per platform.
 fn report_path() -> Option<PathBuf> {
     Some(crate::places::log_dir()?.join("auto-clean.txt"))
 }
@@ -163,7 +169,7 @@ fn command(program: &str, args: &[&str]) -> Result<()> {
     }
 }
 
-/// Writes one of Strata's own schedule files.
+/// Writes one of Relief's own schedule files.
 #[cfg_attr(windows, allow(dead_code))]
 fn write_own(path: &Path, content: &str) -> Result<()> {
     if !safety::own_schedule_file(path) {
@@ -177,7 +183,7 @@ fn write_own(path: &Path, content: &str) -> Result<()> {
     std::fs::write(path, content).map_err(|e| Error::io(path, e))
 }
 
-/// Deletes one of Strata's own schedule files, and nothing else.
+/// Deletes one of Relief's own schedule files, and nothing else.
 #[cfg_attr(windows, allow(dead_code))]
 fn remove_own(path: &Path) -> Result<()> {
     if !safety::own_schedule_file(path) {
@@ -281,6 +287,22 @@ mod scheduler {
         let _ = command("launchctl", &["bootout", &format!("{}/{JOB}", domain()?)]);
         remove_own(&path)
     }
+
+    /// Removes the agent installed under the former name, if any.
+    pub(super) fn remove_legacy() -> Result<bool> {
+        let path = home()
+            .ok_or(Error::NoHome)?
+            .join(format!("Library/LaunchAgents/{LEGACY_JOB}.plist"));
+        if !path.exists() {
+            return Ok(false);
+        }
+        let _ = command(
+            "launchctl",
+            &["bootout", &format!("{}/{LEGACY_JOB}", domain()?)],
+        );
+        remove_own(&path)?;
+        Ok(true)
+    }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -298,18 +320,35 @@ mod scheduler {
         Some(unit_dir()?.join(format!("{JOB}.{ext}")))
     }
 
+    /// Removes the timer installed under the former name, if any.
+    pub(super) fn remove_legacy() -> Result<bool> {
+        let dir = unit_dir().ok_or(Error::NoHome)?;
+        let timer = dir.join(format!("{LEGACY_JOB}.timer"));
+        if !timer.exists() {
+            return Ok(false);
+        }
+        let _ = command(
+            "systemctl",
+            &["--user", "disable", "--now", &format!("{LEGACY_JOB}.timer")],
+        );
+        remove_own(&timer)?;
+        remove_own(&dir.join(format!("{LEGACY_JOB}.service")))?;
+        let _ = command("systemctl", &["--user", "daemon-reload"]);
+        Ok(true)
+    }
+
     pub(super) fn service(exe: &Path) -> String {
         let exe = exe
             .to_string_lossy()
             .replace('\\', "\\\\")
             .replace('"', "\\\"");
         format!(
-            "[Unit]\nDescription=Strata : nettoyage automatique des caches\n\n\
+            "[Unit]\nDescription=Relief : nettoyage automatique des caches\n\n\
              [Service]\nType=oneshot\nExecStart=\"{exe}\" {ARGUMENT}\nNice=10\nIOSchedulingClass=idle\n"
         )
     }
 
-    const TIMER: &str = "[Unit]\nDescription=Strata : nettoyage hebdomadaire des caches\n\n\
+    const TIMER: &str = "[Unit]\nDescription=Relief : nettoyage hebdomadaire des caches\n\n\
          [Timer]\nOnCalendar=Sun 12:00\nPersistent=true\nRandomizedDelaySec=15min\n\n\
          [Install]\nWantedBy=timers.target\n";
 
@@ -351,7 +390,18 @@ mod scheduler {
 mod scheduler {
     use super::*;
 
-    const TASK: &str = "Strata\\Nettoyage automatique";
+    const TASK: &str = "Relief\\Nettoyage automatique";
+    /// The task before the application was renamed from Strata to Relief.
+    const LEGACY_TASK: &str = "Strata\\Nettoyage automatique";
+
+    /// Removes the task created under the former name, if any.
+    pub(super) fn remove_legacy() -> Result<bool> {
+        if schtasks(&["/Query", "/TN", LEGACY_TASK]).is_err() {
+            return Ok(false);
+        }
+        schtasks(&["/Delete", "/F", "/TN", LEGACY_TASK])?;
+        Ok(true)
+    }
 
     fn schtasks(args: &[&str]) -> Result<String> {
         let out = Command::new("schtasks")
@@ -435,10 +485,10 @@ mod tests {
     #[test]
     fn launchd_agent_runs_this_executable_weekly() {
         let p = scheduler::plist(Path::new(
-            "/Applications/Strata & co.app/Contents/MacOS/Strata",
+            "/Applications/Relief & co.app/Contents/MacOS/Relief",
         ));
         assert!(
-            p.contains("<string>/Applications/Strata &amp; co.app/Contents/MacOS/Strata</string>")
+            p.contains("<string>/Applications/Relief &amp; co.app/Contents/MacOS/Relief</string>")
         );
         assert!(p.contains(&format!("<string>{ARGUMENT}</string>")));
         assert!(p.contains(&format!("<string>{JOB}</string>")));
@@ -455,9 +505,9 @@ mod tests {
     #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn systemd_service_quotes_the_executable() {
-        let s = scheduler::service(Path::new("/opt/my apps/Strata.AppImage"));
+        let s = scheduler::service(Path::new("/opt/my apps/Relief.AppImage"));
         assert!(s.contains(&format!(
-            "ExecStart=\"/opt/my apps/Strata.AppImage\" {ARGUMENT}"
+            "ExecStart=\"/opt/my apps/Relief.AppImage\" {ARGUMENT}"
         )));
     }
 }

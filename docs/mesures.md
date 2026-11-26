@@ -3,7 +3,7 @@
 ## Comment les tailles sont comptées
 
 - **Espace réellement occupé.** Un fichier creux (le disque virtuel `Docker.raw` annonce 1,8 To pour quelques
-  dizaines de Go écrits) compte ses blocs alloués : Strata retient le plus petit de la taille apparente et des
+  dizaines de Go écrits) compte ses blocs alloués : Relief retient le plus petit de la taille apparente et des
   blocs alloués. Quand un système de fichiers (souvent réseau) n'annonce aucun bloc, la taille apparente est
   gardée.
 - **Liens physiques comptés une fois.** Un fichier joignable par plusieurs chemins n'est compté que la première
@@ -63,20 +63,20 @@ existant.
 « Optimiser automatiquement… » dans la carte des vidéos (`src/transcode.rs`) traite les vidéos cochées une à
 une, sur cet ordinateur, même quand elles sont sur un NAS :
 
-1. encodage dans un dossier temporaire local (`strata-videos` du dossier temporaire du système), avec les
+1. encodage dans un dossier temporaire local (`relief-videos` du dossier temporaire du système), avec les
    réglages ci-dessus, en logiciel (x265) ou, en option, avec la puce graphique (VideoToolbox sur Mac, NVENC ou
    Quick Sync ailleurs ; 10 à 20 fois plus rapide, fichiers 20 à 40 % plus gros) ;
 2. vérification : codec HEVC, même durée (± 1 s ou 0,5 %), autant de pistes audio et de sous-titres, et au moins
    10 % plus petit ; sinon le résultat est jeté et l'original reste en place ;
-3. copie à côté de l'original sous un nom caché (`.<nom>.strata-part`), déplacement de l'original dans
-   `Originaux remplacés (Strata)` à la racine du dossier analysé (même arborescence, avec un `.plexignore`
+3. copie à côté de l'original sous un nom caché (`.<nom>.relief-part`), déplacement de l'original dans
+   `Originaux remplacés (Relief)` à la racine du dossier analysé (même arborescence, avec un `.plexignore`
    pour que Plex ne l'indexe pas), puis la copie prend le nom de l'original en `.mp4` : Plex retrouve le même
    épisode. Si une étape échoue, l'original revient à sa place ;
 4. au bout de 30 jours, une carte des Suggestions propose de vider ce dossier, avec confirmation : la
    suppression est définitive (un partage réseau n'a pas de corbeille).
 
 L'ordinateur reste éveillé pendant l'encodage (`caffeinate` sur Mac). La file est enregistrée après chaque
-vidéo : arrêtée, ou interrompue par la fermeture de Strata, elle est proposée à la reprise au lancement suivant.
+vidéo : arrêtée, ou interrompue par la fermeture de Relief, elle est proposée à la reprise au lancement suivant.
 
 Les doublons sont détectés par empreinte partielle, rapide mais pas infaillible : une empreinte complète
 (BLAKE3) avant suppression est prévue dans le TODO.

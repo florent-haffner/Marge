@@ -66,7 +66,7 @@ pub fn cleanup(id: &str) -> &'static str {
 
 // ---------------------------------------------------------------------------
 // Application icon: a rounded square with an indigo → cyan gradient and three
-// white "strata" bars. Drawn in code so no binary asset is needed.
+// white "relief" bars. Drawn in code so no binary asset is needed.
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t

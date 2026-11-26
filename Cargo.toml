@@ -1,20 +1,20 @@
 [package]
-name = "strata"
+name = "relief"
 version = "0.1.0"
 edition = "2024"
 description = "Analyseur d'espace disque rapide et multiplateforme, avec suggestions d'optimisation"
-repository = "https://github.com/florent-haffner/Strata"
+repository = "https://github.com/florent-haffner/Relief"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 
 # The executable carries the product name: it is what macOS shows in the
-# menu bar and the Dock when Strata runs outside its .app bundle.
+# menu bar and the Dock when Relief runs outside its .app bundle.
 [lib]
-name = "strata"
+name = "relief"
 path = "src/lib.rs"
 
 [[bin]]
-name = "Strata"
+name = "Relief"
 path = "src/main.rs"
 
 [dependencies]

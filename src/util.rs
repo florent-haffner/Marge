@@ -80,7 +80,7 @@ pub fn now() -> i64 {
 }
 
 /// Temporary directory for tests, inside the project (hence inside the
-/// user's home, where Strata is allowed to delete).
+/// user's home, where Relief is allowed to delete).
 #[cfg(test)]
 pub fn test_dir() -> tempfile::TempDir {
     let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-tmp");

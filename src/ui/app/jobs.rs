@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 
-use super::{Phase, StrataApp};
+use super::{Phase, ReliefApp};
 use crate::apps::{self, App, Leftover};
 use crate::autoclean;
 use crate::cleanup::{self, Target};
@@ -28,7 +28,7 @@ pub(super) enum Msg {
     Cleanup(Vec<Target>),
     Cleaned {
         label: String,
-        failed: Vec<strata::Error>,
+        failed: Vec<relief::Error>,
         freed: u64,
     },
     Apps(Vec<App>),
@@ -38,9 +38,9 @@ pub(super) enum Msg {
     /// Browsers open right now.
     Browsers(Vec<Browser>),
     /// Tabs of a browser, read before asking to close them.
-    TabsListed(Browser, Result<Vec<Tab>, strata::Error>),
+    TabsListed(Browser, Result<Vec<Tab>, relief::Error>),
     /// Tabs saved then closed: how many, and the file holding the list.
-    TabsClosed(Browser, Result<(usize, PathBuf), strata::Error>),
+    TabsClosed(Browser, Result<(usize, PathBuf), relief::Error>),
     /// Outcome of a smart cleanup: bytes freed, files left in place.
     SmartCleaned(u64, usize),
     /// Status of the weekly cleanup, with the message to show if it changed.
@@ -52,7 +52,7 @@ pub(super) enum Msg {
     /// Originals folders, measured.
     Quarantines(Vec<crate::transcode::Quarantine>),
     /// Originals deleted for good, with what could not be.
-    Purged(crate::transcode::Quarantine, Vec<strata::Error>),
+    Purged(crate::transcode::Quarantine, Vec<relief::Error>),
 }
 
 /// Sending half of the job channel. Every message wakes the UI up.
@@ -81,7 +81,7 @@ impl Mailbox {
         crate::crash::note(name);
         let mailbox = self.clone();
         let spawned = std::thread::Builder::new()
-            .name(format!("strata-{name}"))
+            .name(format!("relief-{name}"))
             .spawn(move || job(&mailbox));
         if let Err(e) = spawned {
             eprintln!("tâche « {name} » impossible à lancer : {e}");
@@ -89,7 +89,7 @@ impl Mailbox {
     }
 }
 
-impl StrataApp {
+impl ReliefApp {
     // -- starting jobs ---------------------------------------------------------
 
     pub fn start_scan(&mut self, target: PathBuf) {
@@ -169,7 +169,7 @@ impl StrataApp {
         });
     }
 
-    /// Points an existing weekly schedule at this copy of Strata (after an
+    /// Points an existing weekly schedule at this copy of Relief (after an
     /// update or a move), silently.
     pub fn repair_autoclean(&mut self) {
         self.mailbox.spawn("autoclean-repair", |_| {
@@ -189,7 +189,7 @@ impl StrataApp {
         self.mailbox.spawn("autoclean-set", move |mb| {
             let result = if on {
                 autoclean::current_exe()
-                    .ok_or(strata::Error::NoHome)
+                    .ok_or(relief::Error::NoHome)
                     .and_then(|exe| autoclean::enable(&exe))
             } else {
                 autoclean::disable()
@@ -289,7 +289,7 @@ impl StrataApp {
         self.mailbox.spawn("tabs-close", move |mb| {
             let n = list.len();
             let result = tabs::save_dir()
-                .ok_or(strata::Error::NoHome)
+                .ok_or(relief::Error::NoHome)
                 .and_then(|dir| tabs::save_and_close(b, list, &dir, &util::stamp(util::now())))
                 .map(|path| (n, path));
             mb.send(Msg::TabsClosed(b, result));
@@ -434,7 +434,7 @@ impl StrataApp {
                     }
                 }
                 Msg::Update(release) => {
-                    self.toast(format!("Strata {} est disponible", release.version), true);
+                    self.toast(format!("Relief {} est disponible", release.version), true);
                     self.update = Some(release);
                 }
             }
@@ -470,7 +470,7 @@ impl StrataApp {
         }
     }
 
-    fn on_cleaned(&mut self, label: &str, failed: &[strata::Error], freed: u64) {
+    fn on_cleaned(&mut self, label: &str, failed: &[relief::Error], freed: u64) {
         match failed.first() {
             None => self.toast(format!("{label} vidé · {} libérés", util::size(freed)), true),
             Some(err) => self.toast(

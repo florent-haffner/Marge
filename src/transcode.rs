@@ -8,10 +8,10 @@
 //! 2. the result is checked: same length, every audio and subtitle track,
 //!    and at least 10 % smaller; otherwise it is thrown away;
 //! 3. it is copied next to the original under a hidden name, the original is
-//!    moved into `Originaux remplacés (Strata)` at the root of the chosen
+//!    moved into `Originaux remplacés (Relief)` at the root of the chosen
 //!    folder (with a `.plexignore`, so Plex does not index it), and the copy
 //!    takes the original's name (`.mp4`): Plex sees the same episode;
-//! 4. after [`KEEP_DAYS`], Strata offers to empty that folder, with
+//! 4. after [`KEEP_DAYS`], Relief offers to empty that folder, with
 //!    confirmation (a network share has no trash).
 //!
 //! The queue is saved after each video, so an interrupted batch resumes at
@@ -26,8 +26,8 @@ use crate::suggest::video::{self, Encoder, Probe};
 use crate::{Error, Result};
 
 /// Folder receiving the originals, at the root of the optimised folder.
-pub const QUARANTINE: &str = "Originaux remplacés (Strata)";
-/// Days before Strata offers to empty it.
+pub const QUARANTINE: &str = "Originaux remplacés (Relief)";
+/// Days before Relief offers to empty it.
 pub const KEEP_DAYS: i64 = 30;
 /// A result must be at least this much smaller than its original.
 const MIN_GAIN: f64 = 0.10;
@@ -38,7 +38,7 @@ const PLEXIGNORE: &str = "*\n*/*\n*/*/*\n*/*/*/*\n*/*/*/*/*\n";
 
 /// Local folder where videos are encoded before being copied back.
 pub fn temp_dir() -> PathBuf {
-    std::env::temp_dir().join("strata-videos")
+    std::env::temp_dir().join("relief-videos")
 }
 
 /// Videos waiting to be optimised, saved between launches.
@@ -146,7 +146,7 @@ impl Control {
     }
 }
 
-/// Ends Strata's own ffmpeg process.
+/// Ends Relief's own ffmpeg process.
 fn kill(pid: u32) {
     let pid = pid.to_string();
     let _ = if cfg!(windows) {
@@ -447,7 +447,7 @@ fn put_in_place(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let part = dir.join(format!(".{name}.strata-part"));
+    let part = dir.join(format!(".{name}.relief-part"));
     let copied = std::fs::copy(encoded, &part).map_err(|e| Error::io(&part, e));
     let expected = std::fs::metadata(encoded).map(|m| m.len()).ok();
     if copied.as_ref().ok() != expected.as_ref() {
@@ -504,7 +504,7 @@ pub fn clean_temp() {
 
 // Originals folders
 
-/// An originals folder Strata filled.
+/// An originals folder Relief filled.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Quarantine {
     pub path: PathBuf,
@@ -756,7 +756,7 @@ mod tests {
         std::fs::create_dir_all(blocked.join("x")).unwrap();
         assert!(put_in_place(&input, &encoded, &blocked, &kept, root).is_err());
         assert_eq!(std::fs::read(&input).unwrap(), b"original", "back in place");
-        assert!(!show.join(".ep.mp4.strata-part").exists());
+        assert!(!show.join(".ep.mp4.relief-part").exists());
 
         std::fs::remove_dir_all(&blocked).unwrap();
         put_in_place(&input, &encoded, &blocked, &kept, root).expect("replaced");

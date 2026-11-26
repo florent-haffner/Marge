@@ -7,7 +7,7 @@ use egui::{Align, Align2, CornerRadius, Layout, Margin, Sense, Ui, vec2};
 
 use crate::apps::{App, Leftover, Removal, Source};
 use crate::fs;
-use crate::ui::app::StrataApp;
+use crate::ui::app::ReliefApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::theme::{Palette, palette, series_color};
 use crate::ui::widgets::{
@@ -66,7 +66,7 @@ fn avatar(ui: &mut Ui, app: &App, side: f32) {
     );
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub fn apps_view(&mut self, ui: &mut Ui) {
         if header(ui) {
             self.refresh_apps();
@@ -119,7 +119,7 @@ impl StrataApp {
                     card(ui).show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
                         ui.add_space(ui.available_height() * 0.25);
-                        empty_state(ui, ph::CURSOR_CLICK, "Choisis une application", "Strata montre ce qu'elle occupe et les données qu'elle a laissées dans ton dossier personnel.");
+                        empty_state(ui, ph::CURSOR_CLICK, "Choisis une application", "Relief montre ce qu'elle occupe et les données qu'elle a laissées dans ton dossier personnel.");
                     });
                 }
             }

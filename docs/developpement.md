@@ -15,7 +15,7 @@ make check          # cargo fmt --check, clippy -D warnings, tests : avant chaqu
 make test
 make fmt
 make run DIR=…      # lance l'application, éventuellement sur un dossier
-make app-macos      # dist/Strata.app
+make app-macos      # dist/Relief.app
 make clean          # supprime target/ et dist/
 ```
 
@@ -35,9 +35,9 @@ make clean          # supprime target/ et dist/
 Ils tournent en moins d'une seconde, sans écran ni accélération graphique. Les tests qui ont besoin du réseau
 sont ignorés par défaut : `cargo test -- --ignored`. Deux tests ignorés touchent à la machine et se lancent à la
 main : `real_sessions` (compte les onglets lus dans les sessions des navigateurs) et `real_browsers` (liste les
-onglets des navigateurs ouverts ; avec `STRATA_TABS_CLOSE=1`, les enregistre puis les ferme).
+onglets des navigateurs ouverts ; avec `RELIEF_TABS_CLOSE=1`, les enregistre puis les ferme).
 
-`Strata --crash-test` plante exprès, pour vérifier le rapport de plantage : il apparaît au lancement suivant.
+`Relief --crash-test` plante exprès, pour vérifier le rapport de plantage : il apparaît au lancement suivant.
 
 ## Règles Git du dépôt
 

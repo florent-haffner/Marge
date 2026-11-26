@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::StrataApp;
+use super::ReliefApp;
 use crate::model::{NodeId, ROOT};
 use crate::util;
 use crate::{fs, safety};
@@ -30,7 +30,7 @@ impl PendingTrash {
     }
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub fn ask_trash(&mut self, nodes: Vec<NodeId>, label: impl Into<String>) {
         let Some(tree) = self.tree.clone() else {
             return;
@@ -43,7 +43,7 @@ impl StrataApp {
             let why = safety::protected(&tree.path(first)).unwrap_or("protégé");
             self.toast(
                 format!(
-                    "{} élément(s) protégé(s) exclu(s) ({why}) : Strata ne touche jamais aux fichiers système ni aux données d'applications.",
+                    "{} élément(s) protégé(s) exclu(s) ({why}) : Relief ne touche jamais aux fichiers système ni aux données d'applications.",
                     refused.len()
                 ),
                 false,

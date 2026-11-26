@@ -1,6 +1,6 @@
-# Strata
+# Relief
 
-**Où passe ton espace disque ?** Strata est un analyseur de stockage rapide pour macOS, Linux et Windows, écrit en
+**Où passe ton espace disque ?** Relief est un analyseur de stockage rapide pour macOS, Linux et Windows, écrit en
 Rust. Il dresse la carte d'un dossier, d'un disque ou d'un partage réseau monté, en tire des statistiques
 lisibles et propose des optimisations concrètes : vidéos à recompresser avec ffmpeg, doublons, gros fichiers
 oubliés, caches régénérables…
@@ -49,7 +49,7 @@ oubliés, caches régénérables…
   demander de le refaire chaque semaine.
 - **Onglets des navigateurs** : « Ranger les onglets » enregistre la liste des onglets ouverts de Safari,
   Chrome, Firefox, Edge, Brave, Arc, Vivaldi, Opera ou Chromium dans un fichier de favoris réimportable
-  (`~/Documents/Strata`), puis ferme leurs fenêtres après confirmation. Sur Mac, la liste vient du navigateur
+  (`~/Documents/Relief`), puis ferme leurs fenêtres après confirmation. Sur Mac, la liste vient du navigateur
   (AppleScript) ; sous Windows et Linux, et pour Firefox partout, du fichier de session qu'il tient à jour.
   La fermeture passe par le bouton de fermeture des fenêtres (`WM_CLOSE`, `wmctrl`), jamais par un arrêt forcé.
 - **Nettoyage automatique** : un bouton, après avoir montré exactement ce qui sera vidé, demande au système
@@ -67,13 +67,13 @@ oubliés, caches régénérables…
   - chaque dossier de données est listé et peut être décoché ; si le désinstalleur échoue, rien d'autre n'est
     supprimé.
 - **Interface** : police du système, icônes vectorielles, thème clair / sombre qui suit le système (ou forcé
-  depuis la barre latérale), barre latérale repliable, barre de titre intégrée sur macOS. Au lancement, Strata
+  depuis la barre latérale), barre latérale repliable, barre de titre intégrée sur macOS. Au lancement, Relief
   analyse le dossier personnel ; le sélecteur en haut de la fenêtre change de dossier à tout moment.
-- **Mises à jour** : au lancement, Strata demande à GitHub s'il existe une version plus récente et, le cas
+- **Mises à jour** : au lancement, Relief demande à GitHub s'il existe une version plus récente et, le cas
   échéant, l'annonce discrètement en bas de la barre latérale et dans « À propos » (un clic ouvre la page de
   téléchargement). Une seule requête anonyme, sans aucune donnée sur la machine ni le disque ; hors ligne, rien
-  ne s'affiche. Désactivable avec `--no-update-check` ou la variable d'environnement `STRATA_NO_UPDATE_CHECK=1`.
-- **Plantages** : un rapport reste sur la machine ; au lancement suivant, Strata le montre (dossier personnel et
+  ne s'affiche. Désactivable avec `--no-update-check` ou la variable d'environnement `RELIEF_NO_UPDATE_CHECK=1`.
+- **Plantages** : un rapport reste sur la machine ; au lancement suivant, Relief le montre (dossier personnel et
   nom masqués) et propose de le signaler par un ticket GitHub prérempli, jamais envoyé sans toi. « Signaler un
   bug… » dans « À propos ».
 - **Raccourcis** : ⌘1 à ⌘6 pour les vues, ⌘O choisir un dossier, ⌘R réanalyser, ⌘F filtrer les fichiers,
@@ -81,7 +81,7 @@ oubliés, caches régénérables…
 
 ## Garde-fous
 
-Strata ne fait jamais de bêtise sur le système :
+Relief ne fait jamais de bêtise sur le système :
 
 - **aucun fichier système** ni **donnée d'application** n'est touché, sur aucune plateforme : seuls les caches
   listés peuvent être vidés, et les secrets (`.ssh`, `.gnupg`, `.aws`…) sont exclus ;
@@ -90,21 +90,21 @@ Strata ne fait jamais de bêtise sur le système :
   vidage des caches et de la corbeille est définitif, et il le dit avant ;
 - les conversions ne suppriment rien, et les cookies, mots de passe et historiques ne sont jamais touchés.
 
-Le détail est dans [docs/garde-fous.md](docs/garde-fous.md). Strata n'envoie rien sur le réseau, à part une
+Le détail est dans [docs/garde-fous.md](docs/garde-fous.md). Relief n'envoie rien sur le réseau, à part une
 requête anonyme pour vérifier les mises à jour : voir [docs/confidentialite.md](docs/confidentialite.md).
 
 ## Téléchargement
 
-**macOS** (Apple Silicon et Intel, macOS 11+) : télécharge `Strata-<version>-macos-universal.dmg` depuis les
-[releases](https://github.com/florent-haffner/Strata/releases), ouvre-le et glisse Strata dans Applications.
+**macOS** (Apple Silicon et Intel, macOS 11+) : télécharge `Relief-<version>-macos-universal.dmg` depuis les
+[releases](https://github.com/florent-haffner/Relief/releases), ouvre-le et glisse Relief dans Applications.
 L'application n'est pas encore signée par un compte développeur Apple : au premier lancement, clic droit ›
-**Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Strata.app`.
+**Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Relief.app`.
 
-**Linux** (x86_64 et ARM64) : `Strata-<version>-linux-<arch>.AppImage`, à rendre exécutable
+**Linux** (x86_64 et ARM64) : `Relief-<version>-linux-<arch>.AppImage`, à rendre exécutable
 (`chmod +x`) puis à lancer ; ou l'archive `.tar.gz` qui contient le binaire seul. Il faut GTK 3 sur le système
 (présent sur les bureaux GNOME, KDE, Xfce…).
 
-**Windows** (x86_64) : décompresse `Strata-<version>-windows-x86_64.zip` et lance `Strata.exe`. Le binaire
+**Windows** (x86_64) : décompresse `Relief-<version>-windows-x86_64.zip` et lance `Relief.exe`. Le binaire
 n'est pas encore signé : SmartScreen avertit au premier lancement (› **Informations complémentaires** ›
 **Exécuter quand même**).
 
@@ -134,8 +134,8 @@ Sous Linux, la compilation demande aussi les en-têtes GTK pour la boîte de dia
 ```bash
 make run                     # lance l'application
 make run DIR=/Volumes/NAS    # analyse directement un dossier
-make release                 # binaire optimisé dans target/release/Strata
-make app-macos               # paquet dist/Strata.app
+make release                 # binaire optimisé dans target/release/Relief
+make app-macos               # paquet dist/Relief.app
 make dmg UNIVERSAL=1         # image disque macOS universelle (Apple Silicon + Intel)
 make dist                    # archive du binaire pour la plateforme courante
 make appimage                # Linux : AppImage (appimagetool requis)
@@ -147,7 +147,7 @@ Le Makefile trouve `cargo` même quand rustup (installé par Homebrew) n'est pas
 En ligne de commande :
 
 ```text
-Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]
+Relief [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]
 ```
 
 `--screenshot FICHIER.png` enregistre la fenêtre une fois l'analyse terminée puis quitte (sert aux captures
@@ -166,10 +166,10 @@ La suite est dans [TODO.md](TODO.md).
 
 ## Licence
 
-Strata est distribué au choix sous l'une des deux licences suivantes :
+Relief est distribué au choix sous l'une des deux licences suivantes :
 
 - licence Apache, version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) ;
 - licence MIT ([LICENSE-MIT](LICENSE-MIT)).
 
-Sauf mention contraire, toute contribution proposée pour être intégrée à Strata est soumise à cette même double
+Sauf mention contraire, toute contribution proposée pour être intégrée à Relief est soumise à cette même double
 licence, sans condition supplémentaire.

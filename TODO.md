@@ -2,16 +2,16 @@
 
 ## Distribution
 
-- [ ] Renommer Strata en **Relief** (décidé le 26 novembre 2026) : « Strata » est déjà pris (crate `strata`,
+- [x] Renommer Strata en **Relief** (26 novembre 2026) : « Strata » était déjà pris (crate `strata`,
       gestionnaire de fichiers lgse/strata, marques STRATA pour des logiciels). Descripteur : « Relief — Analyse
-      et nettoyage du disque » / « Disk Space & Cleanup ». À faire dans l'ordre : vérifier les marques (INPI,
-      EUIPO, USPTO), les domaines et l'App Store ; renommer le dépôt GitHub ; puis le code (crate, binaire,
-      `Info.plist` et identifiant, tâche planifiée `io.github.…`, URL de mise à jour, icônes, doc). Prévoir la
-      migration de l'ancienne tâche planifiée `…strata.auto-clean`.
-      Vérifié le 26 novembre 2026 : aucune app « Relief » d'analyse ou de nettoyage de disque ; App Store
-      occupé par des apps de dettes et de bien-être ; marque américaine RELIEF (90252354) abandonnée ;
-      `relief.app` et `getrelief.app` pris, **`relief.dev` et `reliefdisk.app` libres** ; INPI et EUIPO non
-      vérifiés.
+      et nettoyage du disque » / « Disk Space & Cleanup ». Code, binaire, identifiant `io.github.…relief`, URL de
+      mise à jour et doc renommés ; l'ancienne tâche planifiée `…strata.auto-clean` est retirée et remplacée au
+      lancement. Les dossiers créés sous l'ancien nom (`~/Documents/Strata`, journaux, « Originaux remplacés
+      (Strata) ») ne sont pas repris.
+- [ ] Marques et domaines pour Relief : vérifier INPI et EUIPO (marque américaine RELIEF 90252354
+      abandonnée) ; `relief.app` et `getrelief.app` pris, **`relief.dev` et `reliefdisk.app` libres** (vérifié
+      le 26 novembre 2026). Aucune app « Relief » d'analyse de disque ; l'App Store est occupé par des apps de
+      dettes et de bien-être.
 - [x] Release macOS : `.dmg` universel (Apple Silicon + Intel) publié par
       `.github/workflows/release-macos.yml` à chaque tag `v*` (`make dmg UNIVERSAL=1`).
 - [x] Release Linux (AppImage et `.tar.gz`, x86_64 et ARM64) et Windows (`.zip`) dans la même release que macOS
@@ -26,7 +26,7 @@
 - [x] Icône Windows (`.ico` dans l'exécutable, `build.rs`) et entrée de bureau Linux (`packaging/linux`).
 - [x] Vérification des mises à jour au lancement (API GitHub, annonce dans la barre latérale et « À propos »).
 - [ ] Mises à jour : réglage persistant pour la désactiver (avec les préférences), et téléchargement +
-      installation en un clic (vérification de l'empreinte SHA-256, remplacement de `Strata.app`).
+      installation en un clic (vérification de l'empreinte SHA-256, remplacement de `Relief.app`).
 - [x] CI sur chaque push : formatage, clippy et tests sur les trois plateformes (`.github/workflows/ci.yml`).
 
 ## Premier lancement et autorisations
@@ -34,16 +34,16 @@
 - [ ] Demander les autorisations nécessaires dès le premier lancement, avec un écran d'accueil qui explique
       pourquoi : accès complet au disque sur macOS (corbeille, caches de Safari, `~/Library`), accès aux
       volumes réseau et amovibles ; sans blocage si l'utilisateur refuse (analyse partielle signalée).
-- [ ] `make reset-first-run` : simuler une première utilisation en effaçant tout ce que Strata a posé sur le
+- [ ] `make reset-first-run` : simuler une première utilisation en effaçant tout ce que Relief a posé sur le
       système — autorisations TCC sur macOS (`tccutil reset All <bundle id>`), préférences et caches de
       l'application, marqueur de premier lancement — avec confirmation avant d'effacer.
 
 ## Ligne de commande et agents IA
 
-- [ ] Mode sans interface avec sortie JSON : `strata scan DOSSIER --json` (taille, espace du volume, dossiers et
-      extensions les plus lourds), `strata suggest DOSSIER --json`, `strata caches --json`. Format stable et
-      versionné, utilisable par des scripts et des agents IA ; socle de `strata clean` (voir Nettoyage).
-- [ ] Serveur MCP (`strata mcp`, crate `rmcp`, transport stdio) en surcouche du mode JSON, pour que les agents
+- [ ] Mode sans interface avec sortie JSON : `relief scan DOSSIER --json` (taille, espace du volume, dossiers et
+      extensions les plus lourds), `relief suggest DOSSIER --json`, `relief caches --json`. Format stable et
+      versionné, utilisable par des scripts et des agents IA ; socle de `relief clean` (voir Nettoyage).
+- [ ] Serveur MCP (`relief mcp`, crate `rmcp`, transport stdio) en surcouche du mode JSON, pour que les agents
       de code mesurent le disque au lieu de lancer `du` et proposer des `rm -rf` :
   - outils en lecture : `scan` (renvoie un identifiant de session, l'analyse restant en mémoire), `summary`,
     `top_dirs`, `suggestions`, `cleanable_caches`, `disk_space`, `list_apps` ;
@@ -54,7 +54,7 @@
 
 ## Nettoyage
 
-- [x] Nettoyage automatique hebdomadaire des caches de développement (`Strata --auto-clean`, agent launchd,
+- [x] Nettoyage automatique hebdomadaire des caches de développement (`Relief --auto-clean`, agent launchd,
       timer systemd utilisateur, tâche planifiée Windows), activé d'un bouton dans Nettoyage, rappelé dans
       Suggestions.
 - [ ] Tester l'activation réelle sur les trois systèmes (launchctl, systemctl --user, schtasks) : seul le format
@@ -71,7 +71,7 @@
 
 - [x] macOS : « Ranger les onglets » dans Nettoyage (`src/tabs/`) pour Safari, Chrome, Edge, Brave, Arc,
       Vivaldi, Opera et Chromium, via AppleScript : liste lue, enregistrée en fichier de favoris HTML daté dans
-      `~/Documents/Strata`, confirmation, puis fermeture des fenêtres. Rien n'est fermé si l'enregistrement
+      `~/Documents/Relief`, confirmation, puis fermeture des fenêtres. Rien n'est fermé si l'enregistrement
       échoue.
 - [x] Firefox (toutes plateformes) : liste lue dans `sessionstore-backups/recovery.jsonlz4` (LZ4 décodé sans
       dépendance), puis Firefox quitte (AppleScript `quit` sur Mac).
@@ -118,7 +118,7 @@
 - [x] **Optimisation par lots** (séries, bibliothèque Plex sur un NAS) : « Optimiser automatiquement… » dans la
       carte des vidéos (`src/transcode.rs`, `src/ui/app/videos.rs`). Encodage sur l'ordinateur dans un dossier
       temporaire local, vérification (durée, pistes, ≥ 10 % de gain), copie cachée puis remplacement sous le
-      même nom en `.mp4`, originaux déplacés dans « Originaux remplacés (Strata) » avec un `.plexignore`,
+      même nom en `.mp4`, originaux déplacés dans « Originaux remplacés (Relief) » avec un `.plexignore`,
       vidage proposé après 30 jours avec confirmation. Logiciel par défaut, matériel en option
       (VideoToolbox testé ; NVENC et Quick Sync non testés). Progression dans les Suggestions et la barre
       latérale, arrêt après la vidéo en cours ou tout de suite, reprise au lancement suivant, ordinateur
@@ -157,11 +157,11 @@
 
 - [x] Rapport de plantage local (`src/crash.rs`) : un `panic` hook écrit version, système, message, endroit du
       code, fil, dernière tâche et pile d'appels dans `<dossier de logs>/crashes`, sans rien envoyer.
-- [x] Au lancement suivant : « Strata s'est fermé de façon inattendue », rapport affiché avec le dossier
+- [x] Au lancement suivant : « Relief s'est fermé de façon inattendue », rapport affiché avec le dossier
       personnel et le nom d'utilisateur masqués, puis « Signaler sur GitHub… » (ticket prérempli, tronqué si
       trop long), « Copier le rapport » ou « Ignorer » ; proposé une seule fois.
 - [x] « Signaler un bug… » dans « À propos » : ticket avec un modèle (ce qui se passe, ce qui devrait se passer,
-      étapes) et la version du système. `Strata --crash-test` pour vérifier le tout.
+      étapes) et la version du système. `Relief --crash-test` pour vérifier le tout.
 - [ ] Pile d'appels lisible dans les versions publiées : aujourd'hui les symboles sont retirés (`strip`), seul
       l'endroit du code est utile. Publier les symboles à part (`.dSYM`, `.pdb`) ou garder des tables légères.
 - [ ] Masquer aussi les noms de fichiers que contiendrait un message d'erreur (aujourd'hui seuls le dossier

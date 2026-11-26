@@ -1,11 +1,11 @@
-//! Smart cleanup banner, at the top of the main screens: Strata finds on its
+//! Smart cleanup banner, at the top of the main screens: Relief finds on its
 //! own what can go without risk (trash, browser and developer caches), shows
 //! the total, and cleans only once the user has reviewed and allowed it.
 
 use egui::{Align, CornerRadius, Layout, Margin, Stroke, Ui};
 
 use crate::cleanup::{Group, Target};
-use crate::ui::app::{StrataApp, View};
+use crate::ui::app::{ReliefApp, View};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::{Palette, palette};
 use crate::ui::widgets::{
@@ -83,7 +83,7 @@ pub(crate) fn by_group(targets: &[Target]) -> Vec<(Group, u64)> {
         .collect()
 }
 
-impl StrataApp {
+impl ReliefApp {
     /// Opens the permission dialog with everything proposed ticked.
     pub fn ask_smart_clean(&mut self) {
         let Some(targets) = &self.cleanup else { return };

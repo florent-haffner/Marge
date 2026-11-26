@@ -11,7 +11,7 @@
 
    On peut aussi le relancer à la main sur un tag existant (« Run workflow »).
 
-Dès que la release est publiée, les copies de Strata déjà installées l'annoncent au lancement suivant
+Dès que la release est publiée, les copies de Relief déjà installées l'annoncent au lancement suivant
 (voir [Confidentialité](confidentialite.md)).
 
 Le workflow [`ci.yml`](../.github/workflows/ci.yml) lance formatage, clippy et tests sur les trois plateformes à
@@ -21,12 +21,12 @@ chaque push sur `master` et à chaque pull request.
 
 | Plateforme | Cible Make            | Fichier                                         | Remarques                             |
 |------------|-----------------------|-------------------------------------------------|---------------------------------------|
-| macOS      | `make dmg UNIVERSAL=1`| `Strata-<version>-macos-universal.dmg`          | Apple Silicon + Intel, macOS 11+      |
-| Linux      | `make appimage`       | `Strata-<version>-linux-<arch>.AppImage`        | `appimagetool` requis ; GTK 3 pris sur le système |
-| Linux      | `make dist`           | `Strata-<version>-<triplet>.tar.gz`             | binaire seul                          |
-| Windows    | (workflow)            | `Strata-<version>-windows-x86_64.zip`           | icône intégrée par `build.rs`         |
+| macOS      | `make dmg UNIVERSAL=1`| `Relief-<version>-macos-universal.dmg`          | Apple Silicon + Intel, macOS 11+      |
+| Linux      | `make appimage`       | `Relief-<version>-linux-<arch>.AppImage`        | `appimagetool` requis ; GTK 3 pris sur le système |
+| Linux      | `make dist`           | `Relief-<version>-<triplet>.tar.gz`             | binaire seul                          |
+| Windows    | (workflow)            | `Relief-<version>-windows-x86_64.zip`           | icône intégrée par `build.rs`         |
 
-Les icônes Windows (`packaging/windows/Strata.ico`) et Linux (`packaging/linux/strata.png`) sont dérivées de
+Les icônes Windows (`packaging/windows/Relief.ico`) et Linux (`packaging/linux/relief.png`) sont dérivées de
 l'icône dessinée par l'application : `make icons` les régénère.
 
 ## Signature macOS

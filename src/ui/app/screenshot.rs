@@ -2,9 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use super::{Phase, StrataApp, View};
+use super::{Phase, ReliefApp, View};
 
-impl StrataApp {
+impl ReliefApp {
     pub(super) fn auto_screenshot(&mut self, ctx: &egui::Context) {
         let Some(path) = self.screenshot.clone() else {
             return;

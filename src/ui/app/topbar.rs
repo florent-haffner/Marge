@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use egui::{Align, Align2, CornerRadius, Layout, Response, Sense, Stroke, Ui, vec2};
 
-use super::{Phase, StrataApp};
+use super::{Phase, ReliefApp};
 use crate::model::{NodeId, Tree};
 use crate::places::Place;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
@@ -50,7 +50,7 @@ pub(crate) fn crumbs(chain: &[NodeId]) -> (bool, &[NodeId]) {
     }
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub(super) fn topbar(&mut self, ui: &mut Ui) {
         window_drag(ui);
         ui.horizontal_centered(|ui| {

@@ -129,7 +129,7 @@ pub enum Phase {
     Ready,
 }
 
-pub struct StrataApp {
+pub struct ReliefApp {
     pub view: View,
     pub phase: Phase,
     pub theme_pref: ThemePreference,
@@ -139,7 +139,7 @@ pub struct StrataApp {
     volumes: HashMap<PathBuf, (Instant, Option<Space>)>,
     mailbox: Mailbox,
     rx: crossbeam_channel::Receiver<Msg>,
-    pub error: Option<strata::Error>,
+    pub error: Option<relief::Error>,
 
     pub tree: Option<Arc<Tree>>,
     pub scan_elapsed: Duration,
@@ -215,7 +215,7 @@ pub struct StrataApp {
     ready_since: Option<Instant>,
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
         target: Option<PathBuf>,
@@ -232,10 +232,10 @@ impl StrataApp {
                 &icons::app_icon_rgba(size as u32),
             );
             cc.egui_ctx
-                .load_texture("strata-logo", img, egui::TextureOptions::LINEAR)
+                .load_texture("relief-logo", img, egui::TextureOptions::LINEAR)
         };
         let (mailbox, rx) = Mailbox::new(&cc.egui_ctx);
-        let mut app = StrataApp {
+        let mut app = ReliefApp {
             view: view.unwrap_or(View::Overview),
             phase: Phase::Home,
             theme_pref,
@@ -390,7 +390,7 @@ impl StrataApp {
     }
 }
 
-impl eframe::App for StrataApp {
+impl eframe::App for ReliefApp {
     /// A running encode would go on without the window: it is stopped, and
     /// the batch resumes at next launch.
     fn on_exit(&mut self) {

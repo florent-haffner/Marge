@@ -62,18 +62,18 @@ pub fn osascript(script: &str) -> Result<String> {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
     let err = String::from_utf8_lossy(&out.stderr);
-    // -1743: the user has not allowed Strata to control this browser.
+    // -1743: the user has not allowed Relief to control this browser.
     // -1712: the permission request was left unanswered.
     if err.contains("-1712") {
         return Err(Error::Browser(
-            "macOS attend ta réponse à sa demande « Strata souhaite contrôler… » : accepte-la, \
+            "macOS attend ta réponse à sa demande « Relief souhaite contrôler… » : accepte-la, \
              puis recommence"
                 .into(),
         ));
     }
     Err(Error::Browser(if err.contains("-1743") {
         "autorisation refusée : Réglages Système › Confidentialité et sécurité › Automatisation, \
-         puis coche ce navigateur sous Strata"
+         puis coche ce navigateur sous Relief"
             .into()
     } else {
         err.trim().to_owned()

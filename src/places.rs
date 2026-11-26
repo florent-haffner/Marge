@@ -28,21 +28,21 @@ pub fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// Strata's own log folder: `~/Library/Logs/Strata` on macOS,
-/// `%LOCALAPPDATA%\Strata` on Windows, `$XDG_STATE_HOME/strata` (by default
-/// `~/.local/state/strata`) on Linux.
+/// Relief's own log folder: `~/Library/Logs/Relief` on macOS,
+/// `%LOCALAPPDATA%\Relief` on Windows, `$XDG_STATE_HOME/relief` (by default
+/// `~/.local/state/relief`) on Linux.
 pub fn log_dir() -> Option<PathBuf> {
     let h = home()?;
     Some(if cfg!(target_os = "macos") {
-        h.join("Library/Logs/Strata")
+        h.join("Library/Logs/Relief")
     } else if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA")
             .map_or_else(|| h.join("AppData/Local"), PathBuf::from)
-            .join("Strata")
+            .join("Relief")
     } else {
         std::env::var_os("XDG_STATE_HOME")
             .map_or_else(|| h.join(".local/state"), PathBuf::from)
-            .join("strata")
+            .join("relief")
     })
 }
 

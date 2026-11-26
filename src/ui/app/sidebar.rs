@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Rect, Sense, ThemePreference, Ui, vec2};
 
-use super::{Phase, StrataApp, TITLEBAR_INSET, View};
+use super::{Phase, ReliefApp, TITLEBAR_INSET, View};
 use crate::places::Place;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
@@ -39,7 +39,7 @@ struct NavItem {
     collapsed: bool,
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub(super) fn sidebar(&mut self, ui: &mut Ui, collapsed: bool) {
         ui.add_space(TITLEBAR_INSET + 14.0);
         brand(ui, &self.logo, collapsed);
@@ -110,7 +110,7 @@ impl StrataApp {
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
             ui.add_space(14.0);
             if collapsed {
-                if icon_button(ui, ph::INFO, "À propos de Strata").clicked() {
+                if icon_button(ui, ph::INFO, "À propos de Relief").clicked() {
                     self.show_about = true;
                 }
                 if let Some(release) = &self.update {
@@ -134,7 +134,7 @@ impl StrataApp {
                     ui.ctx().set_theme(self.theme_pref);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if icon_button(ui, ph::INFO, "À propos de Strata").clicked() {
+                    if icon_button(ui, ph::INFO, "À propos de Relief").clicked() {
                         self.show_about = true;
                     }
                 });
@@ -157,7 +157,7 @@ impl StrataApp {
 
 /// Label of the new-version entry.
 pub(crate) fn update_label(release: &Release) -> String {
-    format!("Strata {} disponible", release.version)
+    format!("Relief {} disponible", release.version)
 }
 
 /// Opens the release page in the browser.
@@ -231,7 +231,7 @@ fn brand(ui: &mut Ui, logo: &egui::TextureHandle, collapsed: bool) {
         widgets::app_mark(ui.painter(), r, logo);
         if !collapsed {
             ui.add_space(2.0);
-            ui.label(text("Strata", 16.0, Weight::Bold).color(p.text));
+            ui.label(text("Relief", 16.0, Weight::Bold).color(p.text));
         }
     });
 }

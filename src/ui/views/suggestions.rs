@@ -7,7 +7,7 @@ use egui::{Align, CornerRadius, Layout, Margin, Sense, Ui, vec2};
 use crate::fs;
 use crate::model::{NodeId, Tree};
 use crate::suggest::{Action, Item, Kind, Severity, Suggestion};
-use crate::ui::app::StrataApp;
+use crate::ui::app::ReliefApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette, severity_color};
@@ -50,13 +50,13 @@ pub(crate) fn toggle_all(checked: &mut HashSet<NodeId>, items: &[Item]) {
 
 fn script_file_name() -> &'static str {
     if cfg!(windows) {
-        "strata-optimisation.ps1"
+        "relief-optimisation.ps1"
     } else {
-        "strata-optimisation.sh"
+        "relief-optimisation.sh"
     }
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub fn suggestions_view(&mut self, ui: &mut Ui) {
         let Some(tree) = self.tree.clone() else {
             return;
@@ -282,7 +282,7 @@ fn card_buttons(ui: &mut Ui, s: &Suggestion, checked: &mut HashSet<NodeId>) -> O
         Action::Script => {
             if s.kind == Kind::CompressVideo
                 && primary_button(ui, &format!("{}  Optimiser automatiquement…", ph::MAGIC_WAND))
-                    .on_hover_text("Strata encode les vidéos une à une et met chacune à la place de son original, gardé de côté.")
+                    .on_hover_text("Relief encode les vidéos une à une et met chacune à la place de son original, gardé de côté.")
                     .clicked()
             {
                 action = Some(CardAction::Optimize(
@@ -389,7 +389,7 @@ fn autoclean_reminder(ui: &mut Ui) -> bool {
                 ui.label(text("Les caches reviennent toujours", 14.0, Weight::Semibold));
                 caption(
                     ui,
-                    "Active le nettoyage automatique : chaque semaine, Strata vide les caches qui se reconstruisent seuls, sans toucher à tes fichiers.",
+                    "Active le nettoyage automatique : chaque semaine, Relief vide les caches qui se reconstruisent seuls, sans toucher à tes fichiers.",
                 );
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

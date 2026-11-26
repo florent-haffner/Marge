@@ -11,11 +11,11 @@ use egui::{Key, Modifiers, ThemePreference};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
-use super::StrataApp;
+use super::ReliefApp;
 use super::app::{Phase, View};
 
 /// Temporary folder inside the project (hence inside the user's home, where
-/// Strata's safety rules allow deletion).
+/// Relief's safety rules allow deletion).
 fn sample_folder() -> tempfile::TempDir {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-tmp");
     std::fs::create_dir_all(&base).expect("test directory");
@@ -33,17 +33,17 @@ fn sample_folder() -> tempfile::TempDir {
     dir
 }
 
-fn start(target: &Path, view: View) -> Harness<'static, StrataApp> {
+fn start(target: &Path, view: View) -> Harness<'static, ReliefApp> {
     let target = target.to_path_buf();
     Harness::builder()
         .with_size([1360.0, 860.0])
         .build_eframe(move |cc| {
-            StrataApp::new(cc, Some(target), Some(view), ThemePreference::Light)
+            ReliefApp::new(cc, Some(target), Some(view), ThemePreference::Light)
         })
 }
 
 /// Step until `done` holds, or fail after a few seconds.
-fn wait_until(h: &mut Harness<'_, StrataApp>, what: &str, done: impl Fn(&StrataApp) -> bool) {
+fn wait_until(h: &mut Harness<'_, ReliefApp>, what: &str, done: impl Fn(&ReliefApp) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(20);
     while !done(h.state()) {
         assert!(Instant::now() < deadline, "timed out waiting for {what}");
@@ -53,7 +53,7 @@ fn wait_until(h: &mut Harness<'_, StrataApp>, what: &str, done: impl Fn(&StrataA
     h.run_steps(3);
 }
 
-fn wait_for_analysis(h: &mut Harness<'_, StrataApp>) {
+fn wait_for_analysis(h: &mut Harness<'_, ReliefApp>) {
     wait_until(h, "scan and analysis", |app| {
         matches!(app.phase, Phase::Ready) && !app.analyzing
     });
@@ -181,13 +181,13 @@ fn cleanup_and_apps_open_without_a_scan() {
 
 #[test]
 fn a_newer_release_shows_in_the_sidebar_and_about() {
-    use strata::update::{Release, Version};
+    use relief::update::{Release, Version};
 
     let dir = sample_folder();
     let mut h = start(dir.path(), View::Overview);
     wait_for_analysis(&mut h);
     assert!(
-        h.query_by_label("Strata 9.0.0 disponible").is_none(),
+        h.query_by_label("Relief 9.0.0 disponible").is_none(),
         "no check in tests"
     );
 
@@ -195,7 +195,7 @@ fn a_newer_release_shows_in_the_sidebar_and_about() {
         version: Version(9, 0, 0),
     });
     h.run_steps(3);
-    h.get_by_label("Strata 9.0.0 disponible");
+    h.get_by_label("Relief 9.0.0 disponible");
 
     h.state_mut().show_about = true;
     h.run_steps(3);
@@ -242,8 +242,8 @@ fn trashing_several_files_needs_the_list_checked() {
 }
 
 /// Fake caches, so that the cleanup card does not depend on this machine.
-fn fake_caches() -> Vec<strata::cleanup::Target> {
-    use strata::cleanup::{Group, Target};
+fn fake_caches() -> Vec<relief::cleanup::Target> {
+    use relief::cleanup::{Group, Target};
     let t = |group, label: &str, size| Target {
         group,
         label: label.into(),
@@ -269,18 +269,18 @@ fn cleanup_says_what_the_weekly_run_empties_before_enabling() {
         app.cleanup.is_some() && app.autoclean.is_some() && !app.cleanup_busy
     });
     h.state_mut().cleanup = Some(fake_caches());
-    h.state_mut().autoclean = Some(strata::autoclean::Status::default());
+    h.state_mut().autoclean = Some(relief::autoclean::Status::default());
     h.run_steps(3);
 
     h.get_by_label("Nettoyage automatique");
     h.get_by_label("Désactivé");
-    h.get_by_label_contains("Strata videra en arrière-plan ces caches");
+    h.get_by_label_contains("Relief videra en arrière-plan ces caches");
     h.get_by_label_contains("Go aujourd'hui");
     h.get_by_label_contains("Jamais touchés : la corbeille, les navigateurs");
     // Never clicked here: it would schedule a real job on this machine.
     h.get_by_label("Activer le nettoyage chaque semaine");
 
-    h.state_mut().autoclean = Some(strata::autoclean::Status {
+    h.state_mut().autoclean = Some(relief::autoclean::Status {
         enabled: true,
         last: None,
     });
@@ -297,7 +297,7 @@ fn suggestions_remind_to_turn_the_weekly_cleanup_on() {
     let mut h = start(dir.path(), View::Suggestions);
     wait_for_analysis(&mut h);
     wait_until(&mut h, "schedule status", |app| app.autoclean.is_some());
-    h.state_mut().autoclean = Some(strata::autoclean::Status::default());
+    h.state_mut().autoclean = Some(relief::autoclean::Status::default());
     h.run_steps(3);
 
     h.get_by_label("Les caches reviennent toujours");
@@ -316,7 +316,7 @@ fn smart_cleanup_shows_the_total_then_asks_before_cleaning() {
         app.cleanup.is_some() && !app.cleanup_busy && app.autoclean.is_some()
     });
     h.state_mut().cleanup = Some(fake_caches());
-    h.state_mut().autoclean = Some(strata::autoclean::Status::default());
+    h.state_mut().autoclean = Some(relief::autoclean::Status::default());
     h.run_steps(3);
 
     // 1 GB of Firefox cache + 2 GB of npm cache.
@@ -342,7 +342,7 @@ fn smart_cleanup_shows_the_total_then_asks_before_cleaning() {
 
 #[test]
 fn closing_tabs_shows_them_and_says_where_they_are_saved() {
-    use strata::tabs::{Browser, Tab};
+    use relief::tabs::{Browser, Tab};
 
     let dir = sample_folder();
     let missing = dir.path().join("n-existe-pas");
@@ -370,7 +370,7 @@ fn closing_tabs_shows_them_and_says_where_they_are_saved() {
     h.run_steps(3);
     h.get_by_label("Fermer 2 onglet(s) de Google Chrome ?");
     h.get_by_label("Recette");
-    h.get_by_label_contains("Documents › Strata");
+    h.get_by_label_contains("Documents › Relief");
     // Never confirmed here: it would close this machine's Chrome windows.
     h.get_by_label("Annuler").click();
     h.run_steps(3);
@@ -392,12 +392,12 @@ fn closing_tabs_shows_them_and_says_where_they_are_saved() {
 fn a_crash_report_is_shown_once_then_set_aside() {
     let dir = sample_folder();
     let reports = dir.path().join("crashes");
-    let path = strata::crash::write_in(&reports, "2026-11-26 21h00", "Erreur : essai\n")
+    let path = relief::crash::write_in(&reports, "2026-11-26 21h00", "Erreur : essai\n")
         .expect("report written");
     let mut h = start(dir.path(), View::Overview);
-    h.state_mut().crash = strata::crash::pending_in(&reports, dir.path());
+    h.state_mut().crash = relief::crash::pending_in(&reports, dir.path());
     h.run_steps(3);
-    h.get_by_label("Strata s'est fermé de façon inattendue");
+    h.get_by_label("Relief s'est fermé de façon inattendue");
     h.get_by_label_contains("Erreur : essai");
     h.get_by_label("Signaler sur GitHub…");
     // Never clicked here: it would open a browser.
@@ -405,13 +405,13 @@ fn a_crash_report_is_shown_once_then_set_aside() {
     h.run_steps(3);
     assert!(h.state().crash.is_none());
     assert!(!path.exists(), "marked as seen");
-    assert!(strata::crash::pending_in(&reports, dir.path()).is_none());
+    assert!(relief::crash::pending_in(&reports, dir.path()).is_none());
 }
 
 #[test]
 fn video_batch_is_confirmed_then_followed() {
-    use strata::suggest::{Action, Item, Kind, Suggestion};
-    use strata::transcode::{Control, QUARANTINE, Quarantine, Queue};
+    use relief::suggest::{Action, Item, Kind, Suggestion};
+    use relief::transcode::{Control, QUARANTINE, Quarantine, Queue};
 
     let dir = sample_folder();
     let mut h = start(dir.path(), View::Suggestions);
@@ -469,12 +469,12 @@ fn video_batch_is_confirmed_then_followed() {
     assert!(h.state().batch.as_ref().is_some_and(|b| b.stopping));
 
     // The end is announced in a window that stays until closed.
-    h.state_mut().on_batch(strata::transcode::Event::Done(Err((
+    h.state_mut().on_batch(relief::transcode::Event::Done(Err((
         dir.path().join("Show - S01E02.mkv"),
         "gain trop faible".into(),
     ))));
     h.state_mut()
-        .on_batch(strata::transcode::Event::Finished(Vec::new()));
+        .on_batch(relief::transcode::Event::Finished(Vec::new()));
     h.run_steps(3);
     assert!(h.state().batch.is_none());
     h.get_by_label("Optimisation terminée");
@@ -489,12 +489,12 @@ fn video_batch_is_confirmed_then_followed() {
     // An interrupted batch, and originals kept for more than 30 days.
     h.state_mut().resume_batch = Some(Queue {
         root: dir.path().to_path_buf(),
-        encoder: strata::suggest::video::Encoder::Software,
+        encoder: relief::suggest::video::Encoder::Software,
         videos: vec![dir.path().join("film.mkv")],
     });
     h.state_mut().quarantines = vec![Quarantine {
         path: dir.path().join(QUARANTINE),
-        since: strata::util::now() - 40 * 86_400,
+        since: relief::util::now() - 40 * 86_400,
         size: 3 << 30,
         files: 4,
     }];
@@ -514,9 +514,9 @@ fn video_batch_is_confirmed_then_followed() {
 }
 
 /// Launches a real batch from the interface on a generated clip:
-/// `cargo test --bin Strata real_video_batch -- --ignored`.
+/// `cargo test --bin Relief real_video_batch -- --ignored`.
 #[test]
-#[ignore = "needs ffmpeg; writes Strata's real queue and registry files"]
+#[ignore = "needs ffmpeg; writes Relief's real queue and registry files"]
 fn real_video_batch() {
     let dir = sample_folder();
     let clip = dir.path().join("Show - S01E01.mkv");
@@ -549,7 +549,7 @@ fn real_video_batch() {
     h.run_steps(3);
     assert!(h.state().batch.is_some());
     wait_until(&mut h, "batch done", |app| app.batch.is_none());
-    let kept = dir.path().join(strata::transcode::QUARANTINE);
+    let kept = dir.path().join(relief::transcode::QUARANTINE);
     assert!(dir.path().join("Show - S01E01.mp4").exists());
     assert!(kept.join("Show - S01E01.mkv").exists());
     assert!(
@@ -572,5 +572,5 @@ fn real_video_batch() {
         .find(|q| q.path == kept)
         .cloned()
         .expect("kept");
-    assert!(strata::transcode::purge(&q).is_empty());
+    assert!(relief::transcode::purge(&q).is_empty());
 }

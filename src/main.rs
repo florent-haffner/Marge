@@ -1,12 +1,12 @@
-//! Strata — a fast, cross-platform disk usage analyzer with smart suggestions.
+//! Relief — a fast, cross-platform disk usage analyzer with smart suggestions.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ui;
 
-// The core lives in the `strata` library; these imports let the UI refer to
+// The core lives in the `relief` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
-use strata::{
+use relief::{
     apps, autoclean, cleanup, crash, fs, model, places, safety, scan, stats, suggest, tabs,
     transcode, update, util, volume,
 };
@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 use ui::app::View;
 
-const USAGE: &str = "Usage : Strata [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]";
+const USAGE: &str = "Usage : Relief [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]";
 
 fn main() -> eframe::Result {
     crash::install();
@@ -23,7 +23,7 @@ fn main() -> eframe::Result {
     if std::env::args().any(|a| a == autoclean::ARGUMENT) {
         let r = autoclean::run();
         println!(
-            "Strata : {} libérés, {} échec(s)",
+            "Relief : {} libérés, {} échec(s)",
             util::size(r.freed),
             r.failed
         );
@@ -45,7 +45,7 @@ fn main() -> eframe::Result {
                 return Ok(());
             }
             "-V" | "--version" => {
-                println!("Strata {}", env!("CARGO_PKG_VERSION"));
+                println!("Relief {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             "--view" => view = args.next().as_deref().and_then(View::parse),
@@ -61,8 +61,8 @@ fn main() -> eframe::Result {
                 panic!("plantage d'essai demandé par --crash-test");
             }
             "--export-iconset" => {
-                // Used by `make app-macos` to build Strata.icns with iconutil.
-                let dir = PathBuf::from(args.next().unwrap_or_else(|| "Strata.iconset".into()));
+                // Used by `make app-macos` to build Relief.icns with iconutil.
+                let dir = PathBuf::from(args.next().unwrap_or_else(|| "Relief.iconset".into()));
                 if let Err(e) = ui::icons::export_iconset(&dir) {
                     eprintln!("icônes impossibles à écrire : {e}");
                     std::process::exit(1);
@@ -81,8 +81,8 @@ fn main() -> eframe::Result {
     }
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Strata")
-        .with_app_id("strata")
+        .with_title("Relief")
+        .with_app_id("relief")
         .with_icon(ui::icons::window_icon())
         .with_inner_size([1360.0, 860.0])
         .with_min_inner_size([860.0, 600.0]);
@@ -98,10 +98,10 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "Strata",
+        "Relief",
         options,
         Box::new(move |cc| {
-            let mut app = ui::StrataApp::new(cc, target, view, theme);
+            let mut app = ui::ReliefApp::new(cc, target, view, theme);
             // Screenshots must not depend on what GitHub answers.
             if check_update && screenshot.is_none() {
                 app.check_for_update();

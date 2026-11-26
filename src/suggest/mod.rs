@@ -1,4 +1,4 @@
-//! Optimisation suggestions: the "smart" part of Strata.
+//! Optimisation suggestions: the "smart" part of Relief.
 //!
 //! Each detector looks at the scanned tree and proposes a set of items with
 //! an estimated saving and an action (move to trash or run a script).
@@ -96,9 +96,9 @@ impl Suggestion {
     pub fn script(&self) -> String {
         let mut out = String::new();
         if cfg!(windows) {
-            out.push_str("# Script PowerShell généré par Strata\n");
+            out.push_str("# Script PowerShell généré par Relief\n");
         } else {
-            out.push_str("#!/usr/bin/env bash\n# Script généré par Strata — les originaux sont conservés.\nset -u\n");
+            out.push_str("#!/usr/bin/env bash\n# Script généré par Relief — les originaux sont conservés.\nset -u\n");
         }
         for item in &self.items {
             if let Some(cmd) = &item.command {

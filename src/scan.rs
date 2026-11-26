@@ -288,7 +288,7 @@ pub fn spawn(
     on_done: impl FnOnce(ScanOutcome) + Send + 'static,
 ) -> Result<()> {
     std::thread::Builder::new()
-        .name("strata-scan".into())
+        .name("relief-scan".into())
         .spawn(move || {
             let start = Instant::now();
             let result = scan(&root, &opts, progress.clone());

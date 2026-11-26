@@ -1,4 +1,4 @@
-//! Safety rules: Strata never deletes or moves system files.
+//! Safety rules: Relief never deletes or moves system files.
 //!
 //! Every destructive action (trash from the explorer, the file table or a
 //! suggestion, cache cleanup) goes through [`protected`]. Only user data and
@@ -222,7 +222,7 @@ pub fn cache_root_allowed(root: &Path) -> bool {
     root.starts_with(&home) && root != home && protected(&root.join("x")).is_none()
 }
 
-/// Is this one of the scheduler files Strata itself writes for its weekly
+/// Is this one of the scheduler files Relief itself writes for its weekly
 /// cleanup (launchd agent, systemd units)? Only those may be replaced or
 /// removed when the user turns the automatic cleanup on or off.
 pub fn own_schedule_file(path: &Path) -> bool {
@@ -230,19 +230,16 @@ pub fn own_schedule_file(path: &Path) -> bool {
 }
 
 fn own_schedule_file_in(path: &Path, home: &Path) -> bool {
-    let job = crate::autoclean::JOB;
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
-    let ours = [
-        format!("{job}.plist"),
-        format!("{job}.service"),
-        format!("{job}.timer"),
-    ];
+    let ours = [crate::autoclean::JOB, crate::autoclean::LEGACY_JOB]
+        .into_iter()
+        .flat_map(|job| ["plist", "service", "timer"].map(|ext| format!("{job}.{ext}")));
     let dir_ok = path.parent().is_some_and(|d| {
         d == home.join("Library/LaunchAgents") || d.ends_with("systemd/user") && d.starts_with(home)
     });
-    ours.iter().any(|o| o == name) && dir_ok
+    ours.into_iter().any(|o| o == name) && dir_ok
 }
 
 /// Folders whose direct children are per-application data, relative to home.
@@ -269,12 +266,12 @@ const APP_DATA_BASES: &[&str] = &[
     "AppData/Local",
 ];
 
-/// Is this one of Strata's own state files (in its log folder)?
+/// Is this one of Relief's own state files (in its log folder)?
 pub fn own_state_file(path: &Path) -> bool {
     crate::places::log_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
 }
 
-/// Is this a video Strata is encoding in its temporary folder?
+/// Is this a video Relief is encoding in its temporary folder?
 pub fn own_video_temp(path: &Path) -> bool {
     path.parent() == Some(crate::transcode::temp_dir().as_path())
 }
@@ -284,11 +281,11 @@ pub fn own_video_temp(path: &Path) -> bool {
 pub fn own_video_part(path: &Path) -> bool {
     path.file_name()
         .map(|n| n.to_string_lossy())
-        .is_some_and(|n| n.starts_with('.') && n.ends_with(".strata-part"))
+        .is_some_and(|n| n.starts_with('.') && n.ends_with(".relief-part"))
 }
 
 /// May the originals kept in this folder be deleted? Only a folder named as
-/// Strata names them, outside protected places.
+/// Relief names them, outside protected places.
 pub fn quarantine_purge_allowed(path: &Path) -> bool {
     path.file_name() == Some(std::ffi::OsStr::new(crate::transcode::QUARANTINE))
         && protected(path).is_none()
@@ -345,7 +342,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_strata_schedule_files_are_its_own() {
+    fn only_relief_schedule_files_are_its_own() {
         let h = Path::new("/Users/alice");
         let job = crate::autoclean::JOB;
         let own = |s: String| own_schedule_file_in(Path::new(&s), h);
@@ -358,6 +355,10 @@ mod tests {
         assert!(!own(
             "/Users/alice/Library/LaunchAgents/com.other.plist".into()
         ));
+        assert!(own(format!(
+            "/Users/alice/Library/LaunchAgents/{}.plist",
+            crate::autoclean::LEGACY_JOB
+        )));
         assert!(!own(format!("/Library/LaunchAgents/{job}.plist")));
         assert!(!own(format!("/Users/alice/Documents/{job}.plist")));
     }
@@ -425,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn only_strata_video_files_are_its_own() {
+    fn only_relief_video_files_are_its_own() {
         let q = crate::transcode::QUARANTINE;
         assert!(quarantine_purge_allowed(
             &Path::new("/Volumes/NAS/Séries").join(q)
@@ -434,7 +435,7 @@ mod tests {
         assert!(!quarantine_purge_allowed(
             &Path::new("/").join(q).join("..")
         ));
-        assert!(own_video_part(Path::new("/v/.ep.mp4.strata-part")));
+        assert!(own_video_part(Path::new("/v/.ep.mp4.relief-part")));
         assert!(!own_video_part(Path::new("/v/ep.mp4")));
         assert!(own_video_temp(
             &crate::transcode::temp_dir().join("1.ep.mp4")

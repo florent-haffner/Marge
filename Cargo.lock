@@ -3059,6 +3059,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "relief"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "crossbeam-channel",
+ "eframe",
+ "egui",
+ "egui-pop-phosphor",
+ "egui_extras",
+ "egui_kittest",
+ "fs4",
+ "open",
+ "plist",
+ "png",
+ "rayon",
+ "rfd",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "trash",
+ "ureq",
+ "winreg",
+ "winresource",
+]
+
+[[package]]
 name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3485,32 +3511,6 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
-
-[[package]]
-name = "strata"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "crossbeam-channel",
- "eframe",
- "egui",
- "egui-pop-phosphor",
- "egui_extras",
- "egui_kittest",
- "fs4",
- "open",
- "plist",
- "png",
- "rayon",
- "rfd",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "trash",
- "ureq",
- "winreg",
- "winresource",
-]
 
 [[package]]
 name = "strict-num"

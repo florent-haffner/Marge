@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use egui::{Align, Layout, Ui};
 
-use super::StrataApp;
+use super::ReliefApp;
 use super::jobs::Msg;
 use crate::model::NodeId;
 use crate::suggest::video::Encoder;
@@ -103,14 +103,14 @@ fn notify(title: &str, body: &str) {
         std::process::Command::new("osascript")
             .arg("-e")
             .arg(format!(
-                "display notification \"{}\" with title \"Strata\" subtitle \"{}\" sound name \"Glass\"",
+                "display notification \"{}\" with title \"Relief\" subtitle \"{}\" sound name \"Glass\"",
                 quote(body),
                 quote(title)
             ))
             .spawn()
     } else if cfg!(target_os = "linux") {
         std::process::Command::new("notify-send")
-            .args(["--app-name=Strata", title, body])
+            .args(["--app-name=Relief", title, body])
             .spawn()
     } else {
         return;
@@ -140,7 +140,7 @@ enum BannerAction {
     Purge(Quarantine),
 }
 
-impl StrataApp {
+impl ReliefApp {
     /// Opens the confirmation for the videos of a suggestion.
     pub(crate) fn ask_batch(&mut self, items: Vec<(NodeId, u64)>) {
         let Some(tree) = self.tree.clone() else {
@@ -148,7 +148,7 @@ impl StrataApp {
         };
         if !self.ffprobe {
             self.toast(
-                "ffmpeg est introuvable : installe-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relance Strata.",
+                "ffmpeg est introuvable : installe-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relance Relief.",
                 false,
             );
             return;
@@ -372,7 +372,7 @@ impl StrataApp {
                     ph::CHECK_CIRCLE
                 ),
                 format!(
-                    "{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Strata proposera de le vider dans {} jours.",
+                    "{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Relief proposera de le vider dans {} jours.",
                     ph::ARCHIVE,
                     kept.display(),
                     transcode::KEEP_DAYS
@@ -460,7 +460,7 @@ impl StrataApp {
                 ui.label(
                     text(
                         format!(
-                            "{}  Les originaux sont dans « {} » jusqu'au {} : vérifie les vidéos dans Plex, Strata proposera ensuite de libérer la place.",
+                            "{}  Les originaux sont dans « {} » jusqu'au {} : vérifie les vidéos dans Plex, Relief proposera ensuite de libérer la place.",
                             ph::ARCHIVE,
                             kept.display(),
                             util::date(util::now() + transcode::KEEP_DAYS * 86_400)

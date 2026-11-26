@@ -6,7 +6,7 @@ use crate::autoclean::{self, Status};
 use crate::cleanup::{Group, Target};
 use crate::fs;
 use crate::tabs::Browser;
-use crate::ui::app::StrataApp;
+use crate::ui::app::ReliefApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette};
@@ -35,7 +35,7 @@ pub(crate) fn in_group(targets: &[Target], group: Group) -> Vec<&Target> {
     targets.iter().filter(|t| t.group == group).collect()
 }
 
-impl StrataApp {
+impl ReliefApp {
     pub fn cleanup_view(&mut self, ui: &mut Ui) {
         let total = self
             .cleanup
@@ -142,9 +142,9 @@ fn autoclean_card(
         });
         ui.add_space(8.0);
         let intro = if status.enabled {
-            "Strata vide en arrière-plan ces caches, qui se reconstruisent seuls :"
+            "Relief vide en arrière-plan ces caches, qui se reconstruisent seuls :"
         } else {
-            "Si tu l'actives, Strata videra en arrière-plan ces caches, qui se reconstruisent seuls :"
+            "Si tu l'actives, Relief videra en arrière-plan ces caches, qui se reconstruisent seuls :"
         };
         ui.label(text(intro, 13.0, Weight::Regular));
         ui.add_space(2.0);
@@ -202,7 +202,7 @@ fn tabs_card(ui: &mut Ui, browsers: &[Browser], busy: Option<Browser>) -> Option
                 ui.label(text("Onglets des navigateurs", 15.0, Weight::Semibold));
                 caption(
                     ui,
-                    "Trop d'onglets ouverts ralentissent l'ordinateur. Strata enregistre d'abord leur liste, puis les ferme.",
+                    "Trop d'onglets ouverts ralentissent l'ordinateur. Relief enregistre d'abord leur liste, puis les ferme.",
                 );
             });
         });
@@ -297,7 +297,7 @@ fn target_buttons(ui: &mut Ui, t: &Target, busy: bool) -> bool {
     ui.horizontal(|ui| {
         if t.blocked && cfg!(target_os = "macos") {
             let allow = secondary_button(ui, ph::LOCK, "Autoriser l'accès…").on_hover_text(
-                "Réglages Système › Confidentialité › Accès complet au disque : ajoute Strata, puis actualise.",
+                "Réglages Système › Confidentialité › Accès complet au disque : ajoute Relief, puis actualise.",
             );
             if allow.clicked() {
                 fs::open(std::path::Path::new(FULL_DISK_ACCESS));
