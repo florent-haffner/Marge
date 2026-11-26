@@ -19,6 +19,20 @@
       système — autorisations TCC sur macOS (`tccutil reset All <bundle id>`), préférences et caches de
       l'application, marqueur de premier lancement — avec confirmation avant d'effacer.
 
+## Ligne de commande et agents IA
+
+- [ ] Mode sans interface avec sortie JSON : `strata scan DOSSIER --json` (taille, espace du volume, dossiers et
+      extensions les plus lourds), `strata suggest DOSSIER --json`, `strata caches --json`. Format stable et
+      versionné, utilisable par des scripts et des agents IA ; socle de `strata clean` (voir Nettoyage).
+- [ ] Serveur MCP (`strata mcp`, crate `rmcp`, transport stdio) en surcouche du mode JSON, pour que les agents
+      de code mesurent le disque au lieu de lancer `du` et proposer des `rm -rf` :
+  - outils en lecture : `scan` (renvoie un identifiant de session, l'analyse restant en mémoire), `summary`,
+    `top_dirs`, `suggestions`, `cleanable_caches`, `disk_space`, `list_apps` ;
+  - un seul outil d'écriture, `move_to_trash(paths)` : toujours filtré par `safety.rs`, confirmation demandée
+    à l'utilisateur (elicitation MCP) ; jamais de vidage définitif ni de désinstallation par un agent ;
+  - dossiers autorisés configurables, et avertissement dans le README : les chemins et noms de fichiers
+    partent vers le fournisseur du modèle.
+
 ## Nettoyage
 
 - [ ] Nettoyage automatique planifié : vider la corbeille des éléments de plus de N jours, purger les caches
