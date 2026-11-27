@@ -6,63 +6,71 @@ use std::time::Duration;
 use egui::{Margin, Sense, Ui, vec2};
 
 use super::{Phase, ReliefApp};
-use crate::places::{self};
 use crate::ui::fonts::{Weight, icon as ph, text};
+use crate::ui::icons;
 use crate::ui::theme::palette;
-use crate::ui::widgets::{self, caption, card, primary_button, secondary_button};
+use crate::ui::widgets::{self, caption, card, secondary_button};
 use crate::util;
 
 impl ReliefApp {
     // -- screens -------------------------------------------------------------
 
+    /// Analysis without a scan: where to look.
     pub(super) fn home(&mut self, ui: &mut Ui) {
         let p = palette(ui.ctx());
-        ui.vertical_centered(|ui| {
-            ui.add_space((ui.available_height() * 0.16).max(20.0));
-            let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
-            widgets::app_mark(ui.painter(), r, &self.logo);
-            ui.add_space(14.0);
-            ui.label(text("Où passe ton espace disque ?", 28.0, Weight::Bold).color(p.text));
-            ui.label(
-                text(
-                    "Choisis un dossier, un disque ou un partage réseau : Relief en dresse la carte et propose quoi optimiser.",
-                    14.0,
-                    Weight::Regular,
-                )
-                .color(p.muted),
-            );
-            ui.add_space(20.0);
-            if let Some(err) = &self.error {
+        let mut pick = None;
+        let mut browse = false;
+        egui::ScrollArea::vertical()
+            .id_salt("home")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.add_space((ui.available_height() * 0.06).max(12.0));
+                ui.label(text("Que veux-tu analyser ?", 30.0, Weight::Bold).color(p.text));
                 ui.label(
-                    text(format!("{}  Analyse impossible : {err}", ph::WARNING), 13.0, Weight::Medium).color(p.danger),
+                    text(
+                        "Relief dresse la carte de l'emplacement choisi : ce qui prend de la place, les fichiers oubliés, et ce qui peut partir.",
+                        14.0,
+                        Weight::Regular,
+                    )
+                    .color(p.muted),
                 );
-                ui.add_space(10.0);
-            }
-            if primary_button(ui, &format!("{}  Choisir un dossier…", ph::FOLDER_OPEN)).clicked()
-            {
-                self.pick_folder();
-            }
-            ui.add_space(6.0);
-            if let Some(h) = places::home()
-                && secondary_button(ui, ph::HOUSE, "Analyser mon dossier personnel").clicked()
-            {
-                self.start_scan(h);
-            }
-            ui.add_space(18.0);
-            ui.horizontal(|ui| {
-                ui.add_space((ui.available_width() - 420.0).max(0.0) / 2.0);
-                ui.checkbox(&mut self.opts.skip_hidden, "Ignorer les fichiers cachés");
-                if cfg!(unix) {
-                    ui.checkbox(&mut self.opts.same_filesystem, "Rester sur le même volume");
+                ui.add_space(20.0);
+                if let Some(err) = &self.error {
+                    ui.label(
+                        text(format!("{}  Analyse impossible : {err}", ph::WARNING), 13.0, Weight::Medium)
+                            .color(p.danger),
+                    );
+                    ui.add_space(10.0);
                 }
-            });
-            if let Some(space) = places::home().and_then(|h| self.volume(&h)) {
-                ui.add_space(22.0);
-                ui.allocate_ui(vec2(ui.available_width().min(460.0), 0.0), |ui| {
-                    widgets::volume_card(ui, &space, None);
+                let places = self.places.clone();
+                let n = places.len() + 1;
+                widgets::grid(ui, n, 230.0, 4, |ui, i| {
+                    if let Some(place) = places.get(i) {
+                        let sub = if place.network {
+                            "Partage réseau".to_owned()
+                        } else {
+                            place.path.display().to_string()
+                        };
+                        if place_tile(ui, icons::place(place.kind), &place.label, &sub, false) {
+                            pick = Some(place.path.clone());
+                        }
+                    } else if place_tile(
+                        ui,
+                        ph::FOLDER_PLUS,
+                        "Autre emplacement…",
+                        &format!("Un dossier, un disque externe  {}", crate::ui::cmd_key("O")),
+                        true,
+                    ) {
+                        browse = true;
+                    }
                 });
-            }
-        });
+            });
+        if let Some(path) = pick {
+            self.start_scan(path);
+        }
+        if browse {
+            self.pick_folder();
+        }
     }
 
     pub(super) fn scanning(&mut self, ui: &mut Ui) {
@@ -133,4 +141,51 @@ impl ReliefApp {
         });
         ui.ctx().request_repaint_after(Duration::from_millis(100));
     }
+}
+
+/// A place to analyse, as a large glass tile. Returns `true` when clicked.
+fn place_tile(ui: &mut Ui, glyph: &str, label: &str, sub: &str, dashed: bool) -> bool {
+    let p = palette(ui.ctx());
+    let width = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 112.0), Sense::click());
+    let hover = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
+    let fill = p.glass.lerp_to_gamma(p.accent_soft, hover * 0.7);
+    let stroke = if dashed {
+        p.border
+    } else {
+        p.border.lerp_to_gamma(p.accent.gamma_multiply(0.6), hover)
+    };
+    ui.painter().rect(
+        rect.shrink(2.0),
+        egui::CornerRadius::same(16),
+        fill,
+        egui::Stroke::new(1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
+    let painter = ui.painter_at(rect.shrink(16.0));
+    let left = rect.left_top() + vec2(20.0, 20.0);
+    painter.text(
+        left,
+        egui::Align2::LEFT_TOP,
+        glyph,
+        crate::ui::fonts::font(24.0, Weight::Regular),
+        p.accent,
+    );
+    painter.text(
+        left + vec2(0.0, 40.0),
+        egui::Align2::LEFT_TOP,
+        label,
+        crate::ui::fonts::font(14.5, Weight::Semibold),
+        p.text,
+    );
+    painter.text(
+        left + vec2(0.0, 61.0),
+        egui::Align2::LEFT_TOP,
+        sub,
+        crate::ui::fonts::font(11.5, Weight::Regular),
+        p.muted,
+    );
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
 }

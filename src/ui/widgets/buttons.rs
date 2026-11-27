@@ -41,8 +41,8 @@ pub fn primary_button(ui: &mut Ui, label: &str) -> Response {
         egui::Button::new(text(label, 13.5, Weight::Semibold).color(Color32::WHITE))
             .fill(p.accent)
             .stroke(Stroke::NONE)
-            .corner_radius(CornerRadius::same(8))
-            .min_size(vec2(0.0, 32.0)),
+            .corner_radius(CornerRadius::same(255))
+            .min_size(vec2(0.0, 34.0)),
     )
 }
 
@@ -53,8 +53,8 @@ pub fn danger_button(ui: &mut Ui, label: &str, enabled: bool) -> Response {
         egui::Button::new(text(label, 13.5, Weight::Semibold).color(Color32::WHITE))
             .fill(if enabled { p.danger } else { p.faint })
             .stroke(Stroke::NONE)
-            .corner_radius(CornerRadius::same(8))
-            .min_size(vec2(0.0, 32.0)),
+            .corner_radius(CornerRadius::same(255))
+            .min_size(vec2(0.0, 34.0)),
     )
 }
 
@@ -66,44 +66,122 @@ pub fn secondary_button(ui: &mut Ui, glyph: &str, label: &str) -> Response {
     };
     ui.add(
         egui::Button::new(text(label, 13.5, Weight::Medium))
-            .corner_radius(CornerRadius::same(8))
-            .min_size(vec2(0.0, 32.0)),
+            .corner_radius(CornerRadius::same(255))
+            .min_size(vec2(0.0, 34.0)),
     )
 }
 
-/// Segmented control. Returns the index clicked, if any.
-pub fn segmented(ui: &mut Ui, options: &[(&str, &str)], selected: usize) -> Option<usize> {
+/// On/off switch. Returns the response, `clicked` when it flipped `on`.
+pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
     let p = palette(ui.ctx());
-    let item = vec2(34.0, 26.0);
-    let size = vec2(item.x * options.len() as f32 + 6.0, item.y + 6.0);
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let size = vec2(38.0, 22.0);
+    let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    let t = ui.ctx().animate_bool_responsive(resp.id, *on);
+    let track = p.border.lerp_to_gamma(p.accent, t);
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(9), p.border.gamma_multiply(0.6));
-    // Animated selection pill.
-    let x = ui
-        .ctx()
-        .animate_value_with_time(ui.scope_id().with("seg"), selected as f32, 0.18);
-    let pill = Rect::from_min_size(rect.min + vec2(3.0 + x * item.x, 3.0), item);
+        .rect_filled(rect, CornerRadius::same(255), track);
+    let x = egui::lerp(rect.left() + 11.0..=rect.right() - 11.0, t);
+    ui.painter()
+        .circle_filled(egui::pos2(x, rect.center().y), 8.0, Color32::WHITE);
+    let state = *on;
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, state, ""));
+    resp
+}
+
+/// Tabs as a glass pill: icon and label per tab, an optional badge, and a
+/// sliding selection. Returns the index clicked, if any.
+pub fn tabs(ui: &mut Ui, tabs: &[(&str, &str, String)], selected: usize) -> Option<usize> {
+    let p = palette(ui.ctx());
+    let pad = 14.0;
+    let h = 32.0;
+    let widths: Vec<f32> = tabs
+        .iter()
+        .map(|(g, l, b)| {
+            let label = ui
+                .painter()
+                .layout_no_wrap(format!("{g}  {l}"), font(13.0, Weight::Medium), p.text)
+                .size()
+                .x;
+            label + 2.0 * pad + if b.is_empty() { 0.0 } else { 24.0 }
+        })
+        .collect();
+    let total: f32 = widths.iter().sum::<f32>() + 8.0;
+    let (rect, _) = ui.allocate_exact_size(vec2(total, h + 8.0), Sense::hover());
     ui.painter().rect(
-        pill,
-        CornerRadius::same(7),
-        p.surface,
+        rect,
+        CornerRadius::same(255),
+        p.glass,
         Stroke::new(1.0, p.border),
         StrokeKind::Inside,
     );
+    let lefts: Vec<f32> = widths
+        .iter()
+        .scan(rect.left() + 4.0, |x, w| {
+            let l = *x;
+            *x += w;
+            Some(l)
+        })
+        .collect();
+    let id = ui.scope_id().with("tabs");
+    let x = ui.ctx().animate_value_with_time(
+        id.with("x"),
+        lefts.get(selected).copied().unwrap_or(0.0),
+        0.2,
+    );
+    let w = ui.ctx().animate_value_with_time(
+        id.with("w"),
+        widths.get(selected).copied().unwrap_or(0.0),
+        0.2,
+    );
+    let pill = Rect::from_min_size(egui::pos2(x, rect.top() + 4.0), vec2(w, h));
+    ui.painter()
+        .rect_filled(pill, CornerRadius::same(255), p.accent_soft);
     let mut clicked = None;
-    for (i, (glyph, tip)) in options.iter().enumerate() {
-        let r = Rect::from_min_size(rect.min + vec2(3.0 + i as f32 * item.x, 3.0), item);
-        let resp = ui
-            .interact(r, ui.scope_id().with(("seg", i)), Sense::click())
-            .on_hover_text(*tip);
+    for (i, ((glyph, label, badge), (left, width))) in
+        tabs.iter().zip(lefts.iter().zip(&widths)).enumerate()
+    {
+        let r = Rect::from_min_size(egui::pos2(*left, rect.top() + 4.0), vec2(*width, h));
+        let resp = ui.interact(r, id.with(i), Sense::click());
+        let active = i == selected;
+        let color = if active {
+            p.accent
+        } else if resp.hovered() {
+            p.text
+        } else {
+            p.muted
+        };
+        let weight = if active {
+            Weight::Semibold
+        } else {
+            Weight::Medium
+        };
         ui.painter().text(
-            r.center(),
-            Align2::CENTER_CENTER,
-            *glyph,
-            font(15.0, Weight::Regular),
-            if i == selected { p.text } else { p.muted },
+            r.left_center() + vec2(pad, 0.0),
+            Align2::LEFT_CENTER,
+            format!("{glyph}  {label}"),
+            font(13.0, weight),
+            color,
         );
+        if !badge.is_empty() {
+            let c = r.right_center() - vec2(pad + 8.0, 0.0);
+            ui.painter().rect_filled(
+                Rect::from_center_size(c, vec2(20.0, 16.0)),
+                CornerRadius::same(8),
+                p.accent,
+            );
+            ui.painter().text(
+                c,
+                Align2::CENTER_CENTER,
+                badge,
+                font(10.5, Weight::Semibold),
+                Color32::WHITE,
+            );
+        }
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Tab, true, *label));
         if resp.clicked() {
             clicked = Some(i);
         }

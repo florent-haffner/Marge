@@ -1,16 +1,9 @@
-//! Smart cleanup banner, at the top of the main screens: Relief finds on its
-//! own what can go without risk (trash, browser and developer caches), shows
-//! the total, and cleans only once the user has reviewed and allowed it.
-
-use egui::{Align, CornerRadius, Layout, Margin, Stroke, Ui};
+//! Smart cleanup, on the overview: Relief finds on its own what can go
+//! without risk (trash, browser and developer caches), shows the total, and
+//! cleans only once the user has reviewed and allowed it.
 
 use crate::cleanup::{Group, Target};
-use crate::ui::app::{ReliefApp, View};
-use crate::ui::fonts::{Weight, icon as ph, text};
-use crate::ui::theme::{Palette, palette};
-use crate::ui::widgets::{
-    caption, chip, icon_badge, indeterminate_bar, primary_button, secondary_button,
-};
+use crate::ui::app::ReliefApp;
 use crate::util;
 
 /// The smart cleanup waiting for the user's go: each proposed target with
@@ -47,13 +40,6 @@ pub(crate) enum Banner {
         groups: Vec<(Group, u64)>,
     },
     Clean,
-}
-
-/// What the user asked from the banner.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BannerAction {
-    Review,
-    Details,
 }
 
 /// Targets a smart cleanup proposes: readable and not already empty.
@@ -118,76 +104,6 @@ impl ReliefApp {
             }
         }
     }
-
-    pub fn smart_banner(&mut self, ui: &mut Ui) {
-        let auto = self.autoclean.as_ref().map(|s| s.enabled);
-        match draw(ui, &self.banner(), auto) {
-            Some(BannerAction::Review) => self.ask_smart_clean(),
-            Some(BannerAction::Details) => {
-                self.smart_done = None;
-                self.set_view(View::Cleanup);
-            }
-            None => {}
-        }
-        ui.add_space(14.0);
-    }
-}
-
-fn draw(ui: &mut Ui, banner: &Banner, auto: Option<bool>) -> Option<BannerAction> {
-    let p = palette(ui.ctx());
-    let mut action = None;
-    egui::Frame::new()
-        .fill(p.accent_soft)
-        .stroke(Stroke::new(1.0, p.accent.gamma_multiply(0.25)))
-        .corner_radius(CornerRadius::same(16))
-        .inner_margin(Margin::symmetric(22, 18))
-        .show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| {
-                let (glyph, color) = match banner {
-                    Banner::Done { failed: 0, .. } | Banner::Clean => (ph::CHECK_CIRCLE, p.good),
-                    _ => (ph::SPARKLE, p.accent),
-                };
-                icon_badge(ui, glyph, color, 52.0);
-                ui.add_space(6.0);
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 3.0;
-                    let (title, sub) = wording(banner);
-                    ui.label(text(title, 19.0, Weight::Semibold).color(p.text));
-                    caption(ui, sub);
-                    ui.add_space(4.0);
-                    details(ui, banner, &p);
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    action = buttons(ui, banner);
-                });
-            });
-            ui.add_space(10.0);
-            ui.separator();
-            ui.add_space(2.0);
-            ui.horizontal(|ui| {
-                ui.label(text(ph::CALENDAR_CHECK, 14.0, Weight::Regular).color(p.muted));
-                match auto {
-                    Some(true) => {
-                        ui.label(
-                            text("Nettoyage automatique activé", 12.5, Weight::Medium)
-                                .color(p.good),
-                        );
-                        caption(ui, "· caches de développement, chaque semaine");
-                    }
-                    Some(false) => {
-                        caption(ui, "Nettoyage automatique désactivé");
-                        if ui.link("Le programmer chaque semaine…").clicked() {
-                            action = Some(BannerAction::Details);
-                        }
-                    }
-                    None => {
-                        caption(ui, "Nettoyage automatique…");
-                    }
-                }
-            });
-        });
-    action
 }
 
 /// Title and subtitle of each state.
@@ -223,52 +139,6 @@ pub(crate) fn wording(banner: &Banner) -> (String, String) {
             "Rien d'important à nettoyer pour l'instant.".into(),
         ),
     }
-}
-
-fn details(ui: &mut Ui, banner: &Banner, p: &Palette) {
-    match banner {
-        Banner::Searching | Banner::Cleaning => {
-            indeterminate_bar(ui, ui.available_width().min(320.0));
-        }
-        Banner::Found { groups, .. } => {
-            ui.horizontal_wrapped(|ui| {
-                for (group, size) in groups {
-                    chip(
-                        ui,
-                        &format!("{} · {}", group.label(), util::size(*size)),
-                        p.accent,
-                    );
-                }
-            });
-        }
-        Banner::Done { .. } | Banner::Clean => {}
-    }
-}
-
-fn buttons(ui: &mut Ui, banner: &Banner) -> Option<BannerAction> {
-    let mut action = None;
-    match banner {
-        Banner::Found { total, .. } => {
-            if primary_button(
-                ui,
-                &format!("{}  Nettoyer {}…", ph::BROOM, util::size(*total)),
-            )
-            .clicked()
-            {
-                action = Some(BannerAction::Review);
-            }
-            if secondary_button(ui, "", "Voir le détail").clicked() {
-                action = Some(BannerAction::Details);
-            }
-        }
-        Banner::Done { .. } | Banner::Clean => {
-            if secondary_button(ui, "", "Voir le détail").clicked() {
-                action = Some(BannerAction::Details);
-            }
-        }
-        Banner::Searching | Banner::Cleaning => {}
-    }
-    action
 }
 
 #[cfg(test)]

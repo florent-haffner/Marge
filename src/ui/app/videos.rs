@@ -35,6 +35,53 @@ pub struct Batch {
     pub skipped: Vec<(String, String)>,
     /// Stop requested after the current video.
     pub stopping: bool,
+    /// Size of each video of the queue, in order: progress is in bytes.
+    pub sizes: Vec<u64>,
+    pub started: std::time::Instant,
+    pub meter: super::meter::Meter,
+}
+
+impl Batch {
+    /// Bytes of source video processed so far.
+    pub fn processed(&self) -> u64 {
+        let before: u64 = self.sizes.iter().take(self.index).sum();
+        let current = self.sizes.get(self.index).copied().unwrap_or(0);
+        before + (current as f64 * f64::from(self.fraction.clamp(0.0, 1.0))) as u64
+    }
+
+    /// Bytes still to process: the rest of the queue, or only the current
+    /// video when asked to stop after it.
+    pub fn remaining(&self) -> u64 {
+        let current = self.sizes.get(self.index).copied().unwrap_or(0);
+        let left_in_current =
+            (current as f64 * f64::from(1.0 - self.fraction.clamp(0.0, 1.0))) as u64;
+        if self.stopping {
+            left_in_current
+        } else {
+            left_in_current + self.sizes.iter().skip(self.index + 1).sum::<u64>()
+        }
+    }
+
+    /// Share of the whole batch done, by size.
+    pub fn overall(&self) -> f32 {
+        let total: u64 = self.sizes.iter().sum();
+        if total == 0 {
+            (self.index as f32 + self.fraction) / self.total.max(1) as f32
+        } else {
+            self.processed() as f32 / total as f32
+        }
+    }
+
+    /// Time left, once the pace is known.
+    pub fn eta(&self) -> Option<f32> {
+        self.meter.eta(self.remaining())
+    }
+
+    fn sample(&mut self) {
+        let t = self.started.elapsed().as_secs_f32();
+        let done = self.processed();
+        self.meter.record(t, done);
+    }
 }
 
 /// What a finished batch did, shown until the user closes it.
@@ -180,6 +227,11 @@ impl ReliefApp {
             return;
         }
         let control = Arc::new(Control::default());
+        let sizes = queue
+            .videos
+            .iter()
+            .map(|v| std::fs::metadata(v).map_or(0, |m| m.len()))
+            .collect();
         self.batch = Some(Batch {
             control: control.clone(),
             total: queue.videos.len(),
@@ -191,6 +243,9 @@ impl ReliefApp {
             saved: 0,
             skipped: Vec::new(),
             stopping: false,
+            sizes,
+            started: std::time::Instant::now(),
+            meter: super::meter::Meter::default(),
         });
         self.resume_batch = None;
         let store = transcode::queue_file();
@@ -220,8 +275,12 @@ impl ReliefApp {
                 batch.total = total;
                 batch.name = name;
                 batch.fraction = 0.0;
+                batch.sample();
             }
-            Event::Progress(f) => batch.fraction = f,
+            Event::Progress(f) => {
+                batch.fraction = f;
+                batch.sample();
+            }
             Event::Done(Ok(r)) => {
                 batch.done.push((util::folder_name(&r.output), r.saved));
                 batch.saved += r.saved;
@@ -569,12 +628,7 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
                     15.0,
                     Weight::Semibold,
                 ),
-                format!(
-                    "{} · {} remplacée(s), {} gagnés",
-                    b.name,
-                    b.done.len(),
-                    util::size(b.saved)
-                ),
+                format!("En cours : {}", b.name),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if secondary_button(ui, ph::STOP, "Arrêter maintenant").clicked() {
@@ -592,8 +646,78 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
                 }
             });
         });
-        ui.add_space(8.0);
-        ui.add(egui::ProgressBar::new(b.fraction).show_percentage());
+        ui.add_space(14.0);
+        widgets::progress_track(ui, b.overall(), p.accent);
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            caption(
+                ui,
+                format!(
+                    "{:.0} % du lot · vidéo en cours {:.0} %",
+                    b.overall() * 100.0,
+                    b.fraction * 100.0
+                ),
+            );
+        });
+        ui.add_space(12.0);
+        let rate = b.meter.rate();
+        let processed = b.processed();
+        let ratio =
+            (processed > 0 && b.saved > 0).then(|| b.saved as f32 / processed as f32 * 100.0);
+        ui.columns(4, |cols| {
+            let eta = b.eta().map(|s| {
+                let end = chrono::Local::now() + chrono::Duration::seconds(s as i64);
+                (
+                    super::meter::duration(s),
+                    format!("fin vers {}", end.format("%H:%M")),
+                )
+            });
+            let figures = [
+                (
+                    "Temps restant",
+                    eta.as_ref()
+                        .map_or_else(|| "estimation…".to_owned(), |e| e.0.clone()),
+                    eta.map_or_else(
+                        || "mesure du rythme".to_owned(),
+                        |e| {
+                            if b.stopping {
+                                format!("{} · arrêt demandé", e.1)
+                            } else {
+                                e.1
+                            }
+                        },
+                    ),
+                ),
+                (
+                    "Débit",
+                    rate.map_or_else(|| "…".to_owned(), super::meter::per_hour),
+                    "de vidéos source".to_owned(),
+                ),
+                (
+                    "Gagné",
+                    util::size(b.saved),
+                    format!("{} vidéo(s) remplacée(s)", b.done.len()),
+                ),
+                (
+                    "Compression",
+                    ratio.map_or_else(|| "…".to_owned(), |r| format!("−{r:.0} %")),
+                    "de place économisée".to_owned(),
+                ),
+            ];
+            for (col, (label, value, hint)) in cols.iter_mut().zip(figures) {
+                col.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    caption(ui, label);
+                    ui.label(text(value, 20.0, Weight::Semibold).color(p.text));
+                    ui.label(text(hint, 11.5, Weight::Regular).color(p.faint));
+                });
+            }
+        });
+        if b.meter.trend.len() >= 2 {
+            ui.add_space(10.0);
+            caption(ui, "Débit au fil du temps");
+            widgets::sparkline(ui, &b.meter.trend, 44.0, p.accent);
+        }
     });
     action
 }

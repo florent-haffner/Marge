@@ -1,11 +1,11 @@
-//! Modal dialogs (trash, cleanup, uninstall, about) and toasts.
+//! Modal dialogs (trash, cleanup, uninstall, tabs, crash) and toasts.
 //!
 //! The three destructive dialogs share [`widgets::confirm`]: header, body,
 //! Cancel / action buttons, Escape to cancel.
 
 use std::time::Duration;
 
-use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Sense, Stroke, Ui, vec2};
+use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Stroke, Ui, vec2};
 
 use super::ReliefApp;
 use crate::apps::{App, Removal};
@@ -16,12 +16,12 @@ use crate::ui::theme::palette;
 use crate::ui::widgets::{self, Choice, Confirm, caption, secondary_button};
 use crate::util;
 
-/// Keyboard shortcuts listed in the About dialog.
-fn shortcuts() -> [(String, &'static str); 7] {
+/// Keyboard shortcuts listed in the settings, under About.
+pub(crate) fn shortcuts() -> [(String, &'static str); 7] {
     use crate::ui::{ARROW_UP, BACKSPACE, cmd_key as cmd};
     let parent = format!("{BACKSPACE}   {}", cmd(ARROW_UP));
     [
-        (format!("{} … {}", cmd("1"), cmd("6")), "Changer de vue"),
+        (format!("{} … {}", cmd("1"), cmd("4")), "Changer de section"),
         (cmd("O"), "Choisir un dossier"),
         (cmd("R"), "Réanalyser"),
         (cmd("F"), "Filtrer les fichiers"),
@@ -388,75 +388,6 @@ impl ReliefApp {
             && let Some(report) = self.crash.take()
         {
             crate::crash::dismiss(&report);
-        }
-    }
-
-    pub(super) fn about_modal(&mut self, ctx: &egui::Context) {
-        if !self.show_about {
-            return;
-        }
-        let p = palette(ctx);
-        let resp = egui::Modal::new(egui::Id::unique("about-modal")).show(ctx, |ui| {
-            ui.set_width(420.0);
-            ui.vertical_centered(|ui| {
-                ui.add_space(6.0);
-                let (r, _) = ui.allocate_exact_size(vec2(80.0, 80.0), Sense::hover());
-                widgets::app_mark(ui.painter(), r, &self.logo);
-                ui.add_space(6.0);
-                ui.label(text("Relief", 22.0, Weight::Bold));
-                caption(ui, format!("Version {}", env!("CARGO_PKG_VERSION")));
-                if let Some(release) = &self.update {
-                    ui.hyperlink_to(
-                        text(
-                            format!("{}  Version {} disponible", ph::ARROW_CIRCLE_UP, release.version),
-                            13.0,
-                            Weight::Semibold,
-                        )
-                        .color(p.accent),
-                        release.url(),
-                    );
-                }
-                ui.add_space(6.0);
-                ui.label(
-                    text(
-                        "Analyse de l'espace disque, suggestions d'optimisation et nettoyage, sans jamais toucher au système.",
-                        13.0,
-                        Weight::Regular,
-                    )
-                    .color(p.muted),
-                );
-                ui.add_space(6.0);
-                ui.hyperlink_to(
-                    format!("{}  github.com/florent-haffner/Relief", ph::GITHUB_LOGO),
-                    "https://github.com/florent-haffner/Relief",
-                );
-                ui.hyperlink_to(
-                    format!("{}  Signaler un bug…", ph::BUG),
-                    crate::crash::bug_issue(),
-                );
-            });
-            ui.add_space(14.0);
-            ui.label(text("Raccourcis clavier", 13.5, Weight::Semibold));
-            ui.add_space(2.0);
-            egui::Grid::new("shortcuts")
-                .num_columns(2)
-                .spacing([24.0, 6.0])
-                .show(ui, |ui| {
-                    for (k, v) in shortcuts() {
-                        ui.label(text(k, 12.5, Weight::Semibold).color(p.accent));
-                        ui.label(text(v, 12.5, Weight::Regular).color(p.muted));
-                        ui.end_row();
-                    }
-                });
-            ui.add_space(12.0);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if secondary_button(ui, "", "Fermer").clicked() {
-                    self.show_about = false;
-                }
-            });
-        });
-        if resp.should_close() {
-            self.show_about = false;
         }
     }
 

@@ -38,7 +38,7 @@ fn start(target: &Path, view: View) -> Harness<'static, ReliefApp> {
     Harness::builder()
         .with_size([1360.0, 860.0])
         .build_eframe(move |cc| {
-            ReliefApp::new(cc, Some(target), Some(view), ThemePreference::Light)
+            ReliefApp::new(cc, Some(target), Some(view), Some(ThemePreference::Light))
         })
 }
 
@@ -62,7 +62,7 @@ fn wait_for_analysis(h: &mut Harness<'_, ReliefApp>) {
 #[test]
 fn scans_then_navigates_with_the_sidebar() {
     let dir = sample_folder();
-    let mut h = start(dir.path(), View::Overview);
+    let mut h = start(dir.path(), View::Summary);
     wait_for_analysis(&mut h);
 
     let tree = h.state().tree.clone().expect("scanned tree");
@@ -89,7 +89,19 @@ fn keyboard_shortcuts_switch_views() {
     let mut h = start(dir.path(), View::Overview);
     wait_for_analysis(&mut h);
 
-    h.key_press_modifiers(Modifiers::COMMAND, Key::Num3);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
+    h.run_steps(3);
+    assert_eq!(h.state().view, View::Summary);
+
+    h.key_press_modifiers(Modifiers::COMMAND, Key::F);
+    h.run_steps(3);
+    assert_eq!(h.state().view, View::Files);
+
+    // The Analysis section reopens on its last tab.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num4);
+    h.run_steps(3);
+    assert_eq!(h.state().view, View::Settings);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
     h.run_steps(3);
     assert_eq!(h.state().view, View::Files);
 
@@ -154,33 +166,45 @@ fn trash_asks_for_confirmation_and_cancel_keeps_the_file() {
 }
 
 #[test]
-fn unreadable_target_shows_the_error_on_the_welcome_screen() {
+fn unreadable_target_shows_the_error_on_the_location_chooser() {
     let dir = sample_folder();
     let missing = dir.path().join("n-existe-pas");
-    let mut h = start(&missing, View::Overview);
+    let mut h = start(&missing, View::Summary);
     wait_until(&mut h, "scan failure", |app| app.error.is_some());
 
     assert!(matches!(h.state().phase, Phase::Home));
-    h.get_by_label("Où passe ton espace disque ?");
-    h.get_by_label("Espace disque");
+    h.get_by_label("Que veux-tu analyser ?");
+    h.get_by_label("Autre emplacement…");
+    h.get_by_label_contains("Analyse impossible");
     assert!(h.state().error.as_ref().is_some_and(|e| e.path().is_some()));
 }
 
 #[test]
-fn cleanup_and_apps_open_without_a_scan() {
+fn overview_settings_and_apps_open_without_a_scan() {
     let dir = sample_folder();
     let missing = dir.path().join("n-existe-pas");
-    let mut h = start(&missing, View::Overview);
+    let mut h = start(&missing, View::Summary);
     wait_until(&mut h, "scan failure", |app| app.error.is_some());
 
-    h.get_by_label("Nettoyage").click();
+    h.get_by_label("Vue d'ensemble").click();
     h.run_steps(3);
-    assert_eq!(h.state().view, View::Cleanup);
-    h.get_by_label("Corbeille et caches qui se régénèrent seuls. Cookies, mots de passe et historiques ne sont jamais touchés.");
+    assert_eq!(h.state().view, View::Overview);
+    h.get_by_label("Pour un système en forme");
+    h.get_by_label("Navigateurs");
+
+    h.get_by_label("Réglages").click();
+    h.run_steps(3);
+    assert_eq!(h.state().view, View::Settings);
+    h.get_by_label("Raccourcis clavier");
+
+    // Analysis without a scan asks where to look.
+    h.get_by_label("Analyse").click();
+    h.run_steps(3);
+    h.get_by_label("Que veux-tu analyser ?");
 }
 
 #[test]
-fn a_newer_release_shows_in_the_sidebar_and_about() {
+fn a_newer_release_shows_in_the_sidebar_and_settings() {
     use relief::update::{Release, Version};
 
     let dir = sample_folder();
@@ -197,9 +221,9 @@ fn a_newer_release_shows_in_the_sidebar_and_about() {
     h.run_steps(3);
     h.get_by_label("Relief 9.0.0 disponible");
 
-    h.state_mut().show_about = true;
+    h.state_mut().set_view(View::Settings);
     h.run_steps(3);
-    h.get_by_label_contains("Version 9.0.0 disponible");
+    h.get_by_label("Relief 9.0.0 est disponible");
 }
 
 #[test]
@@ -264,7 +288,7 @@ fn fake_caches() -> Vec<relief::cleanup::Target> {
 fn cleanup_says_what_the_weekly_run_empties_before_enabling() {
     let dir = sample_folder();
     let missing = dir.path().join("n-existe-pas");
-    let mut h = start(&missing, View::Cleanup);
+    let mut h = start(&missing, View::Settings);
     wait_until(&mut h, "cleanup and schedule", |app| {
         app.cleanup.is_some() && app.autoclean.is_some() && !app.cleanup_busy
     });
@@ -292,19 +316,20 @@ fn cleanup_says_what_the_weekly_run_empties_before_enabling() {
 }
 
 #[test]
-fn suggestions_remind_to_turn_the_weekly_cleanup_on() {
+fn overview_advises_to_turn_the_weekly_cleanup_on() {
     let dir = sample_folder();
-    let mut h = start(dir.path(), View::Suggestions);
-    wait_for_analysis(&mut h);
-    wait_until(&mut h, "schedule status", |app| app.autoclean.is_some());
+    let missing = dir.path().join("n-existe-pas");
+    let mut h = start(&missing, View::Overview);
+    wait_until(&mut h, "caches and schedule", |app| {
+        app.cleanup.is_some() && !app.cleanup_busy && app.autoclean.is_some()
+    });
+    h.state_mut().cleanup = Some(fake_caches());
     h.state_mut().autoclean = Some(relief::autoclean::Status::default());
     h.run_steps(3);
 
     h.get_by_label("Les caches reviennent toujours");
-    h.get_by_label_contains("Voir le nettoyage automatique")
-        .click();
-    h.run_steps(3);
-    assert_eq!(h.state().view, View::Cleanup);
+    // Never clicked here: it would schedule a real job on this machine.
+    h.get_by_label("Activer");
 }
 
 #[test]
@@ -320,14 +345,15 @@ fn smart_cleanup_shows_the_total_then_asks_before_cleaning() {
     h.run_steps(3);
 
     // 1 GB of Firefox cache + 2 GB of npm cache.
-    h.get_by_label("3,0\u{a0}Go peuvent être libérés sans risque");
+    h.get_by_label("LIBÉRABLE SANS RISQUE");
     h.get_by_label_contains("Caches des navigateurs · 1,0\u{a0}Go");
     h.get_by_label_contains("Nettoyer 3,0\u{a0}Go…").click();
     h.run_steps(3);
 
     // Permission first: everything listed and ticked, the weekly option off.
     h.get_by_label("Nettoyer 3,0\u{a0}Go ?");
-    h.get_by_label("Firefox");
+    // In the dialog, and on the browsers card behind it.
+    assert!(h.query_all_by_label("Firefox").count() >= 2);
     h.get_by_label("npm");
     h.get_by_label_contains("Ferme les navigateurs cochés");
     let plan = h.state().pending_smart.as_ref().expect("dialog open");
@@ -346,7 +372,7 @@ fn closing_tabs_shows_them_and_says_where_they_are_saved() {
 
     let dir = sample_folder();
     let missing = dir.path().join("n-existe-pas");
-    let mut h = start(&missing, View::Cleanup);
+    let mut h = start(&missing, View::Overview);
     wait_until(&mut h, "caches measured", |app| {
         app.cleanup.is_some() && !app.cleanup_busy && app.autoclean.is_some()
     });
@@ -356,9 +382,15 @@ fn closing_tabs_shows_them_and_says_where_they_are_saved() {
         h.step();
         std::thread::sleep(Duration::from_millis(20));
     }
+    let mut caches = fake_caches();
+    caches[0].label = "Google Chrome".into();
+    h.state_mut().cleanup = Some(caches);
+    h.state_mut().privacy = Some(Vec::new());
     h.state_mut().browsers = vec![Browser::Chrome];
     h.run_steps(3);
-    h.get_by_label("Onglets des navigateurs");
+    h.get_by_label("Google Chrome");
+    h.get_by_label("ouvert");
+    h.get_by_label_contains("Ferme d'abord : Google Chrome");
     // Never clicked here: it would read this machine's real tabs.
     h.get_by_label_contains("Ranger les onglets…");
 
@@ -460,10 +492,15 @@ fn video_batch_is_confirmed_then_followed() {
         saved: 700 << 20,
         skipped: Vec::new(),
         stopping: false,
+        sizes: vec![1 << 30; 5],
+        started: Instant::now(),
+        meter: Default::default(),
     });
     h.run_steps(3);
     h.get_by_label("Optimisation des vidéos · 2/5");
-    h.get_by_label("Vidéos 2/5 · 40 %");
+    h.get_by_label("Vidéos 2/5 · 28 %");
+    h.get_by_label("Temps restant");
+    h.get_by_label("estimation…");
     h.get_by_label_contains("Arrêter après celle-ci").click();
     h.run_steps(3);
     assert!(h.state().batch.as_ref().is_some_and(|b| b.stopping));

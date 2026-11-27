@@ -7,15 +7,15 @@ mod ui;
 // The core lives in the `relief` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
 use relief::{
-    apps, autoclean, cleanup, crash, fs, model, places, safety, scan, stats, suggest, tabs,
-    transcode, update, util, volume,
+    apps, autoclean, cleanup, crash, fs, model, places, prefs, privacy, safety, scan, stats,
+    suggest, tabs, transcode, update, util, volume,
 };
 
 use std::path::PathBuf;
 
 use ui::app::View;
 
-const USAGE: &str = "Usage : Relief [DOSSIER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NOM] [--theme system|light|dark] [--no-update-check]";
+const USAGE: &str = "Usage : Relief [DOSSIER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NOM] [--theme system|light|dark] [--no-update-check]";
 
 fn main() -> eframe::Result {
     crash::install();
@@ -31,7 +31,7 @@ fn main() -> eframe::Result {
     }
     let mut target = None;
     let mut view = None;
-    let mut theme = egui::ThemePreference::System;
+    let mut theme = None;
     let mut screenshot = None;
     let mut select_app = None;
     let mut check_update = !update::disabled_by_env();
@@ -70,11 +70,11 @@ fn main() -> eframe::Result {
                 return Ok(());
             }
             "--theme" => {
-                theme = match args.next().as_deref() {
+                theme = Some(match args.next().as_deref() {
                     Some("light") => egui::ThemePreference::Light,
                     Some("dark") => egui::ThemePreference::Dark,
                     _ => egui::ThemePreference::System,
-                }
+                })
             }
             _ => target = Some(PathBuf::from(a)),
         }
@@ -103,7 +103,7 @@ fn main() -> eframe::Result {
         Box::new(move |cc| {
             let mut app = ui::ReliefApp::new(cc, target, view, theme);
             // Screenshots must not depend on what GitHub answers.
-            if check_update && screenshot.is_none() {
+            if check_update && app.prefs.check_updates && screenshot.is_none() {
                 app.check_for_update();
             }
             if screenshot.is_none() {

@@ -52,6 +52,10 @@ pub enum Error {
     #[error("navigateur : {0}")]
     Browser(String),
 
+    /// A browser is open while its data was to be cleared.
+    #[error("{browser} est ouvert : ferme-le d'abord")]
+    BrowserOpen { browser: &'static str },
+
     /// A video could not be re-encoded or put in place of its original.
     #[error("vidéo : {0}")]
     Video(String),

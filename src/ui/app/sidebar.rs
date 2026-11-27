@@ -1,27 +1,17 @@
-//! Sidebar: brand, navigation, places, theme and about.
+//! Sidebar: brand, the four sections, and what runs in the background.
 
-use std::path::{Path, PathBuf};
+use egui::{Align, Align2, Color32, CornerRadius, Layout, Rect, Sense, Ui, vec2};
 
-use egui::{Align, Align2, Color32, CornerRadius, Layout, Rect, Sense, ThemePreference, Ui, vec2};
-
-use super::{Phase, ReliefApp, TITLEBAR_INSET, View};
-use crate::places::Place;
+use super::{ReliefApp, Section, TITLEBAR_INSET};
 use crate::ui::fonts::{Weight, font, icon as ph, text};
-use crate::ui::icons;
 use crate::ui::theme::palette;
-use crate::ui::widgets::{self, icon_button, list_row};
+use crate::ui::widgets::{self, list_row};
 use crate::update::Release;
 
-const NAV_HEIGHT: f32 = 34.0;
-const PLACE_HEIGHT: f32 = 30.0;
-/// Theme choices of the segmented control, in display order.
-const THEMES: [(ThemePreference, &str, &str); 3] = [
-    (ThemePreference::System, ph::DESKTOP, "Suivre le système"),
-    (ThemePreference::Light, ph::SUN, "Clair"),
-    (ThemePreference::Dark, ph::MOON, "Sombre"),
-];
+const NAV_HEIGHT: f32 = 38.0;
+const ROW_HEIGHT: f32 = 32.0;
 
-/// Badge of the Suggestions item: "…" while analysing, the count otherwise.
+/// Badge of the Suggestions tab: "…" while analysing, the count otherwise.
 pub(crate) fn suggestion_badge(analyzing: bool, count: usize) -> String {
     match (analyzing, count) {
         (true, _) => "…".into(),
@@ -32,126 +22,86 @@ pub(crate) fn suggestion_badge(analyzing: bool, count: usize) -> String {
 
 /// One navigation entry, as drawn.
 struct NavItem {
-    view: View,
+    section: Section,
     badge: String,
-    enabled: bool,
     active: bool,
     collapsed: bool,
 }
 
 impl ReliefApp {
     pub(super) fn sidebar(&mut self, ui: &mut Ui, collapsed: bool) {
-        ui.add_space(TITLEBAR_INSET + 14.0);
+        ui.add_space(TITLEBAR_INSET + 16.0);
         brand(ui, &self.logo_small, collapsed);
-        ui.add_space(18.0);
-        self.navigation(ui, collapsed);
-        ui.add_space(20.0);
-        let current = self.tree.as_ref().map(|t| t.root_path.clone());
-        if let Some(path) = places(ui, &self.places, current.as_deref(), collapsed) {
-            self.start_scan(path);
+        ui.add_space(26.0);
+        let pill_slot = ui.painter().add(egui::Shape::Noop);
+        let top = ui.cursor().top();
+        let mut active_rect = None;
+        let mut go = None;
+        for section in [Section::Overview, Section::Analysis, Section::Apps] {
+            if let Some((rect, clicked)) = self.nav_entry(ui, section, collapsed) {
+                if self.view.section() == section {
+                    active_rect = Some(rect);
+                }
+                if clicked {
+                    go = Some(section);
+                }
+            }
+            ui.add_space(-2.0);
         }
-        self.footer(ui, collapsed);
+        ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+            ui.add_space(16.0);
+            if let Some((rect, clicked)) = self.nav_entry(ui, Section::Settings, collapsed) {
+                if self.view.section() == Section::Settings {
+                    active_rect = Some(rect);
+                }
+                if clicked {
+                    go = Some(Section::Settings);
+                }
+            }
+            ui.add_space(6.0);
+            if let Some(release) = &self.update
+                && update_row(ui, release, collapsed).clicked()
+            {
+                self.set_view(super::View::Settings);
+            }
+            if let Some(b) = &self.batch
+                && batch_row(ui, b, collapsed).clicked()
+            {
+                self.set_view(super::View::Overview);
+            }
+        });
+        if let Some(r) = active_rect {
+            let y =
+                ui.ctx()
+                    .animate_value_with_time(egui::Id::unique("nav-pill"), r.top() - top, 0.22);
+            let pill = Rect::from_min_size(egui::pos2(r.left(), top + y), r.size());
+            let p = palette(ui.ctx());
+            let shape = egui::Shape::rect_filled(pill, CornerRadius::same(12), p.accent_soft);
+            ui.painter().set(pill_slot, shape);
+        }
+        if let Some(section) = go {
+            self.open_section(section);
+        }
     }
 
-    /// Is `view` the one shown? (Cleanup and Apps show even without a scan.)
-    fn nav_active(&self, view: View) -> bool {
-        self.view == view
-            && (!view.needs_tree() || !matches!(self.phase, Phase::Scanning { .. } | Phase::Home))
-    }
-
-    fn navigation(&mut self, ui: &mut Ui, collapsed: bool) {
-        let p = palette(ui.ctx());
+    /// Draws one section entry. Returns its rect and whether it was clicked.
+    fn nav_entry(&self, ui: &mut Ui, section: Section, collapsed: bool) -> Option<(Rect, bool)> {
         let count = self
             .suggestions
             .iter()
             .filter(|s| !s.items.is_empty())
             .count();
-        // Selection pill, painted under the items and slid between them.
-        let pill_slot = ui.painter().add(egui::Shape::Noop);
-        let top = ui.cursor().top();
-        let mut active_rect = None;
-        let mut go = None;
-        for view in View::ALL {
-            let item = NavItem {
-                view,
-                badge: if view == View::Suggestions {
-                    suggestion_badge(self.analyzing, count)
-                } else {
-                    String::new()
-                },
-                enabled: !view.needs_tree() || self.tree.is_some(),
-                active: self.nav_active(view),
-                collapsed,
-            };
-            let (rect, clicked) = nav_item(ui, &item);
-            if item.active {
-                active_rect = Some(rect);
-            }
-            if clicked {
-                go = Some(view);
-            }
-            ui.add_space(-4.0);
-        }
-        if let Some(r) = active_rect {
-            let y =
-                ui.ctx()
-                    .animate_value_with_time(egui::Id::unique("nav-pill"), r.top() - top, 0.2);
-            let pill = Rect::from_min_size(egui::pos2(r.left(), top + y), r.size());
-            let shape = egui::Shape::rect_filled(pill, CornerRadius::same(8), p.accent_soft);
-            ui.painter().set(pill_slot, shape);
-        }
-        if let Some(view) = go {
-            self.set_view(view);
-        }
-    }
-
-    /// Theme switch, About, and the new version when there is one.
-    fn footer(&mut self, ui: &mut Ui, collapsed: bool) {
-        ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-            ui.add_space(14.0);
-            if collapsed {
-                if icon_button(ui, ph::INFO, "À propos de Relief").clicked() {
-                    self.show_about = true;
-                }
-                if let Some(release) = &self.update {
-                    let tip = update_label(release);
-                    if icon_button(ui, ph::ARROW_CIRCLE_UP, &tip).clicked() {
-                        open_release(release);
-                    }
-                }
-                return;
-            }
-            ui.horizontal(|ui| {
-                ui.add_space(4.0);
-                let current = THEMES
-                    .iter()
-                    .position(|(t, ..)| *t == self.theme_pref)
-                    .unwrap_or(0);
-                let options: Vec<(&str, &str)> =
-                    THEMES.iter().map(|(_, g, tip)| (*g, *tip)).collect();
-                if let Some(i) = widgets::segmented(ui, &options, current) {
-                    self.theme_pref = THEMES[i].0;
-                    ui.ctx().set_theme(self.theme_pref);
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if icon_button(ui, ph::INFO, "À propos de Relief").clicked() {
-                        self.show_about = true;
-                    }
-                });
-            });
-            if let Some(b) = &self.batch {
-                ui.add_space(6.0);
-                if batch_row(ui, b, collapsed).clicked() {
-                    self.set_view(super::View::Suggestions);
-                }
-            }
-            if let Some(release) = &self.update {
-                ui.add_space(6.0);
-                if update_row(ui, release).clicked() {
-                    open_release(release);
-                }
-            }
-        });
+        let item = NavItem {
+            section,
+            badge: if section == Section::Analysis && self.tree.is_some() {
+                suggestion_badge(self.analyzing, count)
+            } else {
+                String::new()
+            },
+            active: self.view.section() == section,
+            collapsed,
+        };
+        Some(nav_item(ui, &item))
     }
 }
 
@@ -161,36 +111,52 @@ pub(crate) fn update_label(release: &Release) -> String {
 }
 
 /// Opens the release page in the browser.
-pub(super) fn open_release(release: &Release) {
+pub(crate) fn open_release(release: &Release) {
     if let Err(e) = open::that(release.url()) {
         eprintln!("page de la version impossible à ouvrir : {e}");
     }
 }
 
-/// Discreet entry above the theme switch: the new version, a click away.
-fn update_row(ui: &mut Ui, release: &Release) -> egui::Response {
+/// Discreet entry at the bottom: the new version, a click away.
+fn update_row(ui: &mut Ui, release: &Release, collapsed: bool) -> egui::Response {
     let p = palette(ui.ctx());
     status_row(
         ui,
         ph::ARROW_CIRCLE_UP,
         &update_label(release),
         p.accent,
-        false,
+        collapsed,
     )
-    .on_hover_text("Ouvrir la page de téléchargement")
+    .on_hover_text(update_label(release))
 }
 
-/// The running video batch, a click away from its banner.
+/// The running video batch, with the time left once known.
 fn batch_row(ui: &mut Ui, b: &super::videos::Batch, collapsed: bool) -> egui::Response {
     let p = palette(ui.ctx());
-    let label = format!(
-        "Vidéos {}/{} · {:.0} %",
-        b.index + 1,
-        b.total,
-        b.fraction * 100.0
+    let label = match b.eta() {
+        Some(s) => format!(
+            "Vidéos {}/{} · {}",
+            b.index + 1,
+            b.total,
+            super::meter::duration(s)
+        ),
+        None => format!(
+            "Vidéos {}/{} · {:.0} %",
+            b.index + 1,
+            b.total,
+            b.overall() * 100.0
+        ),
+    };
+    let resp = status_row(ui, ph::FILM_STRIP, &label, p.text, collapsed);
+    // A thin progress line under the row.
+    let r = resp.rect;
+    let line = Rect::from_min_size(
+        egui::pos2(r.left() + 10.0, r.bottom() - 3.0),
+        vec2((r.width() - 20.0) * b.overall().clamp(0.0, 1.0), 2.0),
     );
-    status_row(ui, ph::FILM_STRIP, &label, p.text, collapsed)
-        .on_hover_text("Voir l'optimisation des vidéos")
+    ui.painter()
+        .rect_filled(line, CornerRadius::same(1), p.accent);
+    resp.on_hover_text(label)
 }
 
 /// A clickable row at the bottom of the sidebar: an accent icon and a label
@@ -203,7 +169,7 @@ fn status_row(
     collapsed: bool,
 ) -> egui::Response {
     let p = palette(ui.ctx());
-    let (rect, resp) = list_row(ui, PLACE_HEIGHT, false);
+    let (rect, resp) = list_row(ui, ROW_HEIGHT, false);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     let painter = ui.painter();
     painter.text(
@@ -245,60 +211,52 @@ fn nav_item(ui: &mut Ui, item: &NavItem) -> (Rect, bool) {
         ui.allocate_exact_size(vec2(ui.available_width(), NAV_HEIGHT), Sense::click());
     let hover = ui
         .ctx()
-        .animate_bool_responsive(resp.id, resp.hovered() && item.enabled && !item.active);
+        .animate_bool_responsive(resp.id, resp.hovered() && !item.active);
     if hover > 0.0 {
         ui.painter().rect_filled(
             rect,
-            CornerRadius::same(8),
-            p.surface_hover.gamma_multiply(hover),
+            CornerRadius::same(12),
+            p.surface_hover.gamma_multiply(hover * 0.8),
         );
     }
-    let color = match (item.enabled, item.active) {
-        (false, _) => p.faint,
-        (true, true) => p.accent,
-        (true, false) => p.text,
-    };
+    let color = if item.active { p.accent } else { p.muted };
     let icon_x = if item.collapsed {
         rect.center().x
     } else {
-        rect.left() + 18.0
+        rect.left() + 20.0
     };
-    let label = item.view.label();
+    let label = item.section.label();
     ui.painter().text(
         egui::pos2(icon_x, rect.center().y),
         Align2::CENTER_CENTER,
-        item.view.icon(),
-        font(17.0, Weight::Regular),
+        item.section.icon(),
+        font(18.0, Weight::Regular),
         color,
     );
     if !item.collapsed {
-        let weight = if item.active {
-            Weight::Semibold
+        let (weight, text_color) = if item.active {
+            (Weight::Semibold, p.text)
         } else {
-            Weight::Medium
+            (Weight::Medium, p.muted)
         };
         ui.painter().text(
-            rect.left_center() + vec2(36.0, 0.0),
+            rect.left_center() + vec2(40.0, 0.0),
             Align2::LEFT_CENTER,
             label,
             font(13.5, weight),
-            color,
+            text_color,
         );
     }
     if !item.badge.is_empty() {
         badge(ui, rect, &item.badge, item.collapsed);
     }
-    let tip = if item.enabled {
-        format!(
-            "{label}  {}",
-            crate::ui::cmd_key(&item.view.shortcut().to_string())
-        )
-    } else {
-        "Disponible une fois l'analyse terminée".to_owned()
-    };
+    let tip = format!(
+        "{label}  {}",
+        crate::ui::cmd_key(&item.section.shortcut().to_string())
+    );
     let resp = resp.on_hover_text(tip);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Tab, item.enabled, label));
-    (rect, resp.clicked() && item.enabled)
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Tab, true, label));
+    (rect, resp.clicked())
 }
 
 fn badge(ui: &mut Ui, rect: Rect, label: &str, collapsed: bool) {
@@ -320,74 +278,6 @@ fn badge(ui: &mut Ui, rect: Rect, label: &str, collapsed: bool) {
         font(10.5, Weight::Semibold),
         Color32::WHITE,
     );
-}
-
-/// Quick locations. Returns the one clicked.
-fn places(
-    ui: &mut Ui,
-    places: &[Place],
-    current: Option<&Path>,
-    collapsed: bool,
-) -> Option<PathBuf> {
-    let p = palette(ui.ctx());
-    if !collapsed {
-        ui.horizontal(|ui| {
-            ui.add_space(10.0);
-            ui.label(text("EMPLACEMENTS", 10.5, Weight::Semibold).color(p.faint));
-        });
-    }
-    let mut clicked = None;
-    egui::ScrollArea::vertical()
-        .id_salt("places")
-        .max_height((ui.available_height() - 70.0).max(60.0))
-        .show(ui, |ui| {
-            for place in places {
-                if place_row(ui, place, current == Some(place.path.as_path()), collapsed) {
-                    clicked = Some(place.path.clone());
-                }
-            }
-        });
-    clicked
-}
-
-fn place_row(ui: &mut Ui, place: &Place, current: bool, collapsed: bool) -> bool {
-    let p = palette(ui.ctx());
-    let (rect, resp) = list_row(ui, PLACE_HEIGHT, false);
-    let icon_x = if collapsed {
-        rect.center().x
-    } else {
-        rect.left() + 18.0
-    };
-    let icon_color = if current { p.accent } else { p.muted };
-    ui.painter().text(
-        egui::pos2(icon_x, rect.center().y),
-        Align2::CENTER_CENTER,
-        icons::place(place.kind),
-        font(16.0, Weight::Regular),
-        icon_color,
-    );
-    if !collapsed {
-        let (weight, color) = if current {
-            (Weight::Medium, p.accent)
-        } else {
-            (Weight::Regular, p.text)
-        };
-        ui.painter_at(rect.shrink2(vec2(4.0, 0.0))).text(
-            rect.left_center() + vec2(36.0, 0.0),
-            Align2::LEFT_CENTER,
-            &place.label,
-            font(13.0, weight),
-            color,
-        );
-    }
-    let network = if place.network {
-        "\nVolume réseau : l'analyse peut être plus lente"
-    } else {
-        ""
-    };
-    let resp = resp.on_hover_text(format!("{}{network}", place.path.display()));
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &place.label));
-    resp.clicked()
 }
 
 #[cfg(test)]

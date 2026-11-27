@@ -23,6 +23,12 @@ When turned on, it only writes a scheduling file (`~/Library/LaunchAgents/…` o
 freed) in `~/Library/Logs/Relief`, `~/.local/state/relief` or `%LOCALAPPDATA%\Relief`. Nothing is sent
 anywhere.
 
+## Preferences
+
+The settings (theme, update check, analysis options) are written to `settings.json` in Relief's configuration
+folder (`~/Library/Application Support/Relief`, `%APPDATA%\Relief`, `~/.config/relief`), on this machine
+only.
+
 ## Browser tabs
 
 The list of tabs (addresses and titles) is only read when you click « Ranger les onglets », and never leaves the

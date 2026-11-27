@@ -302,6 +302,130 @@ pub fn volume_card(ui: &mut Ui, space: &Space, folder: Option<u64>) {
     });
 }
 
+/// Rounded progress track with a filled share, thinner and calmer than
+/// egui's progress bar.
+pub fn progress_track(ui: &mut Ui, fraction: f32, color: Color32) {
+    let p = palette(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 8.0), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(4), p.border);
+    let f = ui.ctx().animate_value_with_time(
+        ui.scope_id().with("track"),
+        fraction.clamp(0.0, 1.0),
+        0.4,
+    );
+    if f > 0.0 {
+        let mut fill = rect;
+        fill.set_width((rect.width() * f).max(rect.height()));
+        painter.rect_filled(fill, CornerRadius::same(4), color);
+    }
+}
+
+/// Small area chart of `values`, scaled to their maximum.
+pub fn sparkline(ui: &mut Ui, values: &[f32], height: f32, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    let max = values.iter().copied().fold(0.0_f32, f32::max);
+    if values.len() < 2 || max <= 0.0 {
+        return;
+    }
+    let step = rect.width() / (values.len() - 1) as f32;
+    let points: Vec<egui::Pos2> = values
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            egui::pos2(
+                rect.left() + i as f32 * step,
+                rect.bottom() - v / max * (rect.height() - 4.0),
+            )
+        })
+        .collect();
+    let painter = ui.painter();
+    // Area under the line, as vertical strips (convex pieces).
+    for w in points.windows(2) {
+        let quad = vec![
+            w[0],
+            w[1],
+            egui::pos2(w[1].x, rect.bottom()),
+            egui::pos2(w[0].x, rect.bottom()),
+        ];
+        painter.add(egui::Shape::convex_polygon(
+            quad,
+            color.gamma_multiply(0.12),
+            Stroke::NONE,
+        ));
+    }
+    painter.add(egui::Shape::line(points, Stroke::new(1.5, color)));
+}
+
+/// Large ring of a disk: used space in bordeaux, the part that can be freed
+/// in plum at its end, free space as the track. The free share is written
+/// in the middle.
+pub fn disk_ring(ui: &mut Ui, space: &Space, freeable: u64, side: f32) {
+    let p = palette(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
+    let painter = ui.painter_at(rect.expand(4.0));
+    let c = rect.center();
+    let thickness = side * 0.085;
+    let radius = side / 2.0 - thickness / 2.0 - 2.0;
+    painter.circle_stroke(
+        c,
+        radius,
+        Stroke::new(thickness, p.border.gamma_multiply(0.8)),
+    );
+    let tau = std::f32::consts::TAU;
+    let appear = ui
+        .ctx()
+        .animate_value_with_time(ui.scope_id().with("ring"), 1.0, 0.8);
+    let used = space.used_ratio() * appear;
+    let free_part = (freeable as f64 / space.total.max(1) as f64) as f32 * appear;
+    let arc = |from: f32, to: f32, color: Color32| {
+        if to - from <= 0.0005 {
+            return;
+        }
+        let (a0, a1) = (
+            -std::f32::consts::FRAC_PI_2 + from * tau,
+            -std::f32::consts::FRAC_PI_2 + to * tau,
+        );
+        let steps = ((a1 - a0) / 0.02).ceil().max(2.0) as usize;
+        let pts: Vec<_> = (0..=steps)
+            .map(|k| {
+                let a = a0 + (a1 - a0) * k as f32 / steps as f32;
+                c + vec2(a.cos(), a.sin()) * radius
+            })
+            .collect();
+        painter.add(Shape::line(pts, Stroke::new(thickness, color)));
+        // Rounded caps.
+        painter.circle_filled(
+            c + vec2(a0.cos(), a0.sin()) * radius,
+            thickness / 2.0,
+            color,
+        );
+        painter.circle_filled(
+            c + vec2(a1.cos(), a1.sin()) * radius,
+            thickness / 2.0,
+            color,
+        );
+    };
+    let keep = (used - free_part).max(0.0);
+    arc(0.0, keep, p.accent);
+    arc(keep, used, p.accent_2);
+    let free = 1.0 - space.used_ratio();
+    painter.text(
+        c - vec2(0.0, side * 0.06),
+        Align2::CENTER_CENTER,
+        format!("{:.0} %", free * 100.0),
+        font(side * 0.2, Weight::Bold),
+        p.text,
+    );
+    painter.text(
+        c + vec2(0.0, side * 0.1),
+        Align2::CENTER_CENTER,
+        "libre",
+        font(13.0, Weight::Medium),
+        p.muted,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

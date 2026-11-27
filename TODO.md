@@ -25,7 +25,8 @@
 - [ ] AppImage autonome (GTK embarqué avec linuxdeploy) si GTK 3 absent pose problème.
 - [x] Icône Windows (`.ico` dans l'exécutable, `build.rs`) et entrée de bureau Linux (`packaging/linux`).
 - [x] Vérification des mises à jour au lancement (API GitHub, annonce dans la barre latérale et « À propos »).
-- [ ] Mises à jour : réglage persistant pour la désactiver (avec les préférences), et téléchargement +
+- [x] Mises à jour : réglage persistant pour la désactiver (Réglages, `settings.json`).
+- [ ] Mises à jour : téléchargement +
       installation en un clic (vérification de l'empreinte SHA-256, remplacement de `Relief.app`).
 - [x] CI sur chaque push : formatage, clippy et tests sur les trois plateformes (`.github/workflows/ci.yml`).
 
@@ -62,8 +63,14 @@
 - [ ] Nettoyage automatique de la corbeille (éléments de plus de 30 jours : dates fiables sous Linux via
       `Trash/info`, à défaut conseiller l'option du Finder « Supprimer les éléments après 30 jours »).
 - [ ] Choisir la fréquence (chaque jour, semaine, mois) et les caches inclus, avec les préférences.
-- [ ] Cookies et données de sites des navigateurs : opt-in explicite, par navigateur et par site (garder les
-      sites où l'on est connecté), navigateur fermé obligatoire.
+- [x] Historique, cookies et données de sites, onglets restaurés des navigateurs (`src/privacy.rs`) : opt-in
+      par navigateur et par catégorie sur la vue d'ensemble, navigateur fermé obligatoire, fichiers entiers
+      seulement (jamais mots de passe, favoris, extensions, remplissage automatique).
+- [ ] Garder les cookies de sites choisis (connexions) : demande d'éditer les bases SQLite (`rusqlite`).
+- [ ] Historique de Firefox (partagé avec les favoris dans `places.sqlite`) et données de Safari (protégées par
+      macOS) : aujourd'hui laissés au navigateur.
+- [ ] Tester l'effacement des données des navigateurs sur de vraies machines (Chrome, Edge, Brave, Firefox sur
+      les trois systèmes) : sur ce Mac, l'accès aux profils est refusé sans « Accès complet au disque ».
 - [ ] Corbeille Windows : afficher la taille (aujourd'hui seulement le nombre d'éléments).
 - [ ] Caches supplémentaires : Gradle, Maven, Go, conda, Docker (`docker system df`), Spotify, Slack, Teams.
 
@@ -127,6 +134,8 @@
       réindexe le `.mp4` et ignore bien le dossier des originaux (`.plexignore` sur plusieurs niveaux).
 - [ ] Choisir un dossier à optimiser sans l'analyser entièrement (aujourd'hui : analyser le dossier, puis la
       carte des vidéos des Suggestions).
+- [x] Pendant le lot : temps restant et heure de fin, débit (Go de vidéo par heure) et sa courbe, place gagnée
+      et taux de compression, sur la vue d'ensemble et dans la barre latérale.
 - [ ] Estimer la durée totale avant de lancer (vitesse mesurée sur les premières secondes).
 - [ ] Garder l'ordinateur éveillé aussi sous Windows et Linux (`SetThreadExecutionState`, `systemd-inhibit`).
 - [ ] Mettre en pause sans perdre l'encodage en cours (aujourd'hui « Arrêter maintenant » le recommence).
@@ -150,7 +159,8 @@
       (un partage réseau injoignable ne doit pas figer l'interface).
 - [ ] Empreinte complète (BLAKE3) optionnelle pour confirmer les doublons avant suppression.
 - [ ] Cache de scan pour réouvrir instantanément le dernier résultat et comparer deux analyses (ce qui a grossi).
-- [ ] Exclusions configurables (motifs, dossiers) et préférences persistantes (thème, dernier dossier).
+- [x] Préférences persistantes : thème, vérification des mises à jour, options d'analyse.
+- [ ] Exclusions configurables (motifs, dossiers) et dernier dossier analysé.
 - [ ] Suggestions photo : RAW déjà développés en JPEG/HEIC, rafales quasi identiques.
 
 ## Plantages et signalement de bugs
@@ -185,6 +195,10 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
 - [x] États : progression de l'analyse, squelettes de chargement, états vides, accès refusé avec l'action à faire.
 - [x] Treemap avec légende ; dossier parent au clavier (⌫, ⌘↑) ; raccourcis ⌘1–5, ⌘O, ⌘R, ⌘F.
 - [x] Icône d'application dessinée (fenêtre et `.app`) et fenêtre « À propos ».
+- [x] Nouveau design minimaliste (27 novembre 2026) : noirs profonds ou blanc cassé, gris chauds, accent
+      bordeaux ; cartes « verre » translucides sur une lueur d'ambiance, sans flou système (identique sur les
+      trois plateformes). Quatre sections : Vue d'ensemble (système), Analyse (emplacement choisi, onglets
+      Aperçu · Explorateur · Fichiers · Suggestions), Applications, Réglages (avec À propos).
 - [ ] Revue de design complète : grille d'espacement 4/8 px, contrastes AA vérifiés en clair et en sombre,
       densité des tableaux, comportement en très petite fenêtre.
 - [ ] Chiffres tabulaires pour aligner les tailles (egui n'active pas encore les variantes OpenType).

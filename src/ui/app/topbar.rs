@@ -5,13 +5,13 @@ use std::time::Duration;
 
 use egui::{Align, Align2, CornerRadius, Layout, Response, Sense, Stroke, Ui, vec2};
 
-use super::{Phase, ReliefApp};
+use super::{Phase, ReliefApp, View};
 use crate::model::{NodeId, Tree};
 use crate::places::Place;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
-use crate::ui::widgets::{caption, icon_button};
+use crate::ui::widgets::{self, caption, icon_button};
 use crate::util;
 
 /// Breadcrumb entries shown before collapsing the start into "…".
@@ -63,16 +63,19 @@ impl ReliefApp {
             if icon_button(ui, ph::SIDEBAR_SIMPLE, &tip).clicked() {
                 self.sidebar_collapsed = !self.sidebar_collapsed;
             }
-            ui.add_space(4.0);
+            let choosing = matches!(self.phase, Phase::Home) && self.tree.is_none();
+            if self.view.section() != super::Section::Analysis || choosing {
+                ui.add_space(10.0);
+                let p = palette(ui.ctx());
+                ui.label(text(self.view.section().label(), 22.0, Weight::Bold).color(p.text));
+                return;
+            }
+            ui.add_space(6.0);
             self.location_picker(ui);
             let ready = matches!(self.phase, Phase::Ready);
-            if let Some(tree) = self
-                .tree
-                .clone()
-                .filter(|_| ready && self.view.needs_tree())
-                && let Some(id) = breadcrumb(ui, &tree, &tree.ancestry(self.focus))
-            {
-                self.set_focus(id);
+            if ready {
+                ui.add_space(12.0);
+                self.analysis_tabs(ui);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if let Some(t) = self.tree.clone().filter(|_| ready)
@@ -82,6 +85,59 @@ impl ReliefApp {
                 }
             });
         });
+    }
+
+    /// Aperçu · Explorateur · Fichiers · Suggestions, about the location.
+    fn analysis_tabs(&mut self, ui: &mut Ui) {
+        let count = self
+            .suggestions
+            .iter()
+            .filter(|s| !s.items.is_empty())
+            .count();
+        let badge = super::sidebar::suggestion_badge(self.analyzing, count);
+        let tabs: Vec<(&str, &str, String)> = View::ANALYSIS
+            .iter()
+            .map(|v| {
+                let b = if *v == View::Suggestions {
+                    badge.clone()
+                } else {
+                    String::new()
+                };
+                (v.icon(), v.label(), b)
+            })
+            .collect();
+        let current = View::ANALYSIS
+            .iter()
+            .position(|v| *v == self.view)
+            .unwrap_or(0);
+        if let Some(i) = widgets::tabs(ui, &tabs, current) {
+            self.set_view(View::ANALYSIS[i]);
+        }
+    }
+
+    /// Path from the analysed folder to the focused one (Explorer, Files).
+    pub(super) fn breadcrumb_row(&mut self, ui: &mut Ui) {
+        let Some(tree) = self.tree.clone() else {
+            return;
+        };
+        let chain = tree.ancestry(self.focus);
+        if chain.len() < 2 {
+            return;
+        }
+        let mut go = None;
+        ui.horizontal(|ui| {
+            let p = palette(ui.ctx());
+            let root =
+                text(util::folder_name(&tree.root_path), 13.0, Weight::Regular).color(p.muted);
+            if ui.add(egui::Button::new(root).frame(false)).clicked() {
+                go = Some(crate::model::ROOT);
+            }
+            go = breadcrumb(ui, &tree, &chain).or(go);
+        });
+        if let Some(id) = go {
+            self.set_focus(id);
+        }
+        ui.add_space(6.0);
     }
 
     fn location_picker(&mut self, ui: &mut Ui) {
@@ -126,13 +182,13 @@ fn picker_button(ui: &mut Ui, label: &str, sub: &str) -> Response {
             .x
     };
     let content = measure(label, 13.0, Weight::Semibold).max(measure(sub, 11.0, Weight::Regular));
-    let width = (content + 70.0).clamp(170.0, 340.0);
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 38.0), Sense::click());
+    let width = (content + 70.0).clamp(170.0, 280.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 40.0), Sense::click());
     let hover = ui.ctx().animate_bool_responsive(resp.id, resp.hovered());
     ui.painter().rect(
         rect,
-        CornerRadius::same(9),
-        p.surface.lerp_to_gamma(p.surface_hover, hover),
+        CornerRadius::same(12),
+        p.glass.lerp_to_gamma(p.surface_hover, hover),
         Stroke::new(1.0, p.border),
         egui::StrokeKind::Inside,
     );

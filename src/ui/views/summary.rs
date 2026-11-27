@@ -111,7 +111,8 @@ fn bucket_rows(buckets: &[Bucket], color: impl Fn(usize) -> Color32) -> Vec<BarR
 }
 
 impl ReliefApp {
-    pub fn overview(&mut self, ui: &mut Ui) {
+    /// Aperçu tab: what fills the analysed location.
+    pub fn summary(&mut self, ui: &mut Ui) {
         let Some(tree) = self.tree.clone() else {
             return;
         };
@@ -126,7 +127,7 @@ impl ReliefApp {
         let mut nav = None;
 
         egui::ScrollArea::vertical()
-            .id_salt("overview")
+            .id_salt("summary")
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.add_space(4.0);

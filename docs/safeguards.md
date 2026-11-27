@@ -42,6 +42,19 @@ everything be thrown away in one move:
 - It only offers the trash and the known caches of the Cleanup tab, never a file from the scan.
 - Each item can be unchecked; checked browsers trigger a reminder to close them.
 
+## Browser data
+
+- history, cookies and site data, and restored tabs are **unticked by default**; only the cache is ticked;
+- ticking cookies shows that it signs you out of every site, and the confirmation lists each item with what
+  is lost;
+- nothing is cleared while the browser is open: the button stays greyed out, and the job checks again just
+  before deleting (`privacy::erase` refuses running browsers);
+- only whole files and folders from a fixed list are deleted, inside a profile of a known browser
+  (`safety::browser_data_allowed`); passwords (`Login Data`, `logins.json`, `key4.db`), bookmarks
+  (`Bookmarks`, `places.sqlite`), autofill and search engines (`Web Data`), extensions and settings never are,
+  and a unit test checks the lists;
+- Firefox history (shared with bookmarks) and Safari's data are left to the browser.
+
 ## Browser tabs
 
 - the list of tabs is **always saved before** anything is closed, in a dated HTML bookmarks file

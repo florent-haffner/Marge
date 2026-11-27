@@ -35,6 +35,8 @@ pub(super) enum Msg {
     Leftovers(String, Vec<Leftover>),
     Uninstalled(String, apps::Report),
     Update(Release),
+    /// Manual check without a newer release: up to date, or why it failed.
+    UpdateChecked(Option<String>),
     /// Browsers open right now.
     Browsers(Vec<Browser>),
     /// Tabs of a browser, read before asking to close them.
@@ -53,6 +55,10 @@ pub(super) enum Msg {
     Quarantines(Vec<crate::transcode::Quarantine>),
     /// Originals deleted for good, with what could not be.
     Purged(crate::transcode::Quarantine, Vec<relief::Error>),
+    /// Browser history, cookies and sessions found on disk.
+    Privacy(Vec<crate::privacy::Item>, Vec<Browser>),
+    /// Browser data cleared: bytes freed, what could not be removed.
+    PrivacyCleared(u64, Vec<relief::Error>),
 }
 
 /// Sending half of the job channel. Every message wakes the UI up.
@@ -163,6 +169,15 @@ impl ReliefApp {
         });
     }
 
+    /// Same, asked from the settings: the answer is always shown.
+    pub fn check_for_update_now(&mut self) {
+        self.mailbox.spawn("update", |mb| match update::check() {
+            Ok(Some(release)) => mb.send(Msg::Update(release)),
+            Ok(None) => mb.send(Msg::UpdateChecked(None)),
+            Err(e) => mb.send(Msg::UpdateChecked(Some(e.to_string()))),
+        });
+    }
+
     pub fn refresh_autoclean(&mut self) {
         self.mailbox.spawn("autoclean-status", |mb| {
             mb.send(Msg::AutoClean(autoclean::status(), None));
@@ -264,6 +279,67 @@ impl ReliefApp {
             mb.send(Msg::Cleanup(cleanup::discover()));
         });
         self.refresh_browsers();
+    }
+
+    /// Measures browser history, cookies and sessions.
+    pub fn refresh_privacy(&mut self) {
+        if std::mem::replace(&mut self.privacy_busy, true) {
+            return;
+        }
+        self.mailbox.spawn("privacy", |mb| {
+            mb.send(Msg::Privacy(
+                crate::privacy::discover(),
+                crate::privacy::unreadable(),
+            ));
+        });
+    }
+
+    /// Clears the browser data the user allowed, then the chosen caches.
+    /// Browsers open at that moment are left alone.
+    pub(crate) fn run_privacy_clean(
+        &mut self,
+        items: Vec<crate::privacy::Item>,
+        caches: Vec<Target>,
+    ) {
+        self.privacy_busy = true;
+        self.cleanup_busy = true;
+        self.mailbox.spawn("privacy-clean", move |mb| {
+            let running = tabs::running();
+            let (mut freed, mut failed) = (0, Vec::new());
+            for item in &items {
+                let errs = crate::privacy::erase(item, &running);
+                if errs.is_empty() {
+                    freed += item.size;
+                }
+                failed.extend(errs);
+            }
+            for t in &caches {
+                if running.iter().any(|b| t.label.starts_with(b.label())) {
+                    failed.push(relief::Error::BrowserOpen {
+                        browser: running
+                            .iter()
+                            .find(|b| t.label.starts_with(b.label()))
+                            .map_or("Le navigateur", |b| b.label()),
+                    });
+                    continue;
+                }
+                failed.extend(cleanup::empty(t));
+                let left: u64 = t
+                    .paths
+                    .iter()
+                    .filter_map(|p| crate::fs::dir_size(p))
+                    .map(|s| s.0)
+                    .sum();
+                freed += t.size.saturating_sub(left);
+            }
+            mb.send(Msg::PrivacyCleared(freed, failed));
+            mb.send(Msg::Privacy(
+                crate::privacy::discover(),
+                crate::privacy::unreadable(),
+            ));
+            mb.send(Msg::Cleanup(cleanup::discover()));
+            mb.send(Msg::Browsers(running));
+        });
     }
 
     pub fn refresh_browsers(&mut self) {
@@ -381,6 +457,37 @@ impl ReliefApp {
                 }
                 Msg::Uninstalled(name, report) => self.on_uninstalled(&name, &report),
                 Msg::Browsers(list) => self.browsers = list,
+                Msg::UpdateChecked(None) => {
+                    self.toast(
+                        format!("Relief {} est à jour", env!("CARGO_PKG_VERSION")),
+                        true,
+                    );
+                }
+                Msg::UpdateChecked(Some(e)) => {
+                    self.toast(format!("Vérification impossible : {e}"), false)
+                }
+                Msg::Privacy(items, unreadable) => {
+                    self.privacy = Some(items);
+                    self.privacy_blocked = unreadable;
+                    self.privacy_busy = false;
+                }
+                Msg::PrivacyCleared(freed, failed) => {
+                    self.privacy_busy = false;
+                    match failed.first() {
+                        None => self.toast(
+                            format!("Navigateurs nettoyés · {} libérés", util::size(freed)),
+                            true,
+                        ),
+                        Some(e) => self.toast(
+                            format!(
+                                "{} libérés · {} élément(s) laissé(s) — {e}",
+                                util::size(freed),
+                                failed.len()
+                            ),
+                            false,
+                        ),
+                    }
+                }
                 Msg::Batch(event) => self.on_batch(event),
                 Msg::Hardware(found) => self.hw_encoder = Some(found),
                 Msg::Quarantines(list) => self.quarantines = list,

@@ -41,6 +41,8 @@ cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all �
 | `crash.rs`        | crash reports: `panic` hook, masking, prefilled GitHub issue                      |
 | `transcode.rs`    | batch video optimisation: queue, encoding, verification, originals set aside      |
 | `update.rs`       | looking for a newer release on GitHub                                             |
+| `privacy.rs`      | browser history, cookies and site data, restored tabs: found per profile, cleared on demand |
+| `prefs.rs`        | preferences kept between launches (`settings.json`)                               |
 | `util.rs`         | formatting of sizes, numbers, ages and dates; path canonicalisation               |
 | `error.rs`        | shared error type (`relief::Error`), messages in French                           |
 
@@ -49,7 +51,7 @@ cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all �
 | Module                                    | Role                                                            |
 |-------------------------------------------|-----------------------------------------------------------------|
 | `ui/app/`                                 | application state and window: background jobs, sidebar, top bar, screens, dialogs, shortcuts |
-| `ui/views/`                               | one view per file: overview, explorer, files, suggestions, cleanup, applications |
+| `ui/views/`                               | one view per file: system overview, browsers, Analysis tabs (summary, explorer, files, suggestions), cleanup details, applications, settings |
 | `ui/widgets/`                             | widgets by family: layout, buttons, charts, treemap, dialogs    |
 | `ui/fonts.rs`, `icons.rs`, `theme.rs`, `png.rs` | system font, icons (including the drawn application icon), light and dark palettes, PNG writing |
 

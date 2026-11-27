@@ -12,8 +12,8 @@ use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette, severity_color};
 use crate::ui::widgets::{
-    badge_heading, caption, card, chip, danger_button, empty_state, icon_badge, icon_button,
-    primary_button, secondary_button, skeleton, title_bar, total_figure,
+    caption, card, chip, danger_button, empty_state, icon_badge, icon_button, primary_button,
+    secondary_button, skeleton, title_bar, total_figure,
 };
 use crate::util;
 
@@ -65,10 +65,6 @@ impl ReliefApp {
         header(ui, total);
         ui.add_space(10.0);
         self.videos_banner(ui);
-        if self.autoclean.as_ref().is_some_and(|s| !s.enabled) && autoclean_reminder(ui) {
-            self.set_view(crate::ui::app::View::Cleanup);
-            return;
-        }
         if self.analyzing {
             loading(ui, self.ffprobe);
             return;
@@ -377,29 +373,6 @@ fn item_row(
 }
 
 /// Reminder shown while the weekly cleanup is off. Returns `true` on click.
-fn autoclean_reminder(ui: &mut Ui) -> bool {
-    let p = palette(ui.ctx());
-    let mut go = false;
-    card(ui).show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
-        ui.horizontal(|ui| {
-            badge_heading(
-                ui,
-                ph::CALENDAR_CHECK,
-                p.accent,
-                32.0,
-                text("Les caches reviennent toujours", 14.0, Weight::Semibold),
-                "Active le nettoyage automatique : chaque semaine, Relief vide les caches qui se reconstruisent seuls, sans toucher à tes fichiers.",
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                go = secondary_button(ui, ph::BROOM, "Voir le nettoyage automatique").clicked();
-            });
-        });
-    });
-    ui.add_space(10.0);
-    go
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2,24 +2,17 @@
 
 use egui::{Key, KeyboardShortcut, Modifiers};
 
-use super::{Phase, ReliefApp, View};
+use super::{Phase, ReliefApp, Section, View};
 
 impl ReliefApp {
     // -- keyboard ------------------------------------------------------------
 
     pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {
         let cmd = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
-        let keys = [
-            Key::Num1,
-            Key::Num2,
-            Key::Num3,
-            Key::Num4,
-            Key::Num5,
-            Key::Num6,
-        ];
-        for (i, key) in keys.into_iter().enumerate() {
+        let keys = [Key::Num1, Key::Num2, Key::Num3, Key::Num4];
+        for (section, key) in Section::ALL.into_iter().zip(keys) {
             if ctx.input_mut(|inp| inp.consume_shortcut(&cmd(key))) {
-                self.set_view(View::ALL[i]);
+                self.open_section(section);
             }
         }
         if ctx.input_mut(|i| i.consume_shortcut(&cmd(Key::O))) {

@@ -5,19 +5,18 @@ use egui::{Align, Layout, Ui};
 use crate::autoclean::{self, Status};
 use crate::cleanup::{Group, Target};
 use crate::fs;
-use crate::tabs::Browser;
 use crate::ui::app::ReliefApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette};
 use crate::ui::widgets::{
     badge_heading, caption, card, chip, grid, icon_button, primary_button, secondary_button,
-    section_title, skeleton, title_bar, total_figure,
+    section_title, skeleton,
 };
 use crate::util;
 
 /// System Settings pane for Full Disk Access.
-const FULL_DISK_ACCESS: &str =
+pub(crate) const FULL_DISK_ACCESS: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 /// Above this size, a cache is highlighted.
 const BIG_CACHE: u64 = 1 << 30;
@@ -36,78 +35,56 @@ pub(crate) fn in_group(targets: &[Target], group: Group) -> Vec<&Target> {
 }
 
 impl ReliefApp {
-    pub fn cleanup_view(&mut self, ui: &mut Ui) {
-        let total = self
-            .cleanup
-            .as_ref()
-            .map(|t| t.iter().map(|t| t.size).sum());
-        let refresh = title_bar(
-            ui,
-            "Nettoyage",
-            "Corbeille et caches qui se régénèrent seuls. Cookies, mots de passe et historiques ne sont jamais touchés.",
-            |ui| {
-                let clicked = icon_button(ui, ph::ARROWS_CLOCKWISE, "Actualiser").clicked();
-                ui.add_space(8.0);
-                total_figure(ui, "à libérer", total);
-                clicked
-            },
-        );
-        if refresh {
-            self.refresh_cleanup();
+    /// The weekly cleanup card, with its actions applied (Settings).
+    pub(crate) fn autoclean_section(&mut self, ui: &mut Ui) {
+        let Some(targets) = self.cleanup.clone() else {
+            loading(ui);
+            return;
+        };
+        let Some(status) = self.autoclean.clone() else {
+            return;
+        };
+        let automatic = autoclean::targets(&targets);
+        if automatic.is_empty() {
+            caption(
+                ui,
+                "Aucun cache de développement trouvé sur cet ordinateur.",
+            );
+            return;
         }
-        ui.add_space(10.0);
+        let busy = self.autoclean_busy || self.cleanup_busy;
+        match autoclean_card(ui, &status, &automatic, busy) {
+            Some(AutoAction::Enable) => self.set_autoclean(true),
+            Some(AutoAction::Disable) => self.set_autoclean(false),
+            Some(AutoAction::RunNow) => self.run_autoclean_now(),
+            None => {}
+        }
+    }
 
+    /// Every cache and the trash, one card each, grouped (overview details).
+    pub(crate) fn cleanup_targets(&mut self, ui: &mut Ui) {
         let Some(targets) = self.cleanup.clone() else {
             loading(ui);
             return;
         };
         let busy = self.cleanup_busy;
         let mut ask = None;
-        let mut auto = None;
-        let (status, auto_busy) = (self.autoclean.clone(), self.autoclean_busy);
-        let (browsers, tabs_busy) = (self.browsers.clone(), self.tabs_busy);
-        let mut close_tabs = None;
-        egui::ScrollArea::vertical()
-            .id_salt("cleanup")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let automatic = autoclean::targets(&targets);
-                if let Some(status) = &status
-                    && !automatic.is_empty()
-                {
-                    auto = autoclean_card(ui, status, &automatic, auto_busy || busy);
-                    ui.add_space(8.0);
-                }
-                if !browsers.is_empty() {
-                    close_tabs = tabs_card(ui, &browsers, tabs_busy);
-                    ui.add_space(8.0);
-                }
-                for group in [Group::Trash, Group::Browser, Group::Developer] {
-                    let items = in_group(&targets, group);
-                    if items.is_empty() {
-                        continue;
-                    }
-                    ui.add_space(6.0);
-                    section_title(ui, group.label());
-                    grid(ui, items.len(), 280.0, 3, |ui, i| {
-                        if target_card(ui, items[i], busy) {
-                            ask = Some(items[i].clone());
-                        }
-                    });
-                    ui.add_space(8.0);
+        for group in [Group::Trash, Group::Browser, Group::Developer] {
+            let items = in_group(&targets, group);
+            if items.is_empty() {
+                continue;
+            }
+            ui.add_space(6.0);
+            section_title(ui, group.label());
+            grid(ui, items.len(), 280.0, 3, |ui, i| {
+                if target_card(ui, items[i], busy) {
+                    ask = Some(items[i].clone());
                 }
             });
+            ui.add_space(8.0);
+        }
         if ask.is_some() {
             self.pending_clean = ask;
-        }
-        if let Some(b) = close_tabs {
-            self.ask_close_tabs(b);
-        }
-        match auto {
-            Some(AutoAction::Enable) => self.set_autoclean(true),
-            Some(AutoAction::Disable) => self.set_autoclean(false),
-            Some(AutoAction::RunNow) => self.run_autoclean_now(),
-            None => {}
         }
     }
 }
@@ -189,47 +166,6 @@ fn autoclean_card(
         });
     });
     action
-}
-
-/// Open browsers, each with a button to save then close its tabs.
-fn tabs_card(ui: &mut Ui, browsers: &[Browser], busy: Option<Browser>) -> Option<Browser> {
-    let p = palette(ui.ctx());
-    let mut pick = None;
-    card(ui).show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
-        ui.horizontal(|ui| {
-            badge_heading(
-                ui,
-                ph::BROWSERS,
-                p.accent,
-                36.0,
-                text("Onglets des navigateurs", 15.0, Weight::Semibold),
-                "Trop d'onglets ouverts ralentissent l'ordinateur. Relief enregistre d'abord leur liste, puis les ferme.",
-            );
-        });
-        ui.add_space(8.0);
-        for &b in browsers {
-            ui.horizontal(|ui| {
-                ui.add_space(8.0);
-                ui.label(text(icons::cleanup(b.icon_id()), 15.0, Weight::Regular).color(p.accent));
-                ui.label(text(b.label(), 13.5, Weight::Medium));
-                caption(ui, "· ouvert");
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if busy == Some(b) {
-                        ui.spinner();
-                        return;
-                    }
-                    let button = ui.add_enabled_ui(busy.is_none(), |ui| {
-                        secondary_button(ui, ph::BROWSERS, "Ranger les onglets…")
-                    });
-                    if button.inner.clicked() {
-                        pick = Some(b);
-                    }
-                });
-            });
-        }
-    });
-    pick
 }
 
 /// "Last run: …" line of the automatic cleanup card.

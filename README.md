@@ -12,16 +12,22 @@ The interface is in French for now; this documentation quotes its labels as they
 | Explorer (treemap)                                    | Suggestions                                                 |
 |-------------------------------------------------------|-------------------------------------------------------------|
 | ![Explorer](docs/screenshots/explorer-light.png)      | ![Suggestions](docs/screenshots/suggestions-dark.png)       |
-| **Files**                                             | **Cleanup**                                                 |
-| ![Files](docs/screenshots/files-dark.png)             | ![Cleanup](docs/screenshots/cleanup-light.png)              |
+| **Files**                                             | **Overview, light theme**                                   |
+| ![Files](docs/screenshots/files-dark.png)             | ![Overview](docs/screenshots/overview-light.png)            |
 
 ## Features
 
 - **Parallel scan** (rayon) of a local or network folder (SMB, NFS, AFP, SSHFS… detected automatically),
   without following symbolic links; live progress and cancellation.
-- **Disk space** of the volume, on the home screen and at the top of the overview: used, free, total, and the
-  share taken by the scanned folder.
-- **Overview** of the chosen location: size, file count, size-weighted median age, share of dormant data,
+- **Four sections** in the sidebar: « Vue d'ensemble » (the whole system, no folder to choose), « Analyse » (a
+  chosen location in detail, with tabs at the top: Aperçu, Explorateur, Fichiers, Suggestions),
+  « Applications » and « Réglages ».
+- **Overview of the system**: the disk as a large ring (used, what can be freed, free), the amount that can be
+  freed without risk with its one-click cleanup, advice for a healthy system (nearly full disk, big trash,
+  weekly cleanup off, video originals kept aside, new version), and the browsers.
+- **Analysis**: first asks what to analyse (home folder, Downloads, Documents, Desktop, Movies, Pictures, the
+  whole disk, a network share or any other folder).
+- **Aperçu** of the chosen location: size, file count, size-weighted median age, share of dormant data,
   breakdown by type (ring chart), data age, size distribution, heaviest extensions and folders. Everything is
   recomputed as you go down the tree.
 - **Explorer**: an expandable tree showing each item's share, and a two-level squarified treemap (click to zoom
@@ -36,7 +42,8 @@ The interface is in French for now; this documentation quotes its labels as they
     HDR kept, audio and subtitles kept (see [docs/measurements.md](docs/measurements.md));
     « Optimiser automatiquement… » does it itself for a whole series, even on a NAS: each verified video takes
     its original's place under the same name (Plex finds it again), and the original is kept for 30 days in a
-    folder Plex ignores;
+    folder Plex ignores; while it runs, the overview shows the time left (and the expected end), the
+    throughput in GB of video per hour with its trend, the space saved and the compression achieved;
   - duplicates (same size + fingerprint of the start, middle and end);
   - forgotten large files (> 100 MB, neither modified nor opened for 2 years);
   - outliers (> 3 standard deviations in log size within their category, unused for 6 months);
@@ -44,8 +51,13 @@ The interface is in French for now; this documentation quotes its labels as they
   - installers and disk images already used; WAV/AIFF/BMP/TIFF to convert losslessly; large logs and CSV files
     to compress; temporary files and interrupted downloads.
 - **Cleanup**: size of the trash, of browser caches (Chrome, Safari, Firefox, Edge, Brave, Arc) and of developer
-  tool caches (Homebrew, pip/uv, npm, Cargo, Xcode), emptied in one click after confirmation.
-- **Smart cleanup**: right at launch, a banner at the top of the home screen, the overview and Cleanup announces
+  tool caches (Homebrew, pip/uv, npm, Cargo, Xcode), emptied in one click after confirmation (« Voir le
+  détail » on the overview).
+- **Browsers**: per browser, tick what to clear: cache (ticked by default), history, cookies and site data,
+  restored tabs (unticked, opt-in). Whole files the browser recreates empty are deleted, only while the browser
+  is closed; passwords, bookmarks, extensions, settings and autofill are never touched. Firefox history shares
+  its file with the bookmarks and Safari's data is protected by macOS: both are left to the browser itself.
+- **Smart cleanup**: right at launch, the overview announces
   what can be freed safely (trash, browser and developer caches). One click opens the list of what will be
   emptied, all checked; nothing goes without that approval, and you can ask for it to be repeated every week.
 - **Browser tabs**: « Ranger les onglets » saves the list of open tabs from Safari, Chrome, Firefox, Edge, Brave,
@@ -67,17 +79,20 @@ The interface is in French for now; this documentation quotes its labels as they
     through `pkexec`, AppImage to the trash, then `~/.config`, `~/.local/share`, `~/.cache`, `~/.var/app` or
     `~/snap`;
   - each data folder is listed and can be unchecked; if the uninstaller fails, nothing else is removed.
-- **Interface**: system font, vector icons, light / dark theme following the system (or forced from the
-  sidebar), collapsible sidebar, integrated title bar on macOS. At launch Relief scans the home folder; the
-  picker at the top of the window switches folders at any time.
+- **Interface**: minimal design in deep blacks or warm off-white, warm greys and a bordeaux accent; translucent
+  « glass » cards over a soft ambient glow, drawn the same way on macOS, Linux and Windows (no system blur).
+  System font, vector icons, collapsible sidebar, integrated title bar on macOS. Nothing is scanned at launch;
+  the picker at the top of Analysis switches locations at any time.
+- **Settings**, kept between launches (`settings.json` in Relief's configuration folder): theme (system, light,
+  dark), update check at launch, analysis options, weekly cleanup, and About (version, links, shortcuts).
 - **Updates**: at launch, Relief asks GitHub whether a newer version exists and, if so, says so discreetly at
-  the bottom of the sidebar and in « À propos » (one click opens the download page). A single anonymous request,
+  the bottom of the sidebar and in « Réglages » (one click opens the download page). A single anonymous request,
   with nothing about the machine or the disk; offline, nothing shows. Turn it off with `--no-update-check` or the
-  environment variable `RELIEF_NO_UPDATE_CHECK=1`.
+  environment variable `RELIEF_NO_UPDATE_CHECK=1`, or for good in « Réglages ».
 - **Crashes**: a report stays on the machine; at the next launch Relief shows it (home folder and user name
   masked) and offers to report it through a prefilled GitHub issue, never sent without you. « Signaler un bug… »
-  in « À propos ».
-- **Shortcuts**: ⌘1 to ⌘6 for the views, ⌘O pick a folder, ⌘R rescan, ⌘F filter files, ⌘B sidebar, ⌫ or ⌘↑
+  in « Réglages ».
+- **Shortcuts**: ⌘1 to ⌘4 for the sections, ⌘O pick a folder, ⌘R rescan, ⌘F filter files, ⌘B sidebar, ⌫ or ⌘↑
   parent folder, Esc deselect (Ctrl instead of ⌘ on Linux and Windows).
 
 ## Safeguards
@@ -179,7 +194,7 @@ The Makefile finds `cargo` even when rustup (installed by Homebrew) is not on th
 On the command line:
 
 ```text
-Relief [FOLDER] [--view overview|explorer|files|suggestions|cleanup|apps] [--app NAME] [--theme system|light|dark] [--no-update-check]
+Relief [FOLDER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NAME] [--theme system|light|dark] [--no-update-check]
 ```
 
 `--screenshot FILE.png` saves the window once the scan is done, then quits (used for the screenshots in this

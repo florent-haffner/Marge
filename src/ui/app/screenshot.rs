@@ -10,10 +10,18 @@ impl ReliefApp {
             return;
         };
         let settled = match self.view {
-            View::Cleanup => self.cleanup.is_some() && !self.cleanup_busy,
+            View::Overview => {
+                self.cleanup.is_some()
+                    && !self.cleanup_busy
+                    && self.privacy.is_some()
+                    && !self.privacy_busy
+                    && self.autoclean.is_some()
+            }
+            View::Settings => self.autoclean.is_some() && self.cleanup.is_some(),
             View::Apps => {
                 self.apps.is_some() && (self.app_selected.is_none() || self.app_leftovers.is_some())
             }
+            _ if matches!(self.phase, Phase::Home) => self.cleanup.is_some(),
             _ => {
                 matches!(self.phase, Phase::Ready)
                     && !self.analyzing

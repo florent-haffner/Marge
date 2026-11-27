@@ -8,19 +8,26 @@ use crate::util;
 
 // Layout helpers
 
-/// Rounded surface used for every block of content.
+/// Rounded glass surface used for every block of content: a translucent
+/// fill that lets the window's glow through, a hairline edge and, in light
+/// mode, a soft shadow. No blur, so it looks the same on every system.
 pub fn card(ui: &Ui) -> egui::Frame {
     let p = palette(ui.ctx());
+    let dark = ui.visuals().dark_mode;
     egui::Frame::new()
-        .fill(p.surface)
-        .stroke(Stroke::new(1.0, p.border))
-        .corner_radius(CornerRadius::same(12))
-        .inner_margin(Margin::same(18))
-        .shadow(Shadow {
-            offset: [0, 1],
-            blur: 3,
-            spread: 0,
-            color: p.shadow,
+        .fill(p.glass)
+        .stroke(Stroke::new(1.0, if dark { p.highlight } else { p.border }))
+        .corner_radius(CornerRadius::same(16))
+        .inner_margin(Margin::same(20))
+        .shadow(if dark {
+            Shadow::NONE
+        } else {
+            Shadow {
+                offset: [0, 8],
+                blur: 24,
+                spread: 0,
+                color: p.shadow,
+            }
         })
 }
 

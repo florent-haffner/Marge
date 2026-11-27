@@ -320,6 +320,38 @@ pub fn uninstall_allowed(path: &Path, home: &Path) -> bool {
     })
 }
 
+/// May this browser file go? Only a path listed by [`crate::privacy::rel_paths`]
+/// inside a profile of that browser, itself under one of the browser's usual
+/// folders in the user's home. Passwords, bookmarks and settings are never
+/// in those lists.
+pub fn browser_data_allowed(path: &Path) -> bool {
+    home().is_some_and(|h| browser_data_allowed_in(path, &h))
+}
+
+fn browser_data_allowed_in(path: &Path, home: &Path) -> bool {
+    use crate::privacy::{Kind, rel_paths};
+    use crate::tabs::{Browser, session};
+    let path = normalize(path);
+    if !path.starts_with(home) {
+        return false;
+    }
+    Browser::ALL.into_iter().any(|b| {
+        session::roots(b, home).iter().any(|root| {
+            Kind::ALL.into_iter().any(|k| {
+                rel_paths(b, k).iter().any(|rel| {
+                    let rel = Path::new(rel);
+                    // In a sub-folder profile, or in the root itself (Opera).
+                    path.strip_prefix(root).is_ok_and(|r| {
+                        r == rel
+                            || r.components().count() == rel.components().count() + 1
+                                && r.ends_with(rel)
+                    })
+                })
+            })
+        })
+    })
+}
+
 /// May this installed application go to the trash? Only `.app` bundles in
 /// the Applications folders, and AppImages in the user's home.
 pub fn app_bundle_allowed(path: &Path, home: &Path) -> bool {
@@ -343,6 +375,28 @@ pub fn app_bundle_allowed(path: &Path, home: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_data_only_in_profiles_and_lists() {
+        let h = Path::new("/Users/alice");
+        let root = crate::tabs::session::roots(crate::tabs::Browser::Chrome, h)
+            .into_iter()
+            .next()
+            .unwrap();
+        let ok = |rel: &str| browser_data_allowed_in(&root.join(rel), h);
+        assert!(ok("Default/History"));
+        assert!(ok("Profile 2/Network/Cookies"));
+        assert!(ok("Default/Local Storage"));
+        assert!(!ok("Default/Login Data"));
+        assert!(!ok("Default/Bookmarks"));
+        assert!(!ok("Default"));
+        assert!(!ok("Default/sub/History"));
+        assert!(!ok("Default/../../../Documents/History"));
+        assert!(!browser_data_allowed_in(
+            Path::new("/tmp/Default/History"),
+            h
+        ));
+    }
 
     #[test]
     fn only_relief_schedule_files_are_its_own() {

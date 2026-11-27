@@ -4,6 +4,7 @@
 
 mod dialogs;
 mod jobs;
+mod meter;
 mod screens;
 mod screenshot;
 mod shortcuts;
@@ -12,7 +13,9 @@ mod topbar;
 mod trash;
 pub(crate) mod videos;
 
+pub(crate) use dialogs::shortcuts as shortcut_list;
 use jobs::{Mailbox, Msg};
+pub(crate) use sidebar::open_release;
 use trash::PendingTrash;
 
 use crate::ui::views::{FileFilter, SmartPlan};
@@ -33,6 +36,7 @@ use crate::autoclean;
 use crate::cleanup::Target;
 use crate::model::{NodeId, ROOT, Tree};
 use crate::places::{self, Place};
+use crate::prefs::ThemeChoice;
 use crate::scan::{Progress, ScanOptions};
 use crate::stats::Stats;
 use crate::suggest::{self, Suggestion};
@@ -51,71 +55,122 @@ pub const TITLEBAR_INSET: f32 = if cfg!(target_os = "macos") { 28.0 } else { 0.0
 const SIDEBAR_WIDE: f32 = 236.0;
 const SIDEBAR_NARROW: f32 = 64.0;
 
+/// The four places of the sidebar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    /// The whole system at a glance: disk space, what can go without risk.
+    Overview,
+    /// A chosen location, examined in detail (tabs at the top).
+    Analysis,
+    Apps,
+    Settings,
+}
+
+impl Section {
+    pub const ALL: [Section; 4] = [
+        Section::Overview,
+        Section::Analysis,
+        Section::Apps,
+        Section::Settings,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Section::Overview => "Vue d'ensemble",
+            Section::Analysis => "Analyse",
+            Section::Apps => "Applications",
+            Section::Settings => "Réglages",
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            Section::Overview => ph::GAUGE,
+            Section::Analysis => ph::MAGNIFYING_GLASS,
+            Section::Apps => ph::APP_WINDOW,
+            Section::Settings => ph::GEAR_SIX,
+        }
+    }
+
+    /// Number of the ⌘ shortcut that opens this section (1-based).
+    pub fn shortcut(self) -> usize {
+        Section::ALL
+            .iter()
+            .position(|s| *s == self)
+            .map_or(0, |i| i + 1)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum View {
     Overview,
+    /// Analysis tabs, about the scanned location.
+    Summary,
     Explorer,
     Files,
     Suggestions,
-    Cleanup,
     Apps,
+    Settings,
 }
 
 impl View {
-    pub const ALL: [View; 6] = [
-        View::Overview,
+    /// Tabs of the Analysis section, in display order.
+    pub const ANALYSIS: [View; 4] = [
+        View::Summary,
         View::Explorer,
         View::Files,
         View::Suggestions,
-        View::Cleanup,
-        View::Apps,
     ];
 
     pub fn parse(s: &str) -> Option<View> {
         match s {
-            "overview" => Some(View::Overview),
+            "overview" | "cleanup" => Some(View::Overview),
+            "summary" | "analysis" => Some(View::Summary),
             "explorer" => Some(View::Explorer),
             "files" => Some(View::Files),
             "suggestions" => Some(View::Suggestions),
-            "cleanup" => Some(View::Cleanup),
             "apps" => Some(View::Apps),
+            "settings" | "about" => Some(View::Settings),
             _ => None,
         }
     }
 
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             View::Overview => "Vue d'ensemble",
+            View::Summary => "Aperçu",
             View::Explorer => "Explorateur",
             View::Files => "Fichiers",
             View::Suggestions => "Suggestions",
-            View::Cleanup => "Nettoyage",
             View::Apps => "Applications",
+            View::Settings => "Réglages",
         }
     }
 
-    fn icon(self) -> &'static str {
+    pub fn icon(self) -> &'static str {
         match self {
-            View::Overview => ph::CHART_DONUT,
+            View::Overview => ph::GAUGE,
+            View::Summary => ph::CHART_DONUT,
             View::Explorer => ph::SQUARES_FOUR,
             View::Files => ph::LIST_BULLETS,
             View::Suggestions => ph::SPARKLE,
-            View::Cleanup => ph::BROOM,
             View::Apps => ph::APP_WINDOW,
+            View::Settings => ph::GEAR_SIX,
         }
     }
 
-    /// Number of the ⌘ shortcut that opens this view (1-based).
-    pub fn shortcut(self) -> usize {
-        View::ALL
-            .iter()
-            .position(|v| *v == self)
-            .map_or(0, |i| i + 1)
+    pub fn section(self) -> Section {
+        match self {
+            View::Overview => Section::Overview,
+            View::Summary | View::Explorer | View::Files | View::Suggestions => Section::Analysis,
+            View::Apps => Section::Apps,
+            View::Settings => Section::Settings,
+        }
     }
 
-    /// Needs a scanned tree to be shown.
-    fn needs_tree(self) -> bool {
-        !matches!(self, View::Cleanup | View::Apps)
+    /// Needs a scanned tree to be shown (the Analysis tabs).
+    pub fn needs_tree(self) -> bool {
+        self.section() == Section::Analysis
     }
 }
 
@@ -205,11 +260,24 @@ pub struct ReliefApp {
     pub preselect_app: Option<String>,
     pub toast: Option<(String, bool, Instant)>,
     pub sidebar_collapsed: bool,
-    pub show_about: bool,
+    /// Saved between launches.
+    pub prefs: crate::prefs::Prefs,
+    /// Last Analysis tab shown, reopened from the sidebar.
+    pub analysis_tab: View,
+    /// Browser history, cookies and sessions: `None` until measured.
+    pub privacy: Option<Vec<crate::privacy::Item>>,
+    pub privacy_busy: bool,
+    /// Browsers whose data the system keeps from Relief (macOS).
+    pub privacy_blocked: Vec<Browser>,
+    /// What the user ticked in the browsers card.
+    pub browser_picks: crate::ui::views::BrowserPicks,
+    pub pending_privacy: Option<crate::ui::views::PrivacyPlan>,
+    /// The cleanup targets listed one by one on the overview.
+    pub cleanup_details: bool,
     /// Newer release found on GitHub at launch.
     pub update: Option<Release>,
     view_changed: Instant,
-    logo: egui::TextureHandle,
+    pub(crate) logo: egui::TextureHandle,
     /// The same mark drawn for small sizes (sidebar): fewer, thicker lines.
     logo_small: egui::TextureHandle,
     /// `--screenshot FILE`: save the window once everything is loaded, then quit.
@@ -222,8 +290,14 @@ impl ReliefApp {
         cc: &eframe::CreationContext<'_>,
         target: Option<PathBuf>,
         view: Option<View>,
-        theme_pref: ThemePreference,
+        theme_pref: Option<ThemePreference>,
     ) -> Self {
+        let prefs = crate::prefs::Prefs::load();
+        let theme_pref = theme_pref.unwrap_or(match prefs.theme {
+            ThemeChoice::System => ThemePreference::System,
+            ThemeChoice::Light => ThemePreference::Light,
+            ThemeChoice::Dark => ThemePreference::Dark,
+        });
         fonts::install(&cc.egui_ctx);
         theme::install(&cc.egui_ctx);
         cc.egui_ctx.set_theme(theme_pref);
@@ -244,7 +318,10 @@ impl ReliefApp {
             view: view.unwrap_or(View::Overview),
             phase: Phase::Home,
             theme_pref,
-            opts: ScanOptions::default(),
+            opts: ScanOptions {
+                skip_hidden: prefs.skip_hidden,
+                same_filesystem: prefs.same_filesystem,
+            },
             places: places::discover(),
             volumes: HashMap::new(),
             mailbox,
@@ -299,7 +376,14 @@ impl ReliefApp {
             preselect_app: None,
             toast: None,
             sidebar_collapsed: false,
-            show_about: false,
+            prefs,
+            analysis_tab: View::Summary,
+            privacy: None,
+            privacy_busy: false,
+            privacy_blocked: Vec::new(),
+            browser_picks: Default::default(),
+            pending_privacy: None,
+            cleanup_details: false,
             update: None,
             view_changed: Instant::now(),
             logo,
@@ -307,13 +391,21 @@ impl ReliefApp {
             screenshot: None,
             ready_since: None,
         };
-        // Start on the user's home folder unless a target was given.
-        if let Some(t) = target.or_else(places::home) {
+        // A folder given on the command line opens straight in Analysis;
+        // otherwise the overview needs no scan, and Analysis asks where to look.
+        if let Some(t) = target {
+            if !app.view.needs_tree() && view.is_none() {
+                app.view = View::Summary;
+            }
             app.start_scan(t);
         }
+        if app.view.needs_tree() {
+            app.analysis_tab = app.view;
+        }
         app.refresh_autoclean();
-        // The smart cleanup banner shows what can be freed right away.
+        // The overview shows what can be freed right away.
         app.refresh_cleanup();
+        app.refresh_privacy();
         if app.view == View::Apps {
             app.refresh_apps();
         }
@@ -351,15 +443,26 @@ impl ReliefApp {
     }
 
     pub fn set_view(&mut self, view: View) {
-        if view.needs_tree() && self.tree.is_none() {
-            return;
-        }
+        // Analysis tabs need a scan; without one, Analysis asks where to look.
+        let view = if view.needs_tree() && self.tree.is_none() {
+            View::Summary
+        } else {
+            view
+        };
         if view != self.view {
             self.view = view;
             self.view_changed = Instant::now();
         }
-        if view == View::Cleanup && self.cleanup.is_none() {
-            self.refresh_cleanup();
+        if view.needs_tree() {
+            self.analysis_tab = view;
+        }
+        if view == View::Overview {
+            if self.cleanup.is_none() {
+                self.refresh_cleanup();
+            }
+            if self.privacy.is_none() {
+                self.refresh_privacy();
+            }
         }
         if view == View::Apps && self.apps.is_none() {
             self.refresh_apps();
@@ -367,6 +470,23 @@ impl ReliefApp {
         if matches!(self.phase, Phase::Home) && self.tree.is_some() {
             self.phase = Phase::Ready;
         }
+    }
+
+    /// Opens a section of the sidebar (Analysis: on its last tab).
+    pub fn open_section(&mut self, section: Section) {
+        self.set_view(match section {
+            Section::Overview => View::Overview,
+            Section::Analysis => self.analysis_tab,
+            Section::Apps => View::Apps,
+            Section::Settings => View::Settings,
+        });
+    }
+
+    /// Saves the preferences after a change in the settings.
+    pub fn save_prefs(&mut self) {
+        self.prefs.skip_hidden = self.opts.skip_hidden;
+        self.prefs.same_filesystem = self.opts.same_filesystem;
+        self.prefs.save();
     }
 
     /// Capacity of the volume holding `path`, queried again after
@@ -415,8 +535,13 @@ impl eframe::App for ReliefApp {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
 
+        // Ambient light behind everything: panels are transparent over it.
+        let screen = ui.max_rect();
+        ui.painter().rect_filled(screen, 0.0, p.bg);
+        theme::backdrop(ui.painter(), screen, &p, ctx.theme() == egui::Theme::Dark);
+
         // The sidebar folds to icons on demand, and on narrow windows.
-        let narrow = ui.max_rect().width() < 1040.0;
+        let narrow = screen.width() < 1040.0;
         let target_w = if self.sidebar_collapsed || narrow {
             SIDEBAR_NARROW
         } else {
@@ -428,28 +553,28 @@ impl eframe::App for ReliefApp {
             .resizable(false)
             .frame(
                 egui::Frame::new()
-                    .fill(p.sidebar)
-                    .inner_margin(Margin::symmetric(10, 0))
-                    .stroke(Stroke::new(1.0, p.border)),
+                    .fill(p.sidebar.gamma_multiply(0.72))
+                    .inner_margin(Margin::symmetric(12, 0))
+                    .stroke(Stroke::new(1.0, p.border.gamma_multiply(0.7))),
             )
             .show(ui, |ui| self.sidebar(ui, w < 150.0));
 
         egui::Panel::top("topbar")
-            .exact_size(56.0 + TITLEBAR_INSET * 0.3)
-            .frame(egui::Frame::new().fill(p.bg).inner_margin(Margin {
-                left: 14,
-                right: 20,
+            .exact_size(60.0 + TITLEBAR_INSET * 0.3)
+            .frame(egui::Frame::new().inner_margin(Margin {
+                left: 16,
+                right: 24,
                 top: (TITLEBAR_INSET * 0.3) as i8,
                 bottom: 0,
             }))
             .show(ui, |ui| self.topbar(ui));
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(p.bg).inner_margin(Margin {
-                left: 24,
-                right: 24,
-                top: 8,
-                bottom: 18,
+            .frame(egui::Frame::new().inner_margin(Margin {
+                left: 32,
+                right: 32,
+                top: 6,
+                bottom: 20,
             }))
             .show(ui, |ui| {
                 // Gentle fade when switching views.
@@ -458,26 +583,25 @@ impl eframe::App for ReliefApp {
                     ui.set_opacity(0.3 + 0.7 * t);
                     ui.ctx().request_repaint();
                 }
-                let banner = self.view == View::Cleanup
-                    || self.view == View::Overview
-                    || self.view.needs_tree() && !matches!(self.phase, Phase::Ready);
-                if banner {
-                    self.smart_banner(ui);
-                }
-                match self.view {
-                    View::Cleanup => return self.cleanup_view(ui),
-                    View::Apps => return self.apps_view(ui),
-                    _ => {}
-                }
-                match self.phase {
-                    Phase::Scanning { .. } => self.scanning(ui),
-                    Phase::Home => self.home(ui),
-                    Phase::Ready => match self.view {
-                        View::Overview => self.overview(ui),
-                        View::Explorer => self.explorer(ui),
-                        View::Files => self.files(ui),
-                        View::Suggestions => self.suggestions_view(ui),
-                        View::Cleanup | View::Apps => {}
+                match self.view.section() {
+                    Section::Overview => self.overview(ui),
+                    Section::Apps => self.apps_view(ui),
+                    Section::Settings => self.settings_view(ui),
+                    Section::Analysis => match self.phase {
+                        Phase::Scanning { .. } => self.scanning(ui),
+                        Phase::Home => self.home(ui),
+                        Phase::Ready => match self.view {
+                            View::Explorer => {
+                                self.breadcrumb_row(ui);
+                                self.explorer(ui);
+                            }
+                            View::Files => {
+                                self.breadcrumb_row(ui);
+                                self.files(ui);
+                            }
+                            View::Suggestions => self.suggestions_view(ui),
+                            _ => self.summary(ui),
+                        },
                     },
                 }
             });
@@ -495,7 +619,7 @@ impl eframe::App for ReliefApp {
         if self.batch.is_some() {
             ctx.request_repaint_after(Duration::from_millis(500));
         }
-        self.about_modal(&ctx);
+        self.privacy_modal(&ctx);
         self.toast_ui(&ctx);
     }
 }

@@ -1,17 +1,21 @@
-//! The six main views, one module each, as `impl ReliefApp` blocks.
+//! The main views, one module each, as `impl ReliefApp` blocks.
 //!
 //! Sub-parts of a view are plain functions that return what the user asked
 //! for (a [`Nav`] request, a selection…) instead of mutating captured state:
 //! the view applies it once drawing is done.
 
 mod apps;
+mod browsers;
 mod cleanup;
 mod explorer;
 mod files;
-mod overview;
+mod settings;
 mod smart;
 mod suggestions;
+mod summary;
+mod system;
 
+pub use browsers::{BrowserPicks, PrivacyPlan};
 pub use files::FileFilter;
 pub use smart::SmartPlan;
 

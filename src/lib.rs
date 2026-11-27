@@ -7,6 +7,8 @@
 //! - [`safety`] decides what may ever be deleted, [`fs`] is the only path to the trash;
 //! - [`places`] lists quick locations, [`volume`] measures their capacity,
 //!   [`util`] formats sizes and dates;
+//! - [`privacy`] clears browser history, cookies and sessions on demand;
+//! - [`prefs`] keeps the user's preferences between launches;
 //! - [`update`] looks for a newer release on GitHub, [`tabs`] saves then closes
 //!   browser tabs, [`crash`] keeps crash reports for the user to send;
 //! - [`transcode`] optimises a batch of videos and keeps their originals aside;
@@ -24,6 +26,8 @@ pub mod error;
 pub mod fs;
 pub mod model;
 pub mod places;
+pub mod prefs;
+pub mod privacy;
 pub mod safety;
 pub mod scan;
 pub mod stats;
