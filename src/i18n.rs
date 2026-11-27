@@ -273,7 +273,10 @@ mod tests {
                     // This file's own `tr(` and `trf(` are not texts.
                     && p.file_name().is_some_and(|n| n != "i18n.rs")
                 {
-                    let src = std::fs::read_to_string(&p).expect("read");
+                    // A Windows checkout may have CRLF line ends; rustc reads them as LF.
+                    let src = std::fs::read_to_string(&p)
+                        .expect("read")
+                        .replace("\r\n", "\n");
                     collect(&src, &mut out);
                 }
             }

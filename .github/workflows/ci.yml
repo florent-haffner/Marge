@@ -61,7 +61,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           cargo about generate --fail about.hbs -o "$RUNNER_TEMP/licences.html"
-          crates() { grep -o 'crates.io/crates/[^ "]*\|>[A-Za-z0-9_.-]* [0-9][^<]*</a>' "$1" | sort -u; }
+          # Relief itself is left out: its own version changes at every release.
+          crates() { grep -o 'crates.io/crates/[^ "]*\|>[A-Za-z0-9_.-]* [0-9][^<]*</a>' "$1" | grep -v '>relief ' | sort -u; }
           diff <(crates "$RUNNER_TEMP/licences.html") <(crates THIRD_PARTY_LICENSES.html) \
             || { echo "::error::THIRD_PARTY_LICENSES.html n'est plus à jour : lancez make licenses"; exit 1; }
 
