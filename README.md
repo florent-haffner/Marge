@@ -179,8 +179,9 @@ On Linux, building also needs the GTK headers for the folder dialog (`sudo apt i
 ## Usage
 
 ```bash
-make run                     # start the application
-make run DIR=/Volumes/NAS    # scan a folder straight away
+make run                     # build, put it in place of the installed Relief, start it here
+make run DIR=/Volumes/NAS    # same, scanning a folder straight away
+make install                 # optimized build in place of the installed Relief, then open it
 make release                 # optimized binary in target/release/Relief
 make app-macos               # dist/Relief.app bundle
 make dmg UNIVERSAL=1         # universal macOS disk image (Apple Silicon + Intel)
@@ -188,6 +189,11 @@ make dist                    # archive of the binary for the current platform
 make appimage                # Linux: AppImage (needs appimagetool)
 make icons                   # regenerate the Windows and Linux icons from the drawn icon
 ```
+
+`make run` and `make install` keep a single application: the running Relief is asked to quit, then the new
+build replaces the content of `/Applications/Relief.app` (macOS) or `~/.local/bin/Relief` with its
+`relief.desktop` (Linux), so the Dock or launcher keeps one icon, where it was. On macOS each build is signed
+ad hoc, so permissions such as Full Disk Access may have to be granted again after an update.
 
 The Makefile finds `cargo` even when rustup (installed by Homebrew) is not on the shell's PATH.
 

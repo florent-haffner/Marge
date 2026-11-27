@@ -199,6 +199,12 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
       bordeaux ; cartes « verre » translucides sur une lueur d'ambiance, sans flou système (identique sur les
       trois plateformes). Quatre sections : Vue d'ensemble (système), Analyse (emplacement choisi, onglets
       Aperçu · Explorateur · Fichiers · Suggestions), Applications, Réglages (avec À propos).
+- [x] Icône aux couleurs de l'interface : lignes crème sur bordeaux (clair), rosé sur noir chaud (sombre) ;
+      le Dock suit l'apparence du système (`Assets.car`), la fenêtre suit le thème.
+- [x] `make run` / `make install` : la nouvelle version quitte l'ancienne et prend sa place
+      (`/Applications/Relief.app`, `~/.local` sous Linux), une seule icône dans le Dock ou le lanceur.
+- [ ] Signature stable en développement (certificat local) pour garder l'accès complet au disque d'une
+      version à l'autre : la signature ad hoc change à chaque compilation.
 - [ ] Revue de design complète : grille d'espacement 4/8 px, contrastes AA vérifiés en clair et en sombre,
       densité des tableaux, comportement en très petite fenêtre.
 - [ ] Chiffres tabulaires pour aligner les tailles (egui n'active pas encore les variantes OpenType).

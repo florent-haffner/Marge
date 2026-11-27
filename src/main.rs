@@ -60,10 +60,15 @@ fn main() -> eframe::Result {
                 crash::note("--crash-test");
                 panic!("plantage d'essai demandé par --crash-test");
             }
-            "--export-iconset" => {
+            "--export-iconset" | "--export-iconset-dark" => {
                 // Used by `make app-macos` to build Relief.icns with iconutil.
+                let style = if a == "--export-iconset-dark" {
+                    ui::icons::IconStyle::Dark
+                } else {
+                    ui::icons::IconStyle::Light
+                };
                 let dir = PathBuf::from(args.next().unwrap_or_else(|| "Relief.iconset".into()));
-                if let Err(e) = ui::icons::export_iconset(&dir) {
+                if let Err(e) = ui::icons::export_iconset(&dir, style) {
                     eprintln!("icônes impossibles à écrire : {e}");
                     std::process::exit(1);
                 }
@@ -83,7 +88,7 @@ fn main() -> eframe::Result {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Relief")
         .with_app_id("relief")
-        .with_icon(ui::icons::window_icon())
+        .with_icon(ui::icons::window_icon(ui::icons::IconStyle::Light))
         .with_inner_size([1360.0, 860.0])
         .with_min_inner_size([860.0, 600.0]);
     if cfg!(target_os = "macos") {

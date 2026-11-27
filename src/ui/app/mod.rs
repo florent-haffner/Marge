@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 use egui::{Margin, Stroke, ThemePreference, Ui};
 
 use super::fonts::{self, icon as ph};
-use super::icons;
+use super::icons::{self, IconStyle};
 use super::theme::{self, palette};
 use crate::apps::{App, Leftover};
 use crate::autoclean;
@@ -277,9 +277,12 @@ pub struct ReliefApp {
     /// Newer release found on GitHub at launch.
     pub update: Option<Release>,
     view_changed: Instant,
-    pub(crate) logo: egui::TextureHandle,
+    /// The mark in both styles (light, dark), shown in the current theme's.
+    logo: [egui::TextureHandle; 2],
     /// The same mark drawn for small sizes (sidebar): fewer, thicker lines.
-    logo_small: egui::TextureHandle,
+    logo_small: [egui::TextureHandle; 2],
+    /// Style of the window icon last sent to the system.
+    window_icon: Option<IconStyle>,
     /// `--screenshot FILE`: save the window once everything is loaded, then quit.
     pub screenshot: Option<PathBuf>,
     ready_since: Option<Instant>,
@@ -301,18 +304,24 @@ impl ReliefApp {
         fonts::install(&cc.egui_ctx);
         theme::install(&cc.egui_ctx);
         cc.egui_ctx.set_theme(theme_pref);
-        let logo_texture = |name: &str, size: usize| {
+        let logo_texture = |name: &str, size: usize, style: IconStyle| {
             let img = egui::ColorImage::from_rgba_unmultiplied(
                 [size, size],
-                &icons::app_icon_rgba(size as u32),
+                &icons::app_icon_rgba(size as u32, style),
             );
             cc.egui_ctx
                 .load_texture(name, img, egui::TextureOptions::LINEAR)
         };
-        let logo = logo_texture("relief-logo", 256);
+        let pair = |name: &str, size: usize| {
+            [
+                logo_texture(&format!("{name}-light"), size, IconStyle::Light),
+                logo_texture(&format!("{name}-dark"), size, IconStyle::Dark),
+            ]
+        };
+        let logo = pair("relief-logo", 256);
         // Shown at 26 points: 64 px is sharp on Retina screens and uses the
         // icon's simplified small-size drawing.
-        let logo_small = logo_texture("relief-logo-small", 64);
+        let logo_small = pair("relief-logo-small", 64);
         let (mailbox, rx) = Mailbox::new(&cc.egui_ctx);
         let mut app = ReliefApp {
             view: view.unwrap_or(View::Overview),
@@ -388,6 +397,7 @@ impl ReliefApp {
             view_changed: Instant::now(),
             logo,
             logo_small,
+            window_icon: None,
             screenshot: None,
             ready_since: None,
         };
@@ -511,6 +521,27 @@ impl ReliefApp {
         }
     }
 
+    /// The Relief mark in the current theme's style (`small`: the simplified
+    /// drawing, for sizes under 32 points).
+    pub(crate) fn logo(&self, ctx: &egui::Context, small: bool) -> &egui::TextureHandle {
+        let i = usize::from(IconStyle::of(ctx.theme()) == IconStyle::Dark);
+        if small {
+            &self.logo_small[i]
+        } else {
+            &self.logo[i]
+        }
+    }
+
+    /// The window (and, outside a bundle, Dock) icon follows the theme.
+    fn sync_window_icon(&mut self, ctx: &egui::Context) {
+        let style = IconStyle::of(ctx.theme());
+        if self.window_icon.replace(style) != Some(style) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(
+                icons::window_icon(style),
+            ))));
+        }
+    }
+
     pub fn toast(&mut self, msg: impl Into<String>, ok: bool) {
         self.toast = Some((msg.into(), ok, Instant::now()));
     }
@@ -530,6 +561,7 @@ impl eframe::App for ReliefApp {
         self.ask_clean_when_ready();
         let ctx = ui.ctx().clone();
         self.shortcuts(&ctx);
+        self.sync_window_icon(&ctx);
         let p = palette(&ctx);
         if self.analyzing {
             ctx.request_repaint_after(Duration::from_millis(250));

@@ -31,7 +31,8 @@ struct NavItem {
 impl ReliefApp {
     pub(super) fn sidebar(&mut self, ui: &mut Ui, collapsed: bool) {
         ui.add_space(TITLEBAR_INSET + 16.0);
-        brand(ui, &self.logo_small, collapsed);
+        let logo = self.logo(ui.ctx(), true).clone();
+        brand(ui, &logo, collapsed);
         ui.add_space(26.0);
         let pill_slot = ui.painter().add(egui::Shape::Noop);
         let top = ui.cursor().top();

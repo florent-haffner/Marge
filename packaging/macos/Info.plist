@@ -12,6 +12,8 @@
   <string>Relief</string>
   <key>CFBundleIconFile</key>
   <string>Relief</string>
+  <key>CFBundleIconName</key>
+  <string>AppIcon</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

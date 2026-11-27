@@ -65,9 +65,42 @@ pub fn cleanup(id: &str) -> &'static str {
 }
 
 // ---------------------------------------------------------------------------
-// Application icon: the contour lines of a hill, as on a relief map, on the
-// indigo → cyan squircle of the brand. Relief maps a disk the way a survey
-// maps the land. Drawn in code so no binary asset is needed.
+// Application icon: the contour lines of a hill, as on a relief map. Relief
+// maps a disk the way a survey maps the land. Drawn in code so no binary
+// asset is needed, in the interface's palette: cream lines on a bordeaux
+// squircle (light), rosé lines on a warm near-black one (dark).
+
+/// The two looks of the icon, following the system appearance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IconStyle {
+    Light,
+    Dark,
+}
+
+impl IconStyle {
+    pub fn of(theme: egui::Theme) -> IconStyle {
+        match theme {
+            egui::Theme::Light => IconStyle::Light,
+            egui::Theme::Dark => IconStyle::Dark,
+        }
+    }
+
+    /// Squircle colours at the top-left and bottom-right corners, and ink.
+    fn colours(self) -> ([f32; 3], [f32; 3], [f32; 3]) {
+        match self {
+            IconStyle::Light => (
+                [156.0, 40.0, 74.0],
+                [86.0, 18.0, 40.0],
+                [250.0, 243.0, 236.0],
+            ),
+            IconStyle::Dark => (
+                [40.0, 30.0, 34.0],
+                [13.0, 10.0, 11.0],
+                [226.0, 112.0, 142.0],
+            ),
+        }
+    }
+}
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
@@ -157,7 +190,8 @@ fn contour_ink(u: f32, v: f32, d: &Detail) -> f32 {
 }
 
 /// RGBA pixels (unmultiplied) of the app icon at `size`×`size`.
-pub fn app_icon_rgba(size: u32) -> Vec<u8> {
+pub fn app_icon_rgba(size: u32, style: IconStyle) -> Vec<u8> {
+    let (top, bottom, ink_colour) = style.colours();
     const SS: u32 = 4; // supersampling
     let s = size as f32;
     // macOS icons keep a margin around the squircle (~10 %).
@@ -181,17 +215,12 @@ pub fn app_icon_rgba(size: u32) -> Vec<u8> {
                     // Position inside the squircle, 0‥1 on both axes.
                     let u = (px - margin) / (2.0 * half);
                     let v = (py - margin) / (2.0 * half);
-                    // Diagonal gradient: indigo (top-left) → cyan (bottom-right).
+                    // Diagonal gradient, lighter at the top-left.
                     let t = ((u + v) / 2.0).clamp(0.0, 1.0);
-                    let mut col = [
-                        lerp(98.0, 46.0, t),
-                        lerp(84.0, 170.0, t),
-                        lerp(240.0, 230.0, t),
-                    ];
                     let ink = contour_ink(u, v, &detail);
-                    for ch in &mut col {
-                        *ch = lerp(*ch, 255.0, ink);
-                    }
+                    let col: [f32; 3] = std::array::from_fn(|k| {
+                        lerp(lerp(top[k], bottom[k], t), ink_colour[k], ink)
+                    });
                     r += col[0];
                     g += col[1];
                     b += col[2];
@@ -211,17 +240,17 @@ pub fn app_icon_rgba(size: u32) -> Vec<u8> {
     out
 }
 
-pub fn window_icon() -> egui::IconData {
+pub fn window_icon(style: IconStyle) -> egui::IconData {
     let size = 256;
     egui::IconData {
-        rgba: app_icon_rgba(size),
+        rgba: app_icon_rgba(size, style),
         width: size,
         height: size,
     }
 }
 
 /// Write the PNG files of a macOS `.iconset` folder (for `iconutil`).
-pub fn export_iconset(dir: &std::path::Path) -> std::io::Result<()> {
+pub fn export_iconset(dir: &std::path::Path, style: IconStyle) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     for base in [16u32, 32, 128, 256, 512] {
         for scale in [1u32, 2] {
@@ -231,7 +260,7 @@ pub fn export_iconset(dir: &std::path::Path) -> std::io::Result<()> {
             } else {
                 format!("icon_{base}x{base}@2x.png")
             };
-            super::png::write_rgba(&dir.join(name), px, px, &app_icon_rgba(px))?;
+            super::png::write_rgba(&dir.join(name), px, px, &app_icon_rgba(px, style))?;
         }
     }
     Ok(())
@@ -241,9 +270,11 @@ pub fn export_iconset(dir: &std::path::Path) -> std::io::Result<()> {
 mod tests {
     #[test]
     fn icon_has_transparent_corners_and_opaque_center() {
-        let px = super::app_icon_rgba(64);
-        assert_eq!(px[3], 0, "corner is transparent");
-        let c = ((32 * 64 + 32) * 4 + 3) as usize;
-        assert_eq!(px[c], 255, "centre is opaque");
+        for style in [super::IconStyle::Light, super::IconStyle::Dark] {
+            let px = super::app_icon_rgba(64, style);
+            assert_eq!(px[3], 0, "corner is transparent");
+            let c = ((32 * 64 + 32) * 4 + 3) as usize;
+            assert_eq!(px[c], 255, "centre is opaque");
+        }
     }
 }

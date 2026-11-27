@@ -14,7 +14,8 @@
 make check          # cargo fmt --check, clippy -D warnings, tests: before every commit
 make test
 make fmt
-make run DIR=…      # start the application, optionally on a folder
+make run DIR=…      # build, replace the installed Relief (one Dock / launcher icon), start it here
+make install        # optimized build in place of the installed Relief
 make app-macos      # dist/Relief.app
 make clean          # removes target/ and dist/
 ```

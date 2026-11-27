@@ -88,7 +88,10 @@ impl ReliefApp {
                         ui,
                         "Rechercher les mises à jour au lancement",
                         "Relief demande à GitHub s'il existe une version plus récente. Rien d'autre n'est envoyé.",
-                        |ui| widgets::switch(ui, &mut self.prefs.check_updates).changed(),
+                        |ui| {
+                            let label = "Rechercher les mises à jour au lancement";
+                            widgets::switch(ui, &mut self.prefs.check_updates, label).changed()
+                        },
                     );
                     changed |= flipped;
                     ui.add_space(6.0);
@@ -123,7 +126,10 @@ impl ReliefApp {
                         ui,
                         "Ignorer les fichiers cachés",
                         "Les fichiers et dossiers dont le nom commence par un point.",
-                        |ui| widgets::switch(ui, &mut self.opts.skip_hidden).changed(),
+                        |ui| {
+                            let label = "Ignorer les fichiers cachés";
+                            widgets::switch(ui, &mut self.opts.skip_hidden, label).changed()
+                        },
                     );
                     if cfg!(unix) {
                         ui.add_space(6.0);
@@ -133,7 +139,10 @@ impl ReliefApp {
                             ui,
                             "Rester sur le même volume",
                             "Ne pas descendre dans les disques et partages montés à l'intérieur du dossier analysé.",
-                            |ui| widgets::switch(ui, &mut self.opts.same_filesystem).changed(),
+                            |ui| {
+                                let label = "Rester sur le même volume";
+                                widgets::switch(ui, &mut self.opts.same_filesystem, label).changed()
+                            },
                         );
                     }
                 });
@@ -156,7 +165,7 @@ impl ReliefApp {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
-                widgets::app_mark(ui.painter(), r, &self.logo);
+                widgets::app_mark(ui.painter(), r, self.logo(ui.ctx(), false));
                 ui.add_space(12.0);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;

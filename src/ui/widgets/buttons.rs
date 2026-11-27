@@ -71,8 +71,8 @@ pub fn secondary_button(ui: &mut Ui, glyph: &str, label: &str) -> Response {
     )
 }
 
-/// On/off switch. Returns the response, `clicked` when it flipped `on`.
-pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
+/// On/off switch named `label` for accessibility. Returns the response, `clicked` when it flipped `on`.
+pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let p = palette(ui.ctx());
     let size = vec2(38.0, 22.0);
     let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
@@ -88,7 +88,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
     ui.painter()
         .circle_filled(egui::pos2(x, rect.center().y), 8.0, Color32::WHITE);
     let state = *on;
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, state, ""));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, state, label));
     resp
 }
 

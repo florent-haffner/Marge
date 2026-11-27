@@ -22,7 +22,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help build release run run-release check lint fmt fmt-check test clean dist \
+.PHONY: help build release run run-release install check lint fmt fmt-check test clean dist \
         universal-macos app-macos dmg notarize appimage icons
 
 # macOS : UNIVERSAL=1 produit un binaire Apple Silicon + Intel (lipo).
@@ -56,11 +56,36 @@ build: ## Compile en mode debug
 release: ## Compile en mode optimisé (TARGET=triplet pour une autre cible)
 	$(CARGO) build --release $(if $(TARGET),--target $(TARGET))
 
-run: ## Lance l'application (DIR=dossier pour analyser directement)
+# macOS et Linux : la version compilée prend la place de l'application installée (même dossier, même
+# identifiant), l'ancienne est quittée d'abord ; le Dock ou le lanceur garde une seule icône, à sa place.
+UNAME := $(shell uname)
+ifeq ($(UNAME),Darwin)
+run: build ## Remplace l'app installée par cette version (une seule icône) et la lance ici (DIR=dossier)
+	@$(call bundle,target/debug/$(APP),target/debug/Relief.app)
+	@scripts/install_app.sh target/debug/Relief.app --foreground $(DIR)
+
+run-release: release ## Pareil, en version optimisée
+	@$(call bundle,target/release/$(APP),target/release/Relief.app)
+	@scripts/install_app.sh target/release/Relief.app --foreground $(DIR)
+
+install: app-macos ## Installe la version optimisée à la place de l'app installée, puis l'ouvre
+	@scripts/install_app.sh $(DIST)/Relief.app
+else ifeq ($(OS),Windows_NT)
+run:
 	$(CARGO) run -- $(DIR)
 
-run-release: release ## Lance la version optimisée
+run-release: release
 	./target/release/$(APP)$(EXE) $(DIR)
+else
+run: build
+	@scripts/install_app.sh target/debug/$(APP) --foreground $(DIR)
+
+run-release: release
+	@scripts/install_app.sh target/release/$(APP) --foreground $(DIR)
+
+install: release
+	@scripts/install_app.sh target/release/$(APP)
+endif
 
 check: fmt-check lint test ## Formatage, clippy et tests (à lancer avant chaque commit)
 
@@ -95,17 +120,20 @@ universal-macos: ## Binaire macOS universel (Apple Silicon + Intel)
 	lipo -create -output $(MAC_BIN) $(foreach t,$(MACOS_TARGETS),target/$(t)/release/$(APP))
 	@lipo -info $(MAC_BIN)
 
+# Paquet .app : $(1) binaire, $(2) dossier du paquet. Icône claire et sombre (scripts/make_app_icon.py).
 # Sans identité (SIGN_IDENTITY=-), signature ad hoc : le paquet reste cohérent pour Gatekeeper sur Apple Silicon.
+define bundle
+	rm -rf $(2) && mkdir -p $(2)/Contents/MacOS $(2)/Contents/Resources && \
+	cp $(1) $(2)/Contents/MacOS/$(APP) && \
+	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(2)/Contents/Info.plist && \
+	python3 scripts/make_app_icon.py $(1) $(2)/Contents/Resources && \
+	codesign --force --sign "$(SIGN_IDENTITY)" $(SIGN_FLAGS) $(2)
+endef
+
 app-macos: $(MAC_DEP) ## Paquet dist/Relief.app (UNIVERSAL=1 pour Apple Silicon + Intel)
-	@rm -rf $(DIST)/Relief.app && mkdir -p $(DIST)/Relief.app/Contents/MacOS
-	@mkdir -p $(DIST)/Relief.app/Contents/Resources
-	cp $(MAC_BIN) $(DIST)/Relief.app/Contents/MacOS/$(APP)
-	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(DIST)/Relief.app/Contents/Info.plist
-	@rm -rf $(DIST)/Relief.iconset && $(MAC_BIN) --export-iconset $(DIST)/Relief.iconset
-	iconutil -c icns -o $(DIST)/Relief.app/Contents/Resources/Relief.icns $(DIST)/Relief.iconset
-	@rm -rf $(DIST)/Relief.iconset
-	codesign --force --sign "$(SIGN_IDENTITY)" $(SIGN_FLAGS) $(DIST)/Relief.app
-	@echo "→ $(DIST)/Relief.app (glisse-le dans /Applications)"
+	@mkdir -p $(DIST)
+	$(call bundle,$(MAC_BIN),$(DIST)/Relief.app)
+	@echo "→ $(DIST)/Relief.app (make install le met à la place de /Applications/Relief.app)"
 
 dmg: app-macos ## Image disque dist/Relief-<version>-macos-<arch>.dmg
 	@rm -rf $(DIST)/dmg $(DMG) && mkdir -p $(DIST)/dmg

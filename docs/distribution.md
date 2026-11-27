@@ -28,9 +28,13 @@ every push to `master` and every pull request.
 | Linux      | `make dist`           | `Relief-<version>-<triplet>.tar.gz`             | bare binary                           |
 | Windows    | (workflow)            | `Relief-<version>-windows-x86_64.zip`           | icon embedded by `build.rs`           |
 
-The application icon is drawn in code (`src/ui/icons.rs`), with a simpler drawing for small sizes. The Windows
-(`packaging/windows/Relief.ico`) and Linux (`packaging/linux/relief.png`) icons are derived from it:
-`make icons` regenerates them, and `make app-macos` builds `Relief.icns` from it.
+The application icon is drawn in code (`src/ui/icons.rs`), with a simpler drawing for small sizes, in two
+styles matching the interface: cream contour lines on a bordeaux squircle (light), rosé lines on a warm
+near-black one (dark). The Windows (`packaging/windows/Relief.ico`) and Linux (`packaging/linux/relief.png`)
+icons are the light style: `make icons` regenerates them. `make app-macos` runs `scripts/make_app_icon.py`:
+with Xcode's `actool`, an asset catalog (`Assets.car`) holds both styles so the Dock follows the system
+appearance; without it, `Relief.icns` holds the light one. Inside the window, the mark and the window icon
+follow the theme.
 
 ## macOS signing
 
