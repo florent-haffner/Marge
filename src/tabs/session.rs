@@ -102,7 +102,7 @@ pub fn read(b: Browser, home: &Path) -> Result<Vec<Tab>> {
         return Err(Error::Browser(if cfg!(target_os = "macos") {
             format!(
                 "macOS refuse l'accès au dossier de {} : Réglages Système › Confidentialité et \
-                 sécurité › Accès complet au disque, puis coche Relief",
+                 sécurité › Accès complet au disque, puis cochez Relief",
                 b.label()
             )
         } else {
@@ -164,7 +164,8 @@ fn firefox(roots: &[PathBuf]) -> Result<Vec<Tab>> {
         .map(|e| e.path().join("sessionstore-backups/recovery.jsonlz4"));
     let Some(file) = newest(files) else {
         return Err(Error::Browser(
-            "Firefox n'a pas encore enregistré sa session : réessaie dans quelques secondes".into(),
+            "Firefox n'a pas encore enregistré sa session : réessayez dans quelques secondes"
+                .into(),
         ));
     };
     let data = std::fs::read(&file).map_err(|e| Error::io(&file, e))?;

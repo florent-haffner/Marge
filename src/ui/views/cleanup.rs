@@ -123,7 +123,7 @@ fn autoclean_card(
         let intro = if status.enabled {
             "Relief vide en arrière-plan ces caches, qui se reconstruisent seuls :"
         } else {
-            "Si tu l'actives, Relief videra en arrière-plan ces caches, qui se reconstruisent seuls :"
+            "Si vous l'activez, Relief videra en arrière-plan ces caches, qui se reconstruisent seuls :"
         };
         ui.label(text(intro, 13.0, Weight::Regular));
         ui.add_space(2.0);
@@ -140,7 +140,7 @@ fn autoclean_card(
             ui.label(text(ph::SHIELD_CHECK, 14.0, Weight::Regular).color(p.good));
             caption(
                 ui,
-                "Jamais touchés : la corbeille, les navigateurs, tes documents, photos et réglages. Tu peux l'arrêter ici à tout moment.",
+                "Jamais touchés : la corbeille, les navigateurs, vos documents, photos et réglages. Vous pouvez l'arrêter ici à tout moment.",
             );
         });
         if status.enabled {
@@ -236,7 +236,7 @@ fn target_buttons(ui: &mut Ui, t: &Target, busy: bool) -> bool {
     ui.horizontal(|ui| {
         if t.blocked && cfg!(target_os = "macos") {
             let allow = secondary_button(ui, ph::LOCK, "Autoriser l'accès…").on_hover_text(
-                "Réglages Système › Confidentialité › Accès complet au disque : ajoute Relief, puis actualise.",
+                "Réglages Système › Confidentialité › Accès complet au disque : ajoutez Relief, puis actualisez.",
             );
             if allow.clicked() {
                 fs::open(std::path::Path::new(FULL_DISK_ACCESS));

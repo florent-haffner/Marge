@@ -46,7 +46,7 @@ impl Kind {
             Kind::History => {
                 "Pages visitées, suggestions de la barre d'adresse et sites les plus visités."
             }
-            Kind::Cookies => "Te déconnecte de tous les sites et oublie leurs préférences.",
+            Kind::Cookies => "Vous déconnecte de tous les sites et oublie leurs préférences.",
             Kind::Sessions => "Le navigateur ne rouvrira pas les onglets de la dernière fois.",
         }
     }

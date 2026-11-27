@@ -51,7 +51,7 @@ impl ReliefApp {
             out.push(Advice {
                 glyph: ph::WARNING,
                 title: format!("Disque rempli à {:.0} %", s.used_ratio() * 100.0),
-                body: "En dessous de 15 % libres, le système ralentit. Analyse ton dossier personnel pour trouver les gros fichiers oubliés.".into(),
+                body: "En dessous de 15 % libres, le système ralentit. Analysez votre dossier personnel pour trouver les gros fichiers oubliés.".into(),
                 button: "Analyser",
                 action: AdviceAction::AnalyseHome,
             });
@@ -78,7 +78,7 @@ impl ReliefApp {
             out.push(Advice {
                 glyph: ph::CALENDAR_CHECK,
                 title: "Les caches reviennent toujours".into(),
-                body: "Active le nettoyage automatique : chaque semaine, Relief vide les caches de développement, sans toucher à tes fichiers.".into(),
+                body: "Activez le nettoyage automatique : chaque semaine, Relief vide les caches de développement, sans toucher à vos fichiers.".into(),
                 button: "Activer",
                 action: AdviceAction::EnableAutoclean,
             });
@@ -372,7 +372,7 @@ fn advice_card(ui: &mut Ui, advice: &[Advice]) -> Option<AdviceAction> {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.label(text("Tout est en ordre", 14.0, Weight::Semibold));
-                    caption(ui, "Rien à faire pour l'instant : Relief te le dira ici.");
+                    caption(ui, "Rien à faire pour l'instant : Relief vous le dira ici.");
                 });
             });
             return;

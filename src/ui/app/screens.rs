@@ -25,7 +25,7 @@ impl ReliefApp {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.add_space((ui.available_height() * 0.06).max(12.0));
-                ui.label(text("Que veux-tu analyser ?", 30.0, Weight::Bold).color(p.text));
+                ui.label(text("Que voulez-vous analyser ?", 30.0, Weight::Bold).color(p.text));
                 ui.label(
                     text(
                         "Relief dresse la carte de l'emplacement choisi : ce qui prend de la place, les fichiers oubliés, et ce qui peut partir.",

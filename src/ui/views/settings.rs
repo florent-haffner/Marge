@@ -110,7 +110,7 @@ impl ReliefApp {
                     let (label, hint) = match (&release, &job) {
                         (Some(r), Some(UpdateJob::Ready(_))) => (
                             format!("Relief {} est installé", r.version),
-                            "Redémarre Relief pour l'utiliser.".to_owned(),
+                            "Redémarrez Relief pour l'utiliser.".to_owned(),
                         ),
                         (Some(r), _) => (
                             format!("Relief {} est disponible", r.version),
@@ -120,7 +120,7 @@ impl ReliefApp {
                             "Version de développement".to_owned(),
                             match &self.published {
                                 Some(p) => format!(
-                                    "{} · compilée sur cette machine. Relief {} est publiée : récupère-la avec git pull puis make run.",
+                                    "{} · compilée sur cette machine. Relief {} est publiée : récupérez-la avec git pull puis make run.",
                                     crate::update::build_label(),
                                     p.version
                                 ),

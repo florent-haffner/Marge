@@ -119,7 +119,7 @@ impl ReliefApp {
                     card(ui).show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
                         ui.add_space(ui.available_height() * 0.25);
-                        empty_state(ui, ph::CURSOR_CLICK, "Choisis une application", "Relief montre ce qu'elle occupe et les données qu'elle a laissées dans ton dossier personnel.");
+                        empty_state(ui, ph::CURSOR_CLICK, "Choisissez une application", "Relief montre ce qu'elle occupe et les données qu'elle a laissées dans votre dossier personnel.");
                     });
                 }
             }
@@ -339,13 +339,13 @@ fn leftovers_section(
     if leftovers.is_empty() {
         caption(
             ui,
-            "Aucune donnée trouvée dans ton dossier personnel pour cette application.",
+            "Aucune donnée trouvée dans votre dossier personnel pour cette application.",
         );
         return;
     }
     caption(
         ui,
-        "Retrouvées par l'identifiant exact de l'application. Décoche ce que tu veux garder.",
+        "Retrouvées par l'identifiant exact de l'application. Décochez ce que vous voulez garder.",
     );
     ui.add_space(4.0);
     egui::Frame::new()

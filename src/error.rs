@@ -53,7 +53,7 @@ pub enum Error {
     Browser(String),
 
     /// A browser is open while its data was to be cleared.
-    #[error("{browser} est ouvert : ferme-le d'abord")]
+    #[error("{browser} est ouvert : fermez-le d'abord")]
     BrowserOpen { browser: &'static str },
 
     /// A new version could not be downloaded, verified or put in place.
