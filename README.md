@@ -192,7 +192,9 @@ make icons                   # regenerate the Windows and Linux icons from the d
 
 `make run` and `make install` keep a single application: the running Relief is asked to quit, then the new
 build replaces the content of `/Applications/Relief.app` (macOS) or `~/.local/bin/Relief` with its
-`relief.desktop` (Linux), so the Dock or launcher keeps one icon, where it was. On macOS each build is signed
+`relief.desktop` (Linux), so the Dock or launcher keeps one icon, where it was. Every other copy then goes:
+on macOS the build's bundle, copies in `dist/`, `target/` or the trash are deleted, and the system forgets the
+ones that no longer exist (old disk images, the former Strata); a copy you put elsewhere is only reported. On macOS each build is signed
 ad hoc, so permissions such as Full Disk Access may have to be granted again after an update.
 
 The Makefile finds `cargo` even when rustup (installed by Homebrew) is not on the shell's PATH.

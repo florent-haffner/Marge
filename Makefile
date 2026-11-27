@@ -143,6 +143,8 @@ dmg: app-macos ## Image disque dist/Relief-<version>-macos-<arch>.dmg
 	@rm -rf $(DIST)/dmg
 	@if [ "$(SIGN_IDENTITY)" != "-" ]; then codesign --force --sign "$(SIGN_IDENTITY)" --timestamp $(DMG); fi
 	cd $(DIST) && shasum -a 256 $(notdir $(DMG)) > $(notdir $(DMG)).sha256
+	@# The bundle now lives in the disk image: no second Relief left around.
+	@rm -rf $(DIST)/Relief.app
 	@echo "→ $(DMG)"
 
 # Clé API App Store Connect : NOTARY_KEY (fichier .p8), NOTARY_KEY_ID, NOTARY_ISSUER.

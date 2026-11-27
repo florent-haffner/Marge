@@ -13,9 +13,19 @@
 #
 # --foreground runs the installed copy in this terminal (logs visible);
 # otherwise it is opened like any application.
+#
+# Then every other copy goes, so that only the installed one can be opened:
+# macOS: the build's own bundle, copies left in this repository (dist/, target/)
+#   or in the trash are deleted; every Launch Services record of Relief (or of
+#   Strata, its former name) pointing elsewhere is forgotten when the bundle no
+#   longer exists, and only reported when it does (a copy you put there).
+# Linux: the former Strata entry and binary in ~/.local are removed.
 set -eu
 
-src=$1
+repo=$(cd "$(dirname "$0")/.." && pwd)
+
+# Absolute, to recognise it among the copies.
+src=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 shift
 foreground=0
 if [ "${1-}" = "--foreground" ]; then
@@ -43,6 +53,42 @@ quit_running() {
   fi
 }
 
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+# Bundles Launch Services knows under Relief's identifiers, current or former.
+known_bundles() {
+  "$LSREGISTER" -dump 2>/dev/null | awk '
+    /^path:/ { sub(/^path: +/, ""); sub(/ \(0x[0-9a-f]+\)$/, ""); path = $0 }
+    /^identifier: +io\.github\.florent-haffner\.(relief|strata)$/ { print path }
+  ' | sort -u
+}
+
+# Keep `dest` only: delete our own leftovers, forget vanished ones.
+forget_others() {
+  dest=$1
+  known_bundles | while IFS= read -r app; do
+    [ "$app" = "$dest" ] && continue
+    case $app in
+      "$repo"/dist/*.app | "$repo"/target/*.app | "$HOME"/.Trash/*.app)
+        rm -rf "$app"
+        "$LSREGISTER" -u "$app" 2>/dev/null || true
+        echo "  supprimé : $app"
+        ;;
+      *)
+        if [ -e "$app" ]; then
+          echo "  autre copie laissée en place : $app"
+        else
+          # A disk image opened several times is recorded once per mount.
+          for _ in 1 2 3; do "$LSREGISTER" -u "$app" 2>/dev/null || true; done
+          echo "  oublié : $app"
+        fi
+        ;;
+    esac
+  done
+  "$LSREGISTER" -gc 2>/dev/null || true
+  "$LSREGISTER" -f "$dest" 2>/dev/null || true
+}
+
 if [ "$(uname)" = Darwin ]; then
   dest=${RELIEF_APP:-/Applications/Relief.app}
   quit_running
@@ -52,6 +98,11 @@ if [ "$(uname)" = Darwin ]; then
   # Tell Launch Services the icon may have changed.
   touch "$dest"
   echo "→ $dest"
+  # The build's bundle has done its job.
+  case $src in
+    "$repo"/*) rm -rf "$src" ;;
+  esac
+  forget_others "$dest"
   if [ $foreground -eq 1 ]; then
     exec "$dest/Contents/MacOS/Relief" "$@"
   else
@@ -61,6 +112,9 @@ else
   bin_dir=$HOME/.local/bin
   share=${XDG_DATA_HOME:-$HOME/.local/share}
   quit_running
+  # Leftovers of the former name.
+  rm -f "$bin_dir/Strata" "$share/applications/strata.desktop" \
+    "$share/icons/hicolor/256x256/apps/strata.png"
   mkdir -p "$bin_dir" "$share/applications" "$share/icons/hicolor/256x256/apps"
   install -m 755 "$src" "$bin_dir/Relief"
   sed "s|^Exec=Relief|Exec=$bin_dir/Relief|" packaging/linux/relief.desktop \

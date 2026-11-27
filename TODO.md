@@ -203,6 +203,8 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
       le Dock suit l'apparence du système (`Assets.car`), la fenêtre suit le thème.
 - [x] `make run` / `make install` : la nouvelle version quitte l'ancienne et prend sa place
       (`/Applications/Relief.app`, `~/.local` sous Linux), une seule icône dans le Dock ou le lanceur.
+      Les autres copies sont supprimées (`dist/`, `target/`, corbeille) ou oubliées par le système
+      (anciennes images disque, ancien nom Strata).
 - [ ] Signature stable en développement (certificat local) pour garder l'accès complet au disque d'une
       version à l'autre : la signature ad hoc change à chaque compilation.
 - [ ] Revue de design complète : grille d'espacement 4/8 px, contrastes AA vérifiés en clair et en sombre,
