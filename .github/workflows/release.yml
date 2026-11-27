@@ -210,7 +210,7 @@ jobs:
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
           $name = "Relief-$version-windows-x86_64"
           New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
-          Copy-Item target/release/Relief.exe, README.md, LICENSE-MIT, LICENSE-APACHE "dist/$name/"
+          Copy-Item target/release/Relief.exe, README.md, LICENSE-MIT, LICENSE-APACHE, THIRD_PARTY_LICENSES.html "dist/$name/"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -Force
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"

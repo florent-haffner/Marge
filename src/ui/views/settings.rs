@@ -300,6 +300,15 @@ impl ReliefApp {
                 if secondary_button(ui, ph::BUG, tr("Signaler un bug…")).clicked() {
                     let _ = open::that(crate::crash::bug_issue());
                 }
+                if secondary_button(ui, ph::SCROLL, tr("Licences des composants"))
+                    .on_hover_text(tr("Les licences des logiciels libres sur lesquels Relief est construit."))
+                    .clicked()
+                {
+                    match crate::notices::write() {
+                        Ok(path) => crate::fs::open(&path),
+                        Err(e) => eprintln!("licences impossibles à écrire : {e}"),
+                    }
+                }
             });
             ui.add_space(14.0);
             ui.separator();

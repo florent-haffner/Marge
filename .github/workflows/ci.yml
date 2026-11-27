@@ -49,6 +49,19 @@ jobs:
       - name: Tests
         run: cargo test
 
+      # Les avis de licence joints aux paquets doivent suivre Cargo.lock (make licenses).
+      - name: Avis de licence à jour
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - name: Comparer THIRD_PARTY_LICENSES.html
+        if: runner.os == 'Linux'
+        run: |
+          cargo about generate --fail about.hbs -o "$RUNNER_TEMP/licences.html"
+          diff -q "$RUNNER_TEMP/licences.html" THIRD_PARTY_LICENSES.html \
+            || { echo "::error::THIRD_PARTY_LICENSES.html n'est plus à jour : lancez make licenses"; exit 1; }
+
       # L'installateur Windows est compilé ici aussi, pour être vérifié avant de poser un tag.
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'

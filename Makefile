@@ -22,7 +22,7 @@ else
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help build release run run-release install check lint fmt fmt-check test clean dist \
+.PHONY: help build release run run-release install licenses check lint fmt fmt-check test clean dist \
         universal-macos app-macos dmg notarize appimage icons
 
 # macOS : UNIVERSAL=1 produit un binaire Apple Silicon + Intel (lipo).
@@ -109,7 +109,7 @@ dist: release ## Binaire optimisé dans dist/ (archive .tar.gz ou .zip)
 	@mkdir -p $(DIST)
 	@BIN=target/$(if $(TARGET),$(TARGET)/)release/$(APP)$(EXE); \
 	NAME=$(APP)-$(VERSION)-$(if $(TARGET),$(TARGET),$$(rustc -vV | sed -n 's/host: //p')); \
-	mkdir -p $(DIST)/$$NAME && cp $$BIN README.md LICENSE-MIT LICENSE-APACHE $(DIST)/$$NAME/ && \
+	mkdir -p $(DIST)/$$NAME && cp $$BIN README.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY_LICENSES.html $(DIST)/$$NAME/ && \
 	if [ "$(EXE)" = ".exe" ]; then (cd $(DIST) && zip -qr $$NAME.zip $$NAME); \
 	else tar -C $(DIST) -czf $(DIST)/$$NAME.tar.gz $$NAME; fi && \
 	echo "→ $(DIST)/$$NAME"
@@ -125,6 +125,7 @@ universal-macos: ## Binaire macOS universel (Apple Silicon + Intel)
 define bundle
 	rm -rf $(2) && mkdir -p $(2)/Contents/MacOS $(2)/Contents/Resources && \
 	cp $(1) $(2)/Contents/MacOS/$(APP) && \
+	cp THIRD_PARTY_LICENSES.html $(2)/Contents/Resources/ && \
 	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(2)/Contents/Info.plist && \
 	python3 scripts/make_app_icon.py $(1) $(2)/Contents/Resources && \
 	codesign --force --sign "$(SIGN_IDENTITY)" $(SIGN_FLAGS) $(2)
@@ -162,12 +163,17 @@ APPIMAGE := $(DIST)/Relief-$(VERSION)-linux-$(shell uname -m).AppImage
 appimage: release ## Linux : dist/Relief-<version>-linux-<arch>.AppImage (appimagetool requis)
 	@rm -rf $(DIST)/AppDir && mkdir -p $(DIST)/AppDir/usr/bin
 	cp target/$(if $(TARGET),$(TARGET)/)release/$(APP) $(DIST)/AppDir/usr/bin/
-	cp packaging/linux/relief.desktop packaging/linux/relief.png $(DIST)/AppDir/
+	cp packaging/linux/relief.desktop packaging/linux/relief.png THIRD_PARTY_LICENSES.html $(DIST)/AppDir/
 	ln -s usr/bin/$(APP) $(DIST)/AppDir/AppRun
 	ARCH=$(shell uname -m) appimagetool $(DIST)/AppDir $(APPIMAGE)
 	@rm -rf $(DIST)/AppDir
 	cd $(DIST) && sha256sum $(notdir $(APPIMAGE)) > $(notdir $(APPIMAGE)).sha256
 	@echo "→ $(APPIMAGE)"
+
+# Avis de licence des dépendances (cargo install cargo-about --features cli) : à régénérer quand Cargo.lock change ;
+# la CI vérifie qu'il est à jour. Joint à tous les paquets et embarqué dans l'exécutable (« À propos »).
+licenses: ## Régénère THIRD_PARTY_LICENSES.html (cargo about)
+	$(CARGO) about generate --fail about.hbs -o THIRD_PARTY_LICENSES.html
 
 icons: build ## Régénère l'icône Windows (.ico) et l'icône Linux depuis l'icône dessinée
 	@rm -rf $(DIST)/icons && ./target/debug/$(APP)$(EXE) --export-iconset $(DIST)/icons

@@ -7,8 +7,8 @@ mod ui;
 // The core lives in the `relief` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
 use relief::{
-    apps, autoclean, cleanup, crash, fs, i18n, model, places, prefs, privacy, safety, scan,
-    selfupdate, stats, suggest, tabs, transcode, update, util, volume,
+    apps, autoclean, cleanup, crash, fs, i18n, model, notices, places, prefs, privacy, safety,
+    scan, selfupdate, stats, suggest, tabs, transcode, update, util, volume,
 };
 
 use std::path::PathBuf;

@@ -55,7 +55,7 @@ fn flatpak_apps() -> Vec<App> {
                 removal: Removal::Command {
                     program: "flatpak".into(),
                     args: vec!["uninstall".into(), "-y".into(), scope.into(), id.into()],
-                    display: trf("flatpak uninstall {} {}", &[&scope, &id]),
+                    display: format!("flatpak uninstall {scope} {id}"),
                 },
             })
         })
@@ -88,7 +88,7 @@ fn snap_apps() -> Vec<App> {
                 removal: Removal::Command {
                     program: "pkexec".into(),
                     args: vec!["snap".into(), "remove".into(), name.into()],
-                    display: trf("snap remove {}", &[&name]),
+                    display: format!("snap remove {name}"),
                 },
             })
         })
