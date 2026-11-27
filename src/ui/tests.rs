@@ -165,6 +165,43 @@ fn trash_asks_for_confirmation_and_cancel_keeps_the_file() {
     assert!(film.exists(), "cancel never deletes");
 }
 
+/// A file changed after the scan is never trashed, even once confirmed:
+/// what the user saw (a duplicate, an old file) may no longer be true.
+#[test]
+fn a_file_modified_since_the_scan_stays_in_place() {
+    let dir = sample_folder();
+    let film = dir.path().join("film.mkv");
+    let mut h = start(dir.path(), View::Files);
+    wait_for_analysis(&mut h);
+    let id = h
+        .state()
+        .tree
+        .as_ref()
+        .and_then(|t| t.find(&relief::util::canonical(&film).expect("path")))
+        .expect("film in tree");
+
+    // Modified after the scan (another time than the scanned one).
+    let later = std::time::SystemTime::now() + Duration::from_secs(3600);
+    std::fs::File::options()
+        .write(true)
+        .open(&film)
+        .and_then(|f| f.set_times(std::fs::FileTimes::new().set_modified(later)))
+        .expect("touch");
+
+    h.state_mut().ask_trash(vec![id], "« film.mkv »");
+    h.run_steps(3);
+    h.get_by_label("Mettre à la corbeille").click();
+    h.run_steps(3);
+    assert!(film.exists(), "changed file left in place");
+    let toast = h
+        .state()
+        .toast
+        .as_ref()
+        .map(|t| t.0.clone())
+        .unwrap_or_default();
+    assert!(toast.contains("modifié depuis l'analyse"), "{toast}");
+}
+
 #[test]
 fn unreadable_target_shows_the_error_on_the_location_chooser() {
     let dir = sample_folder();

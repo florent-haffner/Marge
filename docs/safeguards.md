@@ -3,6 +3,13 @@
 Relief deletes files: it must be impossible to make it break the system or lose application data, whatever the
 button clicked.
 
+## Provided as is
+
+Relief is free software under the MIT and Apache-2.0 licences, provided « as is », without warranty. Its
+safeguards are there so that a click never costs data: the trash rather than deletion (except for caches and the
+trash itself, said beforehand), a confirmation for everything, a whitelist of caches that may be emptied, video
+originals kept 30 days, duplicates verified byte for byte, and files modified since the scan left in place.
+
 ## What is never touched
 
 - **System files**, on every platform: `/System`, `/Library`, `/Applications`, `/usr`, `/etc`, `/var`, `/opt`,

@@ -21,7 +21,7 @@
 | Suggestion                         | Criterion                                                                          |
 |------------------------------------|------------------------------------------------------------------------------------|
 | Videos to re-encode (H.265/HEVC)   | ≥ 200 MB; codec and bits per pixel read by `ffprobe` when installed, estimated from the extension otherwise |
-| Duplicates                         | ≥ 1 MB, same size and same fingerprint of the start, middle and end of the file    |
+| Duplicates                         | ≥ 1 MB, same size, same samples (start, middle, end), then same SHA-256 of the whole content |
 | Forgotten large files              | > 100 MB, neither modified nor opened for 2 years                                  |
 | Outliers                           | > 3 standard deviations in log size within their category, unused for 6 months     |
 | Caches and build artifacts         | `node_modules`, `target/`, `.venv`, `__pycache__`, DerivedData… next to a project  |
@@ -73,5 +73,7 @@ this computer, even when they sit on a NAS:
 The computer stays awake while encoding (`caffeinate` on a Mac). The queue is saved after each video: stopped,
 or interrupted by closing Relief, it is offered again at the next launch.
 
-Duplicates are detected by partial fingerprint, fast but not infallible: a full fingerprint (BLAKE3) before
-deletion is planned in the TODO.
+Duplicates are confirmed on their whole content: same size and same three 64 KiB samples only pick the
+candidates, then each candidate is read in full and its SHA-256 compared. Two VM images or video projects of the
+same size that differ elsewhere are never proposed. A file modified while being read is left out, and a file
+modified after the scan is refused at deletion time (« modifié depuis l'analyse »).

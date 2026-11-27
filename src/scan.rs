@@ -101,7 +101,7 @@ struct Ctx<'a> {
     root_dev: Option<u64>,
 }
 
-fn unix_secs(t: std::io::Result<SystemTime>) -> i64 {
+pub fn unix_secs(t: std::io::Result<SystemTime>) -> i64 {
     t.ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs() as i64)

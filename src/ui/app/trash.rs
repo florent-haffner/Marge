@@ -30,6 +30,14 @@ impl PendingTrash {
     }
 }
 
+/// Same modification time as at the scan (files only: a folder's time moves
+/// whenever something inside changes).
+fn unchanged_since_scan(path: &std::path::Path, node: &crate::model::Node) -> bool {
+    node.is_dir
+        || std::fs::symlink_metadata(path)
+            .is_ok_and(|md| crate::scan::unix_secs(md.modified()) == node.mtime)
+}
+
 impl ReliefApp {
     pub fn ask_trash(&mut self, nodes: Vec<NodeId>, label: impl Into<String>) {
         let Some(tree) = self.tree.clone() else {
@@ -71,9 +79,27 @@ impl ReliefApp {
             .filter(|&&id| tree.node(id).alive)
             .map(|&id| (tree.path(id), id))
             .collect();
-        let outcome = fs::trash_all(by_path.keys().map(PathBuf::as_path), |p| {
+        // A file modified since the scan is left alone: what the user saw
+        // (a duplicate, an old file) may no longer be true.
+        let (current, changed): (Vec<&PathBuf>, Vec<&PathBuf>) = by_path
+            .iter()
+            .map(|(p, &id)| (p, unchanged_since_scan(p, tree.node(id))))
+            .fold((Vec::new(), Vec::new()), |(mut ok, mut ko), (p, same)| {
+                if same {
+                    ok.push(p)
+                } else {
+                    ko.push(p)
+                }
+                (ok, ko)
+            });
+        let mut outcome = fs::trash_all(current.into_iter().map(PathBuf::as_path), |p| {
             safety::protected(p).is_none()
         });
+        outcome.failed.extend(
+            changed
+                .into_iter()
+                .map(|p| relief::Error::ChangedSinceScan { path: p.clone() }),
+        );
         let done: Vec<NodeId> = outcome
             .removed
             .iter()

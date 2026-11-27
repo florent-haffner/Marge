@@ -12,6 +12,11 @@ pub enum Error {
     #[error("{} : chemin protégé, laissé intact", .path.display())]
     Protected { path: PathBuf },
 
+    /// A file changed after the scan: deleting it would act on a version the
+    /// user never saw (a duplicate may no longer be one).
+    #[error("{} : modifié depuis l'analyse, laissé en place (relancez l'analyse)", .path.display())]
+    ChangedSinceScan { path: PathBuf },
+
     /// The scan target exists but is not a folder.
     #[error("{} n'est pas un dossier", .path.display())]
     NotADirectory { path: PathBuf },
@@ -90,6 +95,7 @@ impl Error {
     pub fn path(&self) -> Option<&Path> {
         match self {
             Error::Protected { path }
+            | Error::ChangedSinceScan { path }
             | Error::NotADirectory { path }
             | Error::Io { path, .. }
             | Error::Trash { path, .. } => Some(path),

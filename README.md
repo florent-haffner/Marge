@@ -44,7 +44,7 @@ The interface is in French for now; this documentation quotes its labels as they
     its original's place under the same name (Plex finds it again), and the original is kept for 30 days in a
     folder Plex ignores; while it runs, the overview shows the time left (and the expected end), the
     throughput in GB of video per hour with its trend, the space saved and the compression achieved;
-  - duplicates (same size + fingerprint of the start, middle and end);
+  - duplicates, identical byte for byte (same size, same samples, then same SHA-256 of the whole content);
   - forgotten large files (> 100 MB, neither modified nor opened for 2 years);
   - outliers (> 3 standard deviations in log size within their category, unused for 6 months);
   - regenerable caches and build artifacts (`node_modules`, `target/`, `.venv`, `__pycache__`, DerivedData…);
