@@ -218,8 +218,8 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
 - [ ] Barre de titre intégrée sous Windows.
 - [ ] Zoom animé de la treemap (agrandissement de la tuile cliquée) et retour arrière animé.
 - [ ] **Prochaine étape — traduction** : toute l'interface (y compris « À propos » et les messages d'erreur
-      du cœur) dans la langue du système, français gardé tel quel ; anglais, allemand, italien, espagnol pour
-      commencer. Détection au lancement, choix manuel dans Réglages (`settings.json`), textes dans des fichiers
+      du cœur) dans la langue du système, français gardé tel quel ; anglais, italien et allemand pour
+      commencer (espagnol plus tard). Détection au lancement, choix manuel dans Réglages (`settings.json`), textes dans des fichiers
       par langue (Fluent ou `rust-i18n`), test qui vérifie qu'aucune clé ne manque. Ensuite, retirer du README
       « The interface is in French for now ».
 - [ ] Traduction selon la langue du système (français par défaut aujourd'hui, anglais en premier), détectée
