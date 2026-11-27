@@ -184,17 +184,32 @@ impl ReliefApp {
         hero_frame(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.set_min_height(232.0);
-            caption(ui, "LIBÉRABLE SANS RISQUE");
-            ui.add_space(4.0);
-            let big = match &banner {
-                Banner::Found { total, .. } => util::size(*total),
-                Banner::Done { freed, .. } => util::size(*freed),
-                Banner::Clean => "0 o".to_owned(),
-                Banner::Searching | Banner::Cleaning => "…".to_owned(),
-            };
-            let sub = wording(&banner).1;
-            ui.label(text(big, 46.0, Weight::Bold).color(p.text));
-            ui.add(egui::Label::new(text(sub, 13.0, Weight::Regular).color(p.muted)).wrap());
+            let (title, sub) = wording(&banner);
+            if banner.is_clean() {
+                // Nothing left to free: a check mark, never a figure that would
+                // read as « still this much to clean ».
+                caption(ui, "ÉTAT DU SYSTÈME");
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.label(text(ph::CHECK_CIRCLE, 72.0, Weight::Regular).color(p.good));
+                    ui.add_space(6.0);
+                    ui.vertical(|ui| {
+                        ui.add_space(12.0);
+                        ui.label(text(title, 30.0, Weight::Bold).color(p.text));
+                        ui.label(text(sub, 13.0, Weight::Regular).color(p.muted));
+                    });
+                });
+            } else {
+                caption(ui, "LIBÉRABLE SANS RISQUE");
+                ui.add_space(4.0);
+                let big = match &banner {
+                    Banner::Found { total, .. } => util::size(*total),
+                    Banner::Done { freed, .. } => util::size(*freed),
+                    Banner::Clean | Banner::Searching | Banner::Cleaning => "…".to_owned(),
+                };
+                ui.label(text(big, 46.0, Weight::Bold).color(p.text));
+                ui.add(egui::Label::new(text(sub, 13.0, Weight::Regular).color(p.muted)).wrap());
+            }
             ui.add_space(8.0);
             if let Banner::Found { groups, .. } = &banner {
                 ui.horizontal_wrapped(|ui| {

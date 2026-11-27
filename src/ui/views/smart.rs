@@ -23,8 +23,9 @@ impl SmartPlan {
     }
 }
 
-/// Below this, there is nothing worth a button.
-const NOTHING: u64 = 1 << 20;
+/// Below this, there is nothing worth a button: caches that rebuild within
+/// seconds of a cleanup must not bring the « Nettoyer » button back.
+const NOTHING: u64 = 100 << 20;
 
 /// What the banner shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -118,8 +119,8 @@ pub(crate) fn wording(banner: &Banner) -> (String, String) {
             "Les fichiers en cours d'utilisation sont laissés en place.".into(),
         ),
         Banner::Done { freed, failed: 0 } => (
-            format!("{} libérés", util::size(*freed)),
-            "Tout est propre. Les caches se reconstruiront au besoin.".into(),
+            "Système impeccable".into(),
+            format!("{} libérés à l'instant.", util::size(*freed)),
         ),
         Banner::Done { freed, failed } => (
             format!("{} libérés", util::size(*freed)),
@@ -135,9 +136,16 @@ pub(crate) fn wording(banner: &Banner) -> (String, String) {
             .into(),
         ),
         Banner::Clean => (
-            "Ton système est propre".into(),
-            "Rien d'important à nettoyer pour l'instant.".into(),
+            "Système impeccable".into(),
+            "Rien à libérer pour l'instant.".into(),
         ),
+    }
+}
+
+impl Banner {
+    /// Nothing left worth cleaning: shown as a check mark, not a figure.
+    pub(crate) fn is_clean(&self) -> bool {
+        matches!(self, Banner::Clean | Banner::Done { failed: 0, .. })
     }
 }
 
@@ -188,5 +196,21 @@ mod tests {
             failed: 2,
         };
         assert!(wording(&done).1.contains("2 fichier(s)"));
+        assert!(!done.is_clean());
+    }
+
+    #[test]
+    fn a_fresh_cleanup_reads_as_clean_not_as_something_left() {
+        let done = Banner::Done {
+            freed: 45 << 20,
+            failed: 0,
+        };
+        assert!(done.is_clean() && Banner::Clean.is_clean());
+        let (title, sub) = wording(&done);
+        assert_eq!(title, "Système impeccable");
+        assert!(sub.contains("libérés à l'instant"), "{sub}");
+        // What regrows right after a cleanup stays below the button.
+        let regrown = [target(Group::Browser, 45 << 20, false)];
+        assert!(proposed(&regrown).iter().map(|t| t.size).sum::<u64>() < NOTHING);
     }
 }

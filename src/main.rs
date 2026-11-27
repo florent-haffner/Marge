@@ -37,6 +37,7 @@ fn main() -> eframe::Result {
     let mut check_update = !update::disabled_by_env();
     let mut ask_clean = false;
     let mut demo_report = false;
+    let mut demo_clean = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -55,6 +56,8 @@ fn main() -> eframe::Result {
             "--ask-clean" => ask_clean = true,
             // Screenshots of the end of a video batch (docs).
             "--demo-batch-report" => demo_report = true,
+            // Screenshots: the overview right after a cleanup (45 MB freed).
+            "--demo-clean" => demo_clean = true,
             // Checks the crash report end to end (docs/development.md).
             "--crash-test" => {
                 crash::note("--crash-test");
@@ -122,6 +125,9 @@ fn main() -> eframe::Result {
                 app.refresh_quarantines();
             }
             app.ask_clean_on_start = ask_clean;
+            if demo_clean {
+                app.smart_done = Some((45 << 20, 0));
+            }
             if demo_report {
                 app.batch_report = Some(ui::demo_batch_report());
             }
