@@ -1,5 +1,6 @@
 //! Applications: list of installed apps and clean uninstall with their data.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -82,8 +83,8 @@ impl ReliefApp {
                 empty_state(
                     ui,
                     ph::APP_WINDOW,
-                    "Aucune application trouvée",
-                    "Les applications du système ne sont pas listées.",
+                    tr("Aucune application trouvée"),
+                    tr("Les applications du système ne sont pas listées."),
                 );
             });
             return;
@@ -119,7 +120,7 @@ impl ReliefApp {
                     card(ui).show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
                         ui.add_space(ui.available_height() * 0.25);
-                        empty_state(ui, ph::CURSOR_CLICK, "Choisissez une application", "Relief montre ce qu'elle occupe et les données qu'elle a laissées dans votre dossier personnel.");
+                        empty_state(ui, ph::CURSOR_CLICK, tr("Choisissez une application"), tr("Relief montre ce qu'elle occupe et les données qu'elle a laissées dans votre dossier personnel."));
                     });
                 }
             }
@@ -141,7 +142,7 @@ impl ReliefApp {
             ui.add_space(14.0);
             app_section(ui, app, &p);
             ui.add_space(14.0);
-            section_title(ui, "Données associées");
+            section_title(ui, tr("Données associées"));
             let Some(leftovers) = &leftovers else {
                 for w in [0.8, 0.6, 0.7] {
                     skeleton(ui, ui.available_width() * w, 12.0);
@@ -169,16 +170,18 @@ impl ReliefApp {
 fn header(ui: &mut Ui) -> bool {
     title_bar(
         ui,
-        "Applications",
-        "Désinstalle proprement une application et les données qu'elle a laissées. Les applications du système ne sont jamais proposées.",
-        |ui| icon_button(ui, ph::ARROWS_CLOCKWISE, "Actualiser").clicked(),
+        tr("Applications"),
+        tr(
+            "Désinstalle proprement une application et les données qu'elle a laissées. Les applications du système ne sont jamais proposées.",
+        ),
+        |ui| icon_button(ui, ph::ARROWS_CLOCKWISE, tr("Actualiser")).clicked(),
     )
 }
 
 fn loading(ui: &mut Ui) {
     card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        caption(ui, "Recherche des applications installées…");
+        caption(ui, tr("Recherche des applications installées…"));
         ui.add_space(6.0);
         for _ in 0..8 {
             ui.horizontal(|ui| {
@@ -205,9 +208,9 @@ fn app_list<'a>(
         ui.set_min_size(ui.available_size());
         ui.add(
             egui::TextEdit::singleline(query)
-                .hint_text(format!(
+                .hint_text(trf(
                     "{}  Rechercher une application",
-                    ph::MAGNIFYING_GLASS
+                    &[&ph::MAGNIFYING_GLASS],
                 ))
                 .desired_width(f32::INFINITY)
                 .margin(Margin::symmetric(8, 6)),
@@ -217,7 +220,7 @@ fn app_list<'a>(
         let total: u64 = shown.iter().map(|a| a.size).sum();
         caption(
             ui,
-            format!("{} applications · {}", shown.len(), util::size(total)),
+            trf("{} applications · {}", &[&shown.len(), &util::size(total)]),
         );
         ui.add_space(2.0);
         egui::ScrollArea::vertical()
@@ -281,7 +284,7 @@ fn identity(ui: &mut Ui, app: &App, p: &Palette) {
             ui.horizontal(|ui| {
                 chip(ui, app.source.label(), p.accent);
                 if !app.version.is_empty() {
-                    caption(ui, format!("version {}", app.version));
+                    caption(ui, trf("version {}", &[&app.version]));
                 }
                 if !app.publisher.is_empty() {
                     caption(ui, format!("· {}", app.publisher));
@@ -294,18 +297,18 @@ fn identity(ui: &mut Ui, app: &App, p: &Palette) {
 
 /// How the app itself goes away, where it is, how big it is.
 fn app_section(ui: &mut Ui, app: &App, p: &Palette) {
-    section_title(ui, "Application");
+    section_title(ui, tr("Application"));
     ui.horizontal(|ui| {
         let what = match &app.removal {
-            Removal::Trash(_) => "Mise à la corbeille",
-            Removal::Command { .. } => "Désinstalleur officiel",
+            Removal::Trash(_) => tr("Mise à la corbeille"),
+            Removal::Command { .. } => tr("Désinstalleur officiel"),
         };
         ui.label(text(what, 13.0, Weight::Regular).color(p.muted));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let size = if app.size > 0 {
                 util::size(app.size)
             } else {
-                "taille inconnue".into()
+                tr("taille inconnue").into()
             };
             ui.label(text(size, 13.0, Weight::Semibold));
         });
@@ -314,18 +317,20 @@ fn app_section(ui: &mut Ui, app: &App, p: &Palette) {
         ui.horizontal(|ui| {
             let path = text(loc.display().to_string(), 12.0, Weight::Regular).color(p.faint);
             ui.add(egui::Label::new(path).truncate());
-            if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
+            if icon_button(ui, ph::ARROW_SQUARE_OUT, tr("Révéler")).clicked() {
                 fs::reveal(loc);
             }
         });
     }
     if let Removal::Command { display, .. } = &app.removal {
-        caption(ui, format!("Commande : {display}"));
+        caption(ui, trf("Commande : {}", &[&display]));
     }
     if app.source == Source::MacAppStore {
         caption(
             ui,
-            "Installée depuis l'App Store : macOS peut demander le mot de passe administrateur.",
+            tr(
+                "Installée depuis l'App Store : macOS peut demander le mot de passe administrateur.",
+            ),
         );
     }
 }
@@ -339,13 +344,15 @@ fn leftovers_section(
     if leftovers.is_empty() {
         caption(
             ui,
-            "Aucune donnée trouvée dans votre dossier personnel pour cette application.",
+            tr("Aucune donnée trouvée dans votre dossier personnel pour cette application."),
         );
         return;
     }
     caption(
         ui,
-        "Retrouvées par l'identifiant exact de l'application. Décochez ce que vous voulez garder.",
+        tr(
+            "Retrouvées par l'identifiant exact de l'application. Décochez ce que vous voulez garder.",
+        ),
     );
     ui.add_space(4.0);
     egui::Frame::new()
@@ -383,7 +390,7 @@ fn leftover_row(ui: &mut Ui, l: &Leftover, checked: &mut HashSet<PathBuf>, p: &P
                 .on_hover_text(&path);
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
+            if icon_button(ui, ph::ARROW_SQUARE_OUT, tr("Révéler")).clicked() {
                 fs::reveal(&l.path);
             }
             ui.label(text(util::size(l.size), 12.5, Weight::Semibold).color(p.muted));
@@ -398,19 +405,19 @@ fn footer(ui: &mut Ui, app: &App, freed: u64, busy: bool, p: &Palette) -> bool {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                caption(ui, "Espace libéré");
+                caption(ui, tr("Espace libéré"));
                 ui.label(text(util::size(freed), 22.0, Weight::Bold).color(p.good));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if busy {
                     ui.spinner();
-                    caption(ui, "Désinstallation…");
+                    caption(ui, tr("Désinstallation…"));
                 } else {
-                    let label = format!("{}  Désinstaller…", ph::TRASH);
+                    let label = trf("{}  Désinstaller…", &[&ph::TRASH]);
                     uninstall = danger_button(ui, &label, true).clicked();
                 }
                 if let Some(loc) = &app.location
-                    && secondary_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked()
+                    && secondary_button(ui, ph::ARROW_SQUARE_OUT, tr("Révéler")).clicked()
                 {
                     fs::reveal(loc);
                 }

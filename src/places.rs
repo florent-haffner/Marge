@@ -1,5 +1,6 @@
 //! Quick-access locations: home folders, disks and network mounts.
 
+use crate::i18n::tr;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,18 +141,18 @@ pub fn discover() -> Vec<Place> {
     let mut out = Vec::new();
     if let Some(h) = home() {
         out.push(Place {
-            label: "Dossier personnel".into(),
+            label: tr("Dossier personnel").into(),
             path: h.clone(),
             kind: PlaceKind::Home,
             network: false,
         });
         for (sub, label, kind) in [
-            ("Downloads", "Téléchargements", PlaceKind::Downloads),
-            ("Documents", "Documents", PlaceKind::Documents),
-            ("Desktop", "Bureau", PlaceKind::Desktop),
-            ("Movies", "Vidéos", PlaceKind::Movies),
-            ("Videos", "Vidéos", PlaceKind::Movies),
-            ("Pictures", "Images", PlaceKind::Pictures),
+            ("Downloads", tr("Téléchargements"), PlaceKind::Downloads),
+            ("Documents", tr("Documents"), PlaceKind::Documents),
+            ("Desktop", tr("Bureau"), PlaceKind::Desktop),
+            ("Movies", tr("Vidéos"), PlaceKind::Movies),
+            ("Videos", tr("Vidéos"), PlaceKind::Movies),
+            ("Pictures", tr("Images"), PlaceKind::Pictures),
         ] {
             let p = h.join(sub);
             if p.is_dir() && !out.iter().any(|x: &Place| x.label == label) {
@@ -170,7 +171,7 @@ pub fn discover() -> Vec<Place> {
         let p = PathBuf::from(format!("{}:\\", letter as char));
         if p.exists() {
             out.push(Place {
-                label: format!("Disque {}:", letter as char),
+                label: trf("Disque {}:", &[&letter as char]),
                 path: p,
                 kind: PlaceKind::Disk,
                 network: false,
@@ -180,7 +181,7 @@ pub fn discover() -> Vec<Place> {
     #[cfg(not(windows))]
     {
         out.push(Place {
-            label: "Disque système (/)".into(),
+            label: tr("Disque système (/)").into(),
             path: PathBuf::from("/"),
             kind: PlaceKind::Disk,
             network: false,

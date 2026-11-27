@@ -5,20 +5,22 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::i18n::{tr, trf};
+
 /// Everything that can go wrong in Relief's core.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A safety rule refused to touch this path.
-    #[error("{} : chemin protégé, laissé intact", .path.display())]
+    #[error("{}", trf("{} : chemin protégé, laissé intact", &[&.path.display()]))]
     Protected { path: PathBuf },
 
     /// A file changed after the scan: deleting it would act on a version the
     /// user never saw (a duplicate may no longer be one).
-    #[error("{} : modifié depuis l'analyse, laissé en place (relancez l'analyse)", .path.display())]
+    #[error("{}", trf("{} : modifié depuis l'analyse, laissé en place (relancez l'analyse)", &[&.path.display()]))]
     ChangedSinceScan { path: PathBuf },
 
     /// The scan target exists but is not a folder.
-    #[error("{} n'est pas un dossier", .path.display())]
+    #[error("{}", trf("{} n'est pas un dossier", &[&.path.display()]))]
     NotADirectory { path: PathBuf },
 
     /// Reading, writing or deleting a file failed.
@@ -30,7 +32,7 @@ pub enum Error {
     },
 
     /// The system trash refused the file (often: no trash on network volumes).
-    #[error("{} : mise à la corbeille impossible ({source})", .path.display())]
+    #[error("{}", trf("{} : mise à la corbeille impossible ({})", &[&.path.display(), .source]))]
     Trash {
         path: PathBuf,
         #[source]
@@ -38,7 +40,7 @@ pub enum Error {
     },
 
     /// An uninstaller could not be started.
-    #[error("le désinstalleur « {program} » n'a pas pu être lancé : {source}")]
+    #[error("{}", trf("le désinstalleur « {} » n'a pas pu être lancé : {}", &[.program, .source]))]
     UninstallerNotStarted {
         program: String,
         #[source]
@@ -46,39 +48,39 @@ pub enum Error {
     },
 
     /// An uninstaller ran but reported a failure (or was cancelled).
-    #[error("le désinstalleur « {program} » a échoué ou a été annulé (code {code:?})")]
+    #[error("{}", trf("le désinstalleur « {} » a échoué ou a été annulé (code {})", &[.program, &format!("{:?}", .code)]))]
     UninstallerFailed { program: String, code: Option<i32> },
 
     /// The system scheduler (launchctl, systemctl, schtasks) refused.
-    #[error("planification impossible avec « {program} » : {detail}")]
+    #[error("{}", trf("planification impossible avec « {} » : {}", &[.program, .detail]))]
     Scheduler { program: String, detail: String },
 
     /// A browser refused to list or close its tabs.
-    #[error("navigateur : {0}")]
+    #[error("{}", trf("navigateur : {}", &[.0]))]
     Browser(String),
 
     /// A browser is open while its data was to be cleared.
-    #[error("{browser} est ouvert : fermez-le d'abord")]
+    #[error("{}", trf("{} est ouvert : fermez-le d'abord", &[.browser]))]
     BrowserOpen { browser: &'static str },
 
     /// A new version could not be downloaded, verified or put in place.
-    #[error("mise à jour : {0}")]
+    #[error("{}", trf("mise à jour : {}", &[.0]))]
     Update(String),
 
     /// A video could not be re-encoded or put in place of its original.
-    #[error("vidéo : {0}")]
+    #[error("{}", trf("vidéo : {}", &[.0]))]
     Video(String),
 
     /// The user's home folder is unknown.
-    #[error("dossier personnel introuvable")]
+    #[error("{}", tr("dossier personnel introuvable"))]
     NoHome,
 
     /// A network request (the update check) failed.
-    #[error("connexion impossible : {0}")]
+    #[error("{}", trf("connexion impossible : {}", &[.0]))]
     Network(#[source] Box<dyn std::error::Error + Send + Sync>),
 
     /// A background thread or thread pool could not be created.
-    #[error("tâche de fond impossible à lancer : {0}")]
+    #[error("{}", trf("tâche de fond impossible à lancer : {}", &[.0]))]
     Thread(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 

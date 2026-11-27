@@ -8,6 +8,7 @@
 //! - [`places`] lists quick locations, [`volume`] measures their capacity,
 //!   [`util`] formats sizes and dates;
 //! - [`privacy`] clears browser history, cookies and sessions on demand;
+//! - [`i18n`] translates the interface (French source, English, Italian, German);
 //! - [`prefs`] keeps the user's preferences between launches;
 //! - [`selfupdate`] downloads, verifies and installs a newer release in place;
 //! - [`update`] looks for a newer release on GitHub, [`tabs`] saves then closes
@@ -25,6 +26,7 @@ pub mod cleanup;
 pub mod crash;
 pub mod error;
 pub mod fs;
+pub mod i18n;
 pub mod model;
 pub mod places;
 pub mod prefs;

@@ -1,5 +1,6 @@
 //! Cleanup: trash, browser caches and developer caches.
 
+use crate::i18n::{tr, trf};
 use egui::{Align, Layout, Ui};
 
 use crate::autoclean::{self, Status};
@@ -48,7 +49,7 @@ impl ReliefApp {
         if automatic.is_empty() {
             caption(
                 ui,
-                "Aucun cache de développement trouvé sur cet ordinateur.",
+                tr("Aucun cache de développement trouvé sur cet ordinateur."),
             );
             return;
         }
@@ -108,22 +109,22 @@ fn autoclean_card(
                 ph::CALENDAR_CHECK,
                 color,
                 36.0,
-                text("Nettoyage automatique", 15.0, Weight::Semibold),
-                format!("Une fois par semaine, {}", autoclean::WHEN),
+                text(tr("Nettoyage automatique"), 15.0, Weight::Semibold),
+                trf("Une fois par semaine, {}", &[&autoclean::when()]),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if status.enabled {
-                    chip(ui, "Activé", p.good);
+                    chip(ui, tr("Activé"), p.good);
                 } else {
-                    chip(ui, "Désactivé", p.muted);
+                    chip(ui, tr("Désactivé"), p.muted);
                 }
             });
         });
         ui.add_space(8.0);
         let intro = if status.enabled {
-            "Relief vide en arrière-plan ces caches, qui se reconstruisent seuls :"
+            tr("Relief vide en arrière-plan ces caches, qui se reconstruisent seuls :")
         } else {
-            "Si vous l'activez, Relief videra en arrière-plan ces caches, qui se reconstruisent seuls :"
+            tr("Si vous l'activez, Relief videra en arrière-plan ces caches, qui se reconstruisent seuls :")
         };
         ui.label(text(intro, 13.0, Weight::Regular));
         ui.add_space(2.0);
@@ -132,7 +133,7 @@ fn autoclean_card(
                 ui.add_space(8.0);
                 ui.label(text(icons::cleanup(t.id), 14.0, Weight::Regular).color(p.accent));
                 ui.label(text(&t.label, 13.0, Weight::Medium));
-                caption(ui, format!("· {} aujourd'hui", util::size(t.size)));
+                caption(ui, trf("· {} aujourd'hui", &[&util::size(t.size)]));
             });
         }
         ui.add_space(4.0);
@@ -140,7 +141,7 @@ fn autoclean_card(
             ui.label(text(ph::SHIELD_CHECK, 14.0, Weight::Regular).color(p.good));
             caption(
                 ui,
-                "Jamais touchés : la corbeille, les navigateurs, vos documents, photos et réglages. Vous pouvez l'arrêter ici à tout moment.",
+                tr("Jamais touchés : la corbeille, les navigateurs, vos documents, photos et réglages. Vous pouvez l'arrêter ici à tout moment."),
             );
         });
         if status.enabled {
@@ -151,14 +152,14 @@ fn autoclean_card(
         ui.add_enabled_ui(!busy, |ui| {
             ui.horizontal(|ui| {
                 if !status.enabled {
-                    if primary_button(ui, "Activer le nettoyage chaque semaine").clicked() {
+                    if primary_button(ui, tr("Activer le nettoyage chaque semaine")).clicked() {
                         action = Some(AutoAction::Enable);
                     }
                 } else {
-                    if secondary_button(ui, ph::BROOM, "Nettoyer maintenant").clicked() {
+                    if secondary_button(ui, ph::BROOM, tr("Nettoyer maintenant")).clicked() {
                         action = Some(AutoAction::RunNow);
                     }
-                    if secondary_button(ui, "", "Désactiver").clicked() {
+                    if secondary_button(ui, "", tr("Désactiver")).clicked() {
                         action = Some(AutoAction::Disable);
                     }
                 }
@@ -171,12 +172,11 @@ fn autoclean_card(
 /// "Last run: …" line of the automatic cleanup card.
 pub(crate) fn last_run(status: &Status) -> String {
     match status.last {
-        Some(r) => format!(
+        Some(r) => trf(
             "Dernier passage : {} · {} libérés",
-            util::date(r.at),
-            util::size(r.freed)
+            &[&util::date(r.at), &util::size(r.freed)],
         ),
-        None => "Premier passage dimanche prochain.".to_owned(),
+        None => tr("Premier passage dimanche prochain.").to_owned(),
     }
 }
 
@@ -211,9 +211,9 @@ fn target_head(ui: &mut Ui, t: &Target, p: &Palette) {
     ui.horizontal(|ui| {
         let color = if t.blocked { p.warn } else { p.accent };
         let sub = if t.blocked {
-            "accès refusé par le système".to_owned()
+            tr("accès refusé par le système").to_owned()
         } else {
-            format!("{} fichiers", util::count(t.files))
+            trf("{} fichiers", &[&util::count(t.files)])
         };
         badge_heading(
             ui,
@@ -235,20 +235,20 @@ fn target_buttons(ui: &mut Ui, t: &Target, busy: bool) -> bool {
     let mut empty = false;
     ui.horizontal(|ui| {
         if t.blocked && cfg!(target_os = "macos") {
-            let allow = secondary_button(ui, ph::LOCK, "Autoriser l'accès…").on_hover_text(
-                "Réglages Système › Confidentialité › Accès complet au disque : ajoutez Relief, puis actualisez.",
+            let allow = secondary_button(ui, ph::LOCK, tr("Autoriser l'accès…")).on_hover_text(
+                tr("Réglages Système › Confidentialité › Accès complet au disque : ajoutez Relief, puis actualisez."),
             );
             if allow.clicked() {
                 fs::open(std::path::Path::new(FULL_DISK_ACCESS));
             }
         } else {
             let can = !busy && (t.size > 0 || t.files > 0);
-            let label = text(format!("{}  Vider…", ph::BROOM), 13.0, Weight::Medium);
+            let label = text(trf("{}  Vider…", &[&ph::BROOM]), 13.0, Weight::Medium);
             let button = egui::Button::new(label).min_size(egui::vec2(0.0, 30.0));
             empty = ui.add_enabled(can, button).clicked();
         }
         if let Some(path) = t.paths.first()
-            && icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked()
+            && icon_button(ui, ph::ARROW_SQUARE_OUT, tr("Révéler")).clicked()
         {
             fs::reveal(path);
         }

@@ -5,6 +5,7 @@
 //! the whole content. The samples alone would take two VM images or video
 //! projects of the same size that differ elsewhere for duplicates.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashMap;
 use std::fs::File;
 use std::hash::{DefaultHasher, Hasher};
@@ -122,7 +123,7 @@ pub(super) fn duplicates(tree: &Tree, files: &[NodeId], cancel: &AtomicBool) -> 
         for &id in &group[1..] {
             items.push(Item {
                 node: id,
-                note: format!("copie de {keep}"),
+                note: trf("copie de {}", &[&keep]),
                 savings: tree.node(id).size,
                 command: None,
             });
@@ -132,9 +133,9 @@ pub(super) fn duplicates(tree: &Tree, files: &[NodeId], cancel: &AtomicBool) -> 
 
     Some(Suggestion::new(
         Kind::Duplicates,
-        "Fichiers en double",
-        "Fichiers de plus de 1 Mo au contenu identique, vérifié octet par octet (empreinte SHA-256 \
-         complète). La copie la plus ancienne est conservée ; les autres sont proposées."
+        tr("Fichiers en double"),
+        tr("Fichiers de plus de 1 Mo au contenu identique, vérifié octet par octet (empreinte SHA-256 \
+         complète). La copie la plus ancienne est conservée ; les autres sont proposées.")
             .into(),
         Action::Trash,
         items,

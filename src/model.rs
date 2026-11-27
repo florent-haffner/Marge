@@ -3,6 +3,7 @@
 //! Nodes live in a flat arena (`Vec<Node>`) and reference each other by index,
 //! which keeps memory compact and makes subtree traversal cheap.
 
+use crate::i18n::tr;
 use std::path::{Path, PathBuf};
 
 pub type NodeId = u32;
@@ -38,15 +39,15 @@ impl Category {
 
     pub fn label(self) -> &'static str {
         match self {
-            Category::Video => "Vidéos",
-            Category::Image => "Images",
-            Category::Audio => "Audio",
-            Category::Document => "Documents",
-            Category::Archive => "Archives",
-            Category::Code => "Code & données",
-            Category::Application => "Applications",
-            Category::System => "Système & cache",
-            Category::Other => "Autres",
+            Category::Video => tr("Vidéos"),
+            Category::Image => tr("Images"),
+            Category::Audio => tr("Audio"),
+            Category::Document => tr("Documents"),
+            Category::Archive => tr("Archives"),
+            Category::Code => tr("Code & données"),
+            Category::Application => tr("Applications"),
+            Category::System => tr("Système & cache"),
+            Category::Other => tr("Autres"),
         }
     }
 

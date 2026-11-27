@@ -20,6 +20,7 @@
 //!      old one is deleted at the next launch ([`clean_previous`]);
 //! 4. [`relaunch`] starts the new version once this one has quit.
 
+use crate::i18n::{tr, trf};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -176,7 +177,7 @@ pub fn fetch(version: Version, kind: Kind, progress: &mut dyn FnMut(f32)) -> Res
     let name = asset(version, kind, std::env::consts::ARCH);
     let url = asset_url(version, &name);
     let expected = parse_sha256(&fetch_text(&format!("{url}.sha256"))?)
-        .ok_or_else(|| Error::Update("empreinte SHA-256 illisible".into()))?;
+        .ok_or_else(|| Error::Update(tr("empreinte SHA-256 illisible").into()))?;
     let dir = work_dir(version);
     std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
     let file = dir.join(&name);
@@ -184,8 +185,9 @@ pub fn fetch(version: Version, kind: Kind, progress: &mut dyn FnMut(f32)) -> Res
     let got = sha256_of(&file)?;
     if got != expected {
         let _ = std::fs::remove_file(&file);
-        return Err(Error::Update(format!(
-            "le fichier téléchargé ne correspond pas à son empreinte ({name})"
+        return Err(Error::Update(trf(
+            "le fichier téléchargé ne correspond pas à son empreinte ({})",
+            &[&name],
         )));
     }
     Ok(file)
@@ -278,7 +280,7 @@ pub fn install(file: &Path, kind: Kind, target: &Path) -> Result<PathBuf> {
                 "Relief"
             };
             let new = find(&unpacked, exe).ok_or_else(|| {
-                Error::Update(format!("{exe} introuvable dans l'archive téléchargée"))
+                Error::Update(trf("{} introuvable dans l'archive téléchargée", &[&exe]))
             })?;
             if kind == Kind::WindowsExe {
                 let old = previous(target);
@@ -379,7 +381,7 @@ pub fn relaunch(launch: &Path, kind: Kind) -> Result<()> {
     };
     spawned
         .map(|_| ())
-        .map_err(|e| Error::Update(format!("relance impossible : {e}")))
+        .map_err(|e| Error::Update(trf("relance impossible : {}", &[&e])))
 }
 
 #[cfg(test)]

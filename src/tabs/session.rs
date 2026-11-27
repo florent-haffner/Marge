@@ -13,6 +13,7 @@
 //! Both lag a few seconds behind the browser: a tab opened just before may
 //! be missing from the list.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -95,18 +96,18 @@ pub fn read(b: Browser, home: &Path) -> Result<Vec<Tab>> {
     let roots: Vec<PathBuf> = roots(b, home).into_iter().filter(|r| r.is_dir()).collect();
     if roots.is_empty() {
         return Err(Error::Browser(
-            "dossier du profil introuvable : liste des onglets impossible à lire".into(),
+            tr("dossier du profil introuvable : liste des onglets impossible à lire").into(),
         ));
     }
     if let Some(root) = roots.iter().find(|r| denied(std::fs::read_dir(r).err())) {
         return Err(Error::Browser(if cfg!(target_os = "macos") {
-            format!(
+            trf(
                 "macOS refuse l'accès au dossier de {} : Réglages Système › Confidentialité et \
                  sécurité › Accès complet au disque, puis cochez Relief",
-                b.label()
+                &[&b.label()],
             )
         } else {
-            format!("accès refusé à {}", root.display())
+            trf("accès refusé à {}", &[&root.display()])
         }));
     }
     if b == Browser::Firefox {
@@ -128,7 +129,7 @@ pub fn read(b: Browser, home: &Path) -> Result<Vec<Tab>> {
     if tabs.is_empty() && unreadable {
         // Version 5 of the format is encrypted with the system's keychain.
         return Err(Error::Browser(
-            "session chiffrée par le navigateur : liste des onglets illisible".into(),
+            tr("session chiffrée par le navigateur : liste des onglets illisible").into(),
         ));
     }
     Ok(tabs)
@@ -164,13 +165,14 @@ fn firefox(roots: &[PathBuf]) -> Result<Vec<Tab>> {
         .map(|e| e.path().join("sessionstore-backups/recovery.jsonlz4"));
     let Some(file) = newest(files) else {
         return Err(Error::Browser(
-            "Firefox n'a pas encore enregistré sa session : réessayez dans quelques secondes"
+            tr("Firefox n'a pas encore enregistré sa session : réessayez dans quelques secondes")
                 .into(),
         ));
     };
     let data = std::fs::read(&file).map_err(|e| Error::io(&file, e))?;
-    let json = mozlz4(&data).ok_or_else(|| Error::Browser("session Firefox illisible".into()))?;
-    firefox_tabs(&json).ok_or_else(|| Error::Browser("session Firefox illisible".into()))
+    let json =
+        mozlz4(&data).ok_or_else(|| Error::Browser(tr("session Firefox illisible").into()))?;
+    firefox_tabs(&json).ok_or_else(|| Error::Browser(tr("session Firefox illisible").into()))
 }
 
 /// Decompresses a Mozilla `mozLz40` file: magic, little-endian size, then a

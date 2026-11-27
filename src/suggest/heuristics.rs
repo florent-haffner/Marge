@@ -2,6 +2,7 @@
 //! files, statistical outliers, installers, uncompressed media, big logs and
 //! temporary files.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashMap;
 
 use super::{Action, Config, Item, Kind, Suggestion, shell_quote, with_suffix};
@@ -27,16 +28,18 @@ pub(super) fn build_artifacts(tree: &Tree, cfg: &Config) -> Option<Suggestion> {
             })
         };
         let reason = match &*n.name {
-            "node_modules" => Some("dépendances npm (npm install)"),
-            "target" if sibling("Cargo.toml") => Some("build Rust (cargo build)"),
-            ".venv" | "venv" if n.size > 50 << 20 => Some("environnement Python virtuel"),
+            "node_modules" => Some(tr("dépendances npm (npm install)")),
+            "target" if sibling("Cargo.toml") => Some(tr("build Rust (cargo build)")),
+            ".venv" | "venv" if n.size > 50 << 20 => Some(tr("environnement Python virtuel")),
             "__pycache__" | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" | ".tox" => {
-                Some("cache Python")
+                Some(tr("cache Python"))
             }
-            ".gradle" | ".next" | ".nuxt" | ".parcel-cache" | ".turbo" => Some("cache de build"),
-            "DerivedData" => Some("cache Xcode"),
+            ".gradle" | ".next" | ".nuxt" | ".parcel-cache" | ".turbo" => {
+                Some(tr("cache de build"))
+            }
+            "DerivedData" => Some(tr("cache Xcode")),
             "build" | "dist" if sibling("package.json") || sibling("pyproject.toml") => {
-                Some("sortie de build")
+                Some(tr("sortie de build"))
             }
             _ => None,
         };
@@ -45,7 +48,7 @@ pub(super) fn build_artifacts(tree: &Tree, cfg: &Config) -> Option<Suggestion> {
                 let idle = (cfg.now - n.mtime) / DAY;
                 items.push(Item {
                     node: id,
-                    note: format!("{reason} · inchangé depuis {idle} j"),
+                    note: trf("{} · inchangé depuis {} j", &[&reason, &idle]),
                     savings: n.size,
                     command: None,
                 });
@@ -57,10 +60,12 @@ pub(super) fn build_artifacts(tree: &Tree, cfg: &Config) -> Option<Suggestion> {
     items.sort_by_key(|i| std::cmp::Reverse(i.savings));
     Some(Suggestion::new(
         Kind::BuildArtifacts,
-        "Caches et artefacts de build régénérables",
-        "node_modules, target/, environnements virtuels, caches Python, DerivedData… \
-         Tout se reconstruit avec la commande du projet."
-            .into(),
+        tr("Caches et artefacts de build régénérables"),
+        tr(
+            "node_modules, target/, environnements virtuels, caches Python, DerivedData… \
+         Tout se reconstruit avec la commande du projet.",
+        )
+        .into(),
         Action::Trash,
         items,
     ))
@@ -77,9 +82,9 @@ pub(super) fn forgotten(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<S
             let idle = cfg.now - n.last_used();
             (n.size >= 100 << 20 && idle > 2 * YEAR).then(|| Item {
                 node: id,
-                note: format!(
-                    "ni modifié ni ouvert depuis {:.1} ans",
-                    idle as f64 / YEAR as f64
+                note: trf(
+                    "ni modifié ni ouvert depuis {} ans",
+                    &[&format!("{:.1}", idle as f64 / YEAR as f64)],
                 ),
                 savings: n.size,
                 command: None,
@@ -90,11 +95,13 @@ pub(super) fn forgotten(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<S
     items.truncate(500);
     Some(Suggestion::new(
         Kind::Forgotten,
-        "Gros fichiers oubliés",
-        "Fichiers de plus de 100 Mo ni modifiés ni ouverts depuis plus de 2 ans. \
+        tr("Gros fichiers oubliés"),
+        tr(
+            "Fichiers de plus de 100 Mo ni modifiés ni ouverts depuis plus de 2 ans. \
          À archiver sur un disque externe ou à supprimer. (La date d'accès peut être \
-         imprécise sur les volumes montés en noatime ou réseau.)"
-            .into(),
+         imprécise sur les volumes montés en noatime ou réseau.)",
+        )
+        .into(),
         Action::Trash,
         items,
     ))
@@ -137,11 +144,13 @@ pub(super) fn outliers(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<Su
             // The forgotten detector already covers > 2 years.
             (z > 3.0 && n.size >= 50 << 20 && idle > 180 * DAY && idle <= 2 * YEAR).then(|| Item {
                 node: id,
-                note: format!(
-                    "{:.1} σ au-dessus des {} · inutilisé depuis {} mois",
-                    z,
-                    n.category.label().to_lowercase(),
-                    idle / (30 * DAY)
+                note: trf(
+                    "{} σ au-dessus des {} · inutilisé depuis {} mois",
+                    &[
+                        &format!("{:.1}", z),
+                        &n.category.label().to_lowercase(),
+                        &(idle / (30 * DAY)),
+                    ],
                 ),
                 savings: n.size,
                 command: None,
@@ -152,10 +161,12 @@ pub(super) fn outliers(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<Su
     items.truncate(200);
     Some(Suggestion::new(
         Kind::Outliers,
-        "Valeurs aberrantes",
-        "Fichiers anormalement gros pour leur catégorie (plus de 3 écarts-types en échelle \
-         logarithmique) et inutilisés depuis plus de 6 mois."
-            .into(),
+        tr("Valeurs aberrantes"),
+        tr(
+            "Fichiers anormalement gros pour leur catégorie (plus de 3 écarts-types en échelle \
+         logarithmique) et inutilisés depuis plus de 6 mois.",
+        )
+        .into(),
         Action::Trash,
         items,
     ))
@@ -177,7 +188,10 @@ pub(super) fn installers(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<
             );
             (is_installer && n.size >= 10 << 20 && age > 30 * DAY).then(|| Item {
                 node: id,
-                note: format!("installeur .{ext} téléchargé il y a {} j", age / DAY),
+                note: trf(
+                    "installeur .{} téléchargé il y a {} j",
+                    &[&ext, &(age / DAY)],
+                ),
                 savings: n.size,
                 command: None,
             })
@@ -186,8 +200,8 @@ pub(super) fn installers(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<
     items.sort_by_key(|i| std::cmp::Reverse(i.savings));
     Some(Suggestion::new(
         Kind::Installers,
-        "Installeurs et images disque",
-        ".dmg, .pkg, .iso, .exe… de plus d'un mois : le logiciel est en général déjà installé."
+        tr("Installeurs et images disque"),
+        tr(".dmg, .pkg, .iso, .exe… de plus d'un mois : le logiciel est en général déjà installé.")
             .into(),
         Action::Trash,
         items,
@@ -209,11 +223,11 @@ pub(super) fn uncompressed_media(tree: &Tree, files: &[NodeId]) -> Option<Sugges
                     0.45,
                     "flac",
                     "-c:a flac",
-                    "audio non compressé → FLAC sans perte",
+                    tr("audio non compressé → FLAC sans perte"),
                 ),
-                "bmp" if n.size >= 5 << 20 => (0.6, "png", "", "BMP → PNG sans perte"),
+                "bmp" if n.size >= 5 << 20 => (0.6, "png", "", tr("BMP → PNG sans perte")),
                 "tif" | "tiff" if n.size >= 50 << 20 => {
-                    (0.4, "png", "", "TIFF volumineux → PNG sans perte")
+                    (0.4, "png", "", tr("TIFF volumineux → PNG sans perte"))
                 }
                 _ => return None,
             };
@@ -234,10 +248,12 @@ pub(super) fn uncompressed_media(tree: &Tree, files: &[NodeId]) -> Option<Sugges
     items.sort_by_key(|i| std::cmp::Reverse(i.savings));
     Some(Suggestion::new(
         Kind::UncompressedMedia,
-        "Audio et images non compressés",
-        "WAV/AIFF et BMP/TIFF volumineux : une conversion sans perte (FLAC, PNG) réduit \
-         nettement la taille."
-            .into(),
+        tr("Audio et images non compressés"),
+        tr(
+            "WAV/AIFF et BMP/TIFF volumineux : une conversion sans perte (FLAC, PNG) réduit \
+         nettement la taille.",
+        )
+        .into(),
         Action::Script,
         items,
     ))
@@ -267,7 +283,7 @@ pub(super) fn large_logs(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<
                 };
                 Item {
                     node: id,
-                    note: format!("texte .{ext} inchangé depuis {} j", idle / DAY),
+                    note: trf("texte .{} inchangé depuis {} j", &[&ext, &(idle / DAY)]),
                     savings: (n.size as f64 * 0.85) as u64,
                     command: Some(command),
                 }
@@ -277,10 +293,12 @@ pub(super) fn large_logs(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<
     items.sort_by_key(|i| std::cmp::Reverse(i.savings));
     Some(Suggestion::new(
         Kind::LargeLogs,
-        "Gros fichiers texte à compresser",
-        "Journaux, CSV et dumps de plus de 100 Mo inchangés depuis un mois : le texte se \
-         compresse souvent à 10–20 % de sa taille."
-            .into(),
+        tr("Gros fichiers texte à compresser"),
+        tr(
+            "Journaux, CSV et dumps de plus de 100 Mo inchangés depuis un mois : le texte se \
+         compresse souvent à 10–20 % de sa taille.",
+        )
+        .into(),
         Action::Script,
         items,
     ))
@@ -303,7 +321,7 @@ pub(super) fn temp_files(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<
             );
             (temp && cfg.now - n.mtime > 7 * DAY).then(|| Item {
                 node: id,
-                note: "fichier temporaire ou téléchargement interrompu".into(),
+                note: tr("fichier temporaire ou téléchargement interrompu").into(),
                 savings: n.size,
                 command: None,
             })
@@ -312,8 +330,8 @@ pub(super) fn temp_files(tree: &Tree, files: &[NodeId], cfg: &Config) -> Option<
     items.sort_by_key(|i| std::cmp::Reverse(i.savings));
     Some(Suggestion::new(
         Kind::TempFiles,
-        "Fichiers temporaires",
-        ".tmp, .part, .crdownload, .bak de plus d'une semaine et d'au moins 1 Mo.".into(),
+        tr("Fichiers temporaires"),
+        tr(".tmp, .part, .crdownload, .bak de plus d'une semaine et d'au moins 1 Mo.").into(),
         Action::Trash,
         items,
     ))

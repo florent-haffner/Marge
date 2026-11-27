@@ -4,6 +4,7 @@
 //! and it is asked to quit.
 
 use super::{Browser, Tab, command};
+use crate::i18n::tr;
 use crate::{Error, Result};
 
 /// Script listing every tab as `URL<TAB>title` lines. The separators are set
@@ -34,7 +35,7 @@ pub fn close_script(b: Browser) -> String {
     } else {
         "close every window"
     };
-    format!("tell application id \"{}\" to {verb}\n", b.bundle_id())
+    format!("tell application id \"{}\" to {}\n", b.bundle_id(), verb)
 }
 
 /// Parses the output of [`list_script`].
@@ -66,14 +67,14 @@ pub fn osascript(script: &str) -> Result<String> {
     // -1712: the permission request was left unanswered.
     if err.contains("-1712") {
         return Err(Error::Browser(
-            "macOS attend votre réponse à sa demande « Relief souhaite contrôler… » : acceptez-la, \
-             puis recommencez"
+            tr("macOS attend votre réponse à sa demande « Relief souhaite contrôler… » : acceptez-la, \
+             puis recommencez")
                 .into(),
         ));
     }
     Err(Error::Browser(if err.contains("-1743") {
-        "autorisation refusée : Réglages Système › Confidentialité et sécurité › Automatisation, \
-         puis cochez ce navigateur sous Relief"
+        tr("autorisation refusée : Réglages Système › Confidentialité et sécurité › Automatisation, \
+         puis cochez ce navigateur sous Relief")
             .into()
     } else {
         err.trim().to_owned()

@@ -3,6 +3,7 @@
 //! cleans only once the user has reviewed and allowed it.
 
 use crate::cleanup::{Group, Target};
+use crate::i18n::{tr, trf};
 use crate::ui::app::ReliefApp;
 use crate::util;
 
@@ -111,33 +112,33 @@ impl ReliefApp {
 pub(crate) fn wording(banner: &Banner) -> (String, String) {
     match banner {
         Banner::Searching => (
-            "Recherche de ce qui peut être libéré…".into(),
-            "Corbeille, caches des navigateurs et des outils de développement.".into(),
+            tr("Recherche de ce qui peut être libéré…").into(),
+            tr("Corbeille, caches des navigateurs et des outils de développement.").into(),
         ),
         Banner::Cleaning => (
-            "Nettoyage en cours…".into(),
-            "Les fichiers en cours d'utilisation sont laissés en place.".into(),
+            tr("Nettoyage en cours…").into(),
+            tr("Les fichiers en cours d'utilisation sont laissés en place.").into(),
         ),
         Banner::Done { freed, failed: 0 } => (
-            "Système impeccable".into(),
-            format!("{} libérés à l'instant.", util::size(*freed)),
+            tr("Système impeccable").into(),
+            trf("{} libérés à l'instant.", &[&util::size(*freed)]),
         ),
         Banner::Done { freed, failed } => (
-            format!("{} libérés", util::size(*freed)),
-            format!("{failed} fichier(s) en cours d'utilisation laissés en place."),
+            trf("{} libérés", &[&util::size(*freed)]),
+            trf("{} fichier(s) en cours d'utilisation laissés en place.", &[&failed]),
         ),
         Banner::Found { total, groups } => (
-            format!("{} peuvent être libérés sans risque", util::size(*total)),
+            trf("{} peuvent être libérés sans risque", &[&util::size(*total)]),
             if groups.iter().any(|(g, _)| *g == Group::Trash) {
-                "Des caches qui se reconstruisent seuls et la corbeille. Jamais vos documents ni vos photos."
+                tr("Des caches qui se reconstruisent seuls et la corbeille. Jamais vos documents ni vos photos.")
             } else {
-                "Des caches qui se reconstruisent seuls. Jamais vos documents ni vos photos."
+                tr("Des caches qui se reconstruisent seuls. Jamais vos documents ni vos photos.")
             }
             .into(),
         ),
         Banner::Clean => (
-            "Système impeccable".into(),
-            "Rien à libérer pour l'instant.".into(),
+            tr("Système impeccable").into(),
+            tr("Rien à libérer pour l'instant.").into(),
         ),
     }
 }

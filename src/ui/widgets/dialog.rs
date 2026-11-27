@@ -1,5 +1,6 @@
 //! Modal dialogs: a shared header and a confirm / cancel dialog.
 
+use crate::i18n::tr;
 use egui::{Align, Color32, Layout, Ui};
 
 use super::{badge_heading, danger_button, secondary_button};
@@ -56,7 +57,7 @@ pub fn confirm(ctx: &egui::Context, spec: &Confirm<'_>, body: impl FnOnce(&mut U
             if danger_button(ui, spec.action, spec.enabled).clicked() && spec.enabled {
                 choice = Choice::Confirm;
             }
-            if secondary_button(ui, "", "Annuler").clicked() {
+            if secondary_button(ui, "", tr("Annuler")).clicked() {
                 choice = Choice::Cancel;
             }
         });

@@ -53,6 +53,7 @@ cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all �
 | `ui/app/`                                 | application state and window: background jobs, sidebar, top bar, screens, dialogs, shortcuts |
 | `ui/views/`                               | one view per file: system overview, browsers, Analysis tabs (summary, explorer, files, suggestions), cleanup details, applications, settings |
 | `ui/widgets/`                             | widgets by family: layout, buttons, charts, treemap, dialogs    |
+| `i18n.rs` (library) and `locales/*.json`  | translation: the French text in the code is the key; `tr` / `trf` look it up in the English, Italian and German catalogs (falling back to French), the language follows the system or the settings; a test checks that every text has its three translations with the same placeholders |
 | `ui/fonts.rs`, `icons.rs`, `theme.rs`, `png.rs` | system font, icons (including the drawn application icon), light and dark palettes, PNG writing |
 
 Principles:

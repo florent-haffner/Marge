@@ -1,5 +1,6 @@
 //! Aggregated statistics for a subtree (the "focused" location in the UI).
 
+use crate::i18n::tr;
 use std::collections::HashMap;
 
 use crate::model::{Category, NodeId, Tree};
@@ -52,6 +53,27 @@ const SIZE_BUCKETS: [(&str, u64); 7] = [
     ("> 10 Go", u64::MAX),
 ];
 
+/// A bucket name from the tables above, in the interface language. Written
+/// out so that the translation test sees every name.
+pub fn bucket_label(fr: &'static str) -> &'static str {
+    match fr {
+        "< 1 mois" => tr("< 1 mois"),
+        "1–6 mois" => tr("1–6 mois"),
+        "6–12 mois" => tr("6–12 mois"),
+        "1–2 ans" => tr("1–2 ans"),
+        "2–5 ans" => tr("2–5 ans"),
+        "> 5 ans" => tr("> 5 ans"),
+        "< 100 Ko" => tr("< 100 Ko"),
+        "100 Ko–1 Mo" => tr("100 Ko–1 Mo"),
+        "1–10 Mo" => tr("1–10 Mo"),
+        "10–100 Mo" => tr("10–100 Mo"),
+        "100 Mo–1 Go" => tr("100 Mo–1 Go"),
+        "1–10 Go" => tr("1–10 Go"),
+        "> 10 Go" => tr("> 10 Go"),
+        other => other,
+    }
+}
+
 impl Stats {
     pub fn compute(tree: &Tree, focus: NodeId, now: i64) -> Stats {
         let mut cat: HashMap<Category, (u64, u64)> = HashMap::new();
@@ -86,7 +108,7 @@ impl Stats {
             let e = cat.entry(n.category).or_default();
             e.0 += n.size;
             e.1 += 1;
-            let key = n.extension().unwrap_or_else(|| "(sans)".into());
+            let key = n.extension().unwrap_or_else(|| tr("(sans)").into());
             let e = ext.entry(key).or_default();
             e.0 += n.size;
             e.1 += 1;

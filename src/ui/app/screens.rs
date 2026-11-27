@@ -1,5 +1,6 @@
 //! Full-page screens: welcome and scan progress.
 
+use crate::i18n::{tr, trf};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -25,10 +26,10 @@ impl ReliefApp {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.add_space((ui.available_height() * 0.06).max(12.0));
-                ui.label(text("Que voulez-vous analyser ?", 30.0, Weight::Bold).color(p.text));
+                ui.label(text(tr("Que voulez-vous analyser ?"), 30.0, Weight::Bold).color(p.text));
                 ui.label(
                     text(
-                        "Relief dresse la carte de l'emplacement choisi : ce qui prend de la place, les fichiers oubliés, et ce qui peut partir.",
+                        tr("Relief dresse la carte de l'emplacement choisi : ce qui prend de la place, les fichiers oubliés, et ce qui peut partir."),
                         14.0,
                         Weight::Regular,
                     )
@@ -37,7 +38,7 @@ impl ReliefApp {
                 ui.add_space(20.0);
                 if let Some(err) = &self.error {
                     ui.label(
-                        text(format!("{}  Analyse impossible : {err}", ph::WARNING), 13.0, Weight::Medium)
+                        text(trf("{}  Analyse impossible : {}", &[&ph::WARNING, &err]), 13.0, Weight::Medium)
                             .color(p.danger),
                     );
                     ui.add_space(10.0);
@@ -47,7 +48,7 @@ impl ReliefApp {
                 widgets::grid(ui, n, 230.0, 4, |ui, i| {
                     if let Some(place) = places.get(i) {
                         let sub = if place.network {
-                            "Partage réseau".to_owned()
+                            tr("Partage réseau").to_owned()
                         } else {
                             place.path.display().to_string()
                         };
@@ -57,8 +58,8 @@ impl ReliefApp {
                     } else if place_tile(
                         ui,
                         ph::FOLDER_PLUS,
-                        "Autre emplacement…",
-                        &format!("Un dossier, un disque externe  {}", crate::ui::cmd_key("O")),
+                        tr("Autre emplacement…"),
+                        &trf("Un dossier, un disque externe  {}", &[&crate::ui::cmd_key("O")]),
                         true,
                     ) {
                         browse = true;
@@ -97,7 +98,7 @@ impl ReliefApp {
                             p.accent,
                             40.0,
                             text(
-                                format!("Analyse de {}", util::folder_name(&target)),
+                                trf("Analyse de {}", &[&util::folder_name(&target)]),
                                 17.0,
                                 Weight::Semibold,
                             ),
@@ -109,10 +110,13 @@ impl ReliefApp {
                     ui.add_space(18.0);
                     ui.columns(4, |cols| {
                         let items = [
-                            ("Fichiers", util::count(ld(&progress.files))),
-                            ("Dossiers", util::count(ld(&progress.dirs))),
-                            ("Volume", util::size(ld(&progress.bytes))),
-                            ("Durée", format!("{:.1} s", started.elapsed().as_secs_f32())),
+                            (tr("Fichiers"), util::count(ld(&progress.files))),
+                            (tr("Dossiers"), util::count(ld(&progress.dirs))),
+                            (tr("Volume"), util::size(ld(&progress.bytes))),
+                            (
+                                tr("Durée"),
+                                format!("{:.1} s", started.elapsed().as_secs_f32()),
+                            ),
                         ];
                         for (col, (k, v)) in cols.iter_mut().zip(items) {
                             col.vertical(|ui| {
@@ -133,7 +137,7 @@ impl ReliefApp {
                             .truncate(),
                     );
                     ui.add_space(12.0);
-                    if secondary_button(ui, ph::X, "Annuler").clicked() {
+                    if secondary_button(ui, ph::X, tr("Annuler")).clicked() {
                         progress.cancel();
                     }
                 });

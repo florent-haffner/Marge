@@ -13,6 +13,7 @@ mod topbar;
 mod trash;
 pub(crate) mod videos;
 
+use crate::i18n::tr;
 pub(crate) use dialogs::shortcuts as shortcut_list;
 use jobs::{Mailbox, Msg};
 pub(crate) use sidebar::open_release;
@@ -76,10 +77,10 @@ impl Section {
 
     pub fn label(self) -> &'static str {
         match self {
-            Section::Overview => "Vue d'ensemble",
-            Section::Analysis => "Analyse",
-            Section::Apps => "Applications",
-            Section::Settings => "Réglages",
+            Section::Overview => tr("Vue d'ensemble"),
+            Section::Analysis => tr("Analyse"),
+            Section::Apps => tr("Applications"),
+            Section::Settings => tr("Réglages"),
         }
     }
 
@@ -137,13 +138,13 @@ impl View {
 
     pub fn label(self) -> &'static str {
         match self {
-            View::Overview => "Vue d'ensemble",
-            View::Summary => "Aperçu",
-            View::Explorer => "Explorateur",
-            View::Files => "Fichiers",
-            View::Suggestions => "Suggestions",
-            View::Apps => "Applications",
-            View::Settings => "Réglages",
+            View::Overview => tr("Vue d'ensemble"),
+            View::Summary => tr("Aperçu"),
+            View::Explorer => tr("Explorateur"),
+            View::Files => tr("Fichiers"),
+            View::Suggestions => tr("Suggestions"),
+            View::Apps => tr("Applications"),
+            View::Settings => tr("Réglages"),
         }
     }
 
@@ -309,8 +310,11 @@ impl ReliefApp {
         target: Option<PathBuf>,
         view: Option<View>,
         theme_pref: Option<ThemePreference>,
+        lang: Option<crate::i18n::Lang>,
     ) -> Self {
         let prefs = crate::prefs::Prefs::load();
+        // Before anything is labelled (places, caches…).
+        crate::i18n::set(lang.unwrap_or_else(|| prefs.language.resolve()));
         let theme_pref = theme_pref.unwrap_or(match prefs.theme {
             ThemeChoice::System => ThemePreference::System,
             ThemeChoice::Light => ThemePreference::Light,
@@ -515,6 +519,24 @@ impl ReliefApp {
             Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Err(e) => self.toast(e.to_string(), false),
         }
+    }
+
+    /// Switches the interface language now, and relabels what was computed
+    /// in the previous one (places, caches, browsers, suggestions).
+    pub fn set_language(&mut self, choice: crate::i18n::Choice) {
+        self.prefs.language = choice;
+        crate::i18n::set(choice.resolve());
+        self.places = places::discover();
+        self.refresh_cleanup();
+        self.refresh_privacy();
+        if self.apps.is_some() {
+            self.refresh_apps();
+        }
+        if self.tree.is_some() {
+            self.start_analysis();
+        }
+        self.invalidate();
+        self.save_prefs();
     }
 
     /// Saves the preferences after a change in the settings.

@@ -14,6 +14,7 @@ mod applescript;
 pub mod session;
 mod system;
 
+use crate::i18n::trf;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -196,9 +197,9 @@ pub fn save_dir() -> Option<PathBuf> {
 
 /// Writes the bookmarks file in `dir`, never over an existing file.
 pub fn save(saved: &[(Browser, Vec<Tab>)], dir: &Path, stamp: &str) -> Result<PathBuf> {
-    let title = format!("Onglets fermés par Relief le {stamp}");
+    let title = trf("Onglets fermés par Relief le {}", &[&stamp]);
     let html = bookmarks_html(saved, &title);
-    crate::fs::write_new(dir, &format!("Onglets {stamp}"), "html", &html)
+    crate::fs::write_new(dir, &trf("Onglets {}", &[&stamp]), "html", &html)
 }
 
 /// Browsers open right now. Asking does not launch them, and needs no
@@ -241,9 +242,9 @@ fn close(b: Browser) -> Result<()> {
 pub fn save_and_close(b: Browser, tabs: Vec<Tab>, dir: &Path, stamp: &str) -> Result<PathBuf> {
     let path = save(&[(b, tabs)], dir, stamp)?;
     close(b).map_err(|e| {
-        Error::Browser(format!(
-            "{e} · la liste reste enregistrée dans {}",
-            path.display()
+        Error::Browser(trf(
+            "{} · la liste reste enregistrée dans {}",
+            &[&e, &path.display()],
         ))
     })?;
     Ok(path)

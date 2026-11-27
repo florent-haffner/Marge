@@ -1,5 +1,6 @@
 //! Suggestions: one expandable card per detector, with selection and actions.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashSet;
 
 use egui::{Align, CornerRadius, Layout, Margin, Sense, Ui, vec2};
@@ -33,9 +34,9 @@ enum CardAction {
 
 pub(crate) fn severity_label(s: Severity) -> &'static str {
     match s {
-        Severity::High => "gain important",
-        Severity::Medium => "gain moyen",
-        Severity::Low => "gain faible",
+        Severity::High => tr("gain important"),
+        Severity::Medium => tr("gain moyen"),
+        Severity::Low => tr("gain faible"),
     }
 }
 
@@ -75,8 +76,8 @@ impl ReliefApp {
                 empty_state(
                     ui,
                     ph::CHECK_CIRCLE,
-                    "Rien à optimiser ici",
-                    "Cet emplacement est déjà bien rangé.",
+                    tr("Rien à optimiser ici"),
+                    tr("Cet emplacement est déjà bien rangé."),
                 );
             });
             return;
@@ -120,8 +121,8 @@ impl ReliefApp {
             return;
         };
         match fs::write_script(&path, content) {
-            Ok(()) => self.toast(format!("Script enregistré : {}", path.display()), true),
-            Err(e) => self.toast(format!("Échec de l'écriture du script — {e}"), false),
+            Ok(()) => self.toast(trf("Script enregistré : {}", &[&path.display()]), true),
+            Err(e) => self.toast(trf("Échec de l'écriture du script — {}", &[&e]), false),
         }
     }
 }
@@ -130,9 +131,11 @@ impl ReliefApp {
 fn header(ui: &mut Ui, total: Option<u64>) {
     title_bar(
         ui,
-        "Suggestions",
-        "Rien n'est supprimé sans confirmation : la suppression passe par la corbeille, les conversions écrivent un nouveau fichier.",
-        |ui| total_figure(ui, "récupérable jusqu'à", total),
+        tr("Suggestions"),
+        tr(
+            "Rien n'est supprimé sans confirmation : la suppression passe par la corbeille, les conversions écrivent un nouveau fichier.",
+        ),
+        |ui| total_figure(ui, tr("récupérable jusqu'à"), total),
     );
 }
 
@@ -142,9 +145,9 @@ fn loading(ui: &mut Ui, ffprobe: bool) {
         caption(
             ui,
             if ffprobe {
-                "Empreintes des doublons, inspection des vidéos avec ffprobe…"
+                tr("Empreintes des doublons, inspection des vidéos avec ffprobe…")
             } else {
-                "Empreintes des doublons…"
+                tr("Empreintes des doublons…")
             },
         );
     });
@@ -195,7 +198,10 @@ fn suggestion_card(
                 let more = s.items.len() - MAX_ITEMS;
                 caption(
                     ui,
-                    format!("… {more} autres éléments (le script et la sélection les incluent)"),
+                    trf(
+                        "… {} autres éléments (le script et la sélection les incluent)",
+                        &[&more],
+                    ),
                 );
             }
             action
@@ -221,7 +227,7 @@ fn card_head(ui: &mut Ui, s: &Suggestion, index: usize, open: bool, p: &Palette)
             });
             caption(
                 ui,
-                format!("{} élément(s)", util::count(s.items.len() as u64)),
+                trf("{} élément(s)", &[&util::count(s.items.len() as u64)]),
             );
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -255,18 +261,18 @@ fn card_buttons(ui: &mut Ui, s: &Suggestion, checked: &mut HashSet<NodeId>) -> O
         Action::Trash => {
             let all = checked.len() == s.items.len();
             let (glyph, label) = if all {
-                (ph::X, "Tout décocher")
+                (ph::X, tr("Tout décocher"))
             } else {
-                (ph::CHECK, "Tout cocher")
+                (ph::CHECK, tr("Tout cocher"))
             };
             if secondary_button(ui, glyph, label).clicked() {
                 toggle_all(checked, &s.items);
             }
             let n = checked.len();
             let label = if n == 0 {
-                "Cochez des éléments à mettre à la corbeille".to_owned()
+                tr("Cochez des éléments à mettre à la corbeille").to_owned()
             } else {
-                format!("{}  Mettre {n} élément(s) à la corbeille…", ph::TRASH)
+                trf("{}  Mettre {} élément(s) à la corbeille…", &[&ph::TRASH, &n])
             };
             if danger_button(ui, &label, n > 0).clicked() {
                 action = Some(CardAction::Trash(
@@ -277,18 +283,18 @@ fn card_buttons(ui: &mut Ui, s: &Suggestion, checked: &mut HashSet<NodeId>) -> O
         }
         Action::Script => {
             if s.kind == Kind::CompressVideo
-                && primary_button(ui, &format!("{}  Optimiser automatiquement…", ph::MAGIC_WAND))
-                    .on_hover_text("Relief encode les vidéos une à une et met chacune à la place de son original, gardé de côté.")
+                && primary_button(ui, &trf("{}  Optimiser automatiquement…", &[&ph::MAGIC_WAND]))
+                    .on_hover_text(tr("Relief encode les vidéos une à une et met chacune à la place de son original, gardé de côté."))
                     .clicked()
             {
                 action = Some(CardAction::Optimize(
                     s.items.iter().map(|i| (i.node, i.savings)).collect(),
                 ));
             }
-            if secondary_button(ui, ph::CLIPBOARD_TEXT, "Copier le script").clicked() {
+            if secondary_button(ui, ph::CLIPBOARD_TEXT, tr("Copier le script")).clicked() {
                 ui.ctx().copy_text(s.script());
             }
-            if secondary_button(ui, ph::FLOPPY_DISK, "Enregistrer le script…").clicked() {
+            if secondary_button(ui, ph::FLOPPY_DISK, tr("Enregistrer le script…")).clicked() {
                 action = Some(CardAction::SaveScript(s.script()));
             }
         }
@@ -360,7 +366,7 @@ fn item_row(
             caption(ui, &item.note);
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if icon_button(ui, ph::ARROW_SQUARE_OUT, "Révéler").clicked() {
+            if icon_button(ui, ph::ARROW_SQUARE_OUT, tr("Révéler")).clicked() {
                 fs::reveal(&tree.path(item.node));
             }
             if let Some(cmd) = &item.command

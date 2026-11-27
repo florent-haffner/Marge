@@ -1,5 +1,6 @@
 //! Windows: programs registered for "Add or remove programs".
 
+use crate::i18n::tr;
 use std::path::PathBuf;
 
 use super::{App, Removal, Source};

@@ -1,6 +1,7 @@
 //! Batch video optimisation in the interface: the confirmation, the running
 //! batch, resuming an interrupted one, and emptying the originals kept aside.
 
+use crate::i18n::{tr, trf};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -101,15 +102,15 @@ impl BatchReport {
         BatchReport {
             root,
             done: vec![
-                ("Série - S01E01.mp4".into(), mb(812)),
-                ("Série - S01E02.mp4".into(), mb(764)),
-                ("Série - S01E03.mp4".into(), mb(905)),
-                ("Série - S01E04.mp4".into(), mb(698)),
+                (tr("Série - S01E01.mp4").into(), mb(812)),
+                (tr("Série - S01E02.mp4").into(), mb(764)),
+                (tr("Série - S01E03.mp4").into(), mb(905)),
+                (tr("Série - S01E04.mp4").into(), mb(698)),
             ],
             saved: mb(812 + 764 + 905 + 698),
             skipped: vec![(
-                "Série - S01E05.mkv".into(),
-                "gain trop faible (1,1 Go au lieu de 1,2 Go) : original gardé".into(),
+                tr("Série - S01E05.mkv").into(),
+                tr("gain trop faible (1,1 Go au lieu de 1,2 Go) : original gardé").into(),
             )],
             left: 0,
         }
@@ -117,26 +118,25 @@ impl BatchReport {
 
     pub fn title(&self) -> String {
         match (self.done.len(), self.left) {
-            (0, 0) => "Aucune vidéo remplacée".to_owned(),
-            (_, 0) => "Optimisation terminée".to_owned(),
-            _ => "Optimisation arrêtée".to_owned(),
+            (0, 0) => tr("Aucune vidéo remplacée").to_owned(),
+            (_, 0) => tr("Optimisation terminée").to_owned(),
+            _ => tr("Optimisation arrêtée").to_owned(),
         }
     }
 
     pub fn subtitle(&self) -> String {
-        let mut parts = vec![format!(
+        let mut parts = vec![trf(
             "{} vidéo(s) optimisée(s) · {} gagnés",
-            self.done.len(),
-            util::size(self.saved)
+            &[&self.done.len(), &util::size(self.saved)],
         )];
         if !self.skipped.is_empty() {
-            parts.push(format!(
+            parts.push(trf(
                 "{} laissée(s) telle(s) quelle(s)",
-                self.skipped.len()
+                &[&self.skipped.len()],
             ));
         }
         if self.left > 0 {
-            parts.push(format!("{} restante(s)", self.left));
+            parts.push(trf("{} restante(s)", &[&self.left]));
         }
         parts.join(" · ")
     }
@@ -197,13 +197,13 @@ impl ReliefApp {
         };
         if !self.ffprobe {
             self.toast(
-                "ffmpeg est introuvable : installez-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relancez Relief.",
+                tr("ffmpeg est introuvable : installez-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relancez Relief."),
                 false,
             );
             return;
         }
         if self.batch.is_some() {
-            self.toast("Une optimisation est déjà en cours.", false);
+            self.toast(tr("Une optimisation est déjà en cours."), false);
             return;
         }
         let videos = items
@@ -385,8 +385,8 @@ impl ReliefApp {
                 ui,
                 ph::FILM_STRIP,
                 p.accent,
-                &format!("Optimiser {n} vidéo(s) ?"),
-                &format!("Gain estimé : {} · encodage sur cet ordinateur", util::size(gain)),
+                &trf("Optimiser {} vidéo(s) ?", &[&n]),
+                &trf("Gain estimé : {} · encodage sur cet ordinateur", &[&util::size(gain)]),
             );
             ui.add_space(10.0);
             egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
@@ -408,19 +408,16 @@ impl ReliefApp {
                 }
             });
             ui.add_space(10.0);
-            ui.label(text("Encodage", 13.0, Weight::Semibold));
+            ui.label(text(tr("Encodage"), 13.0, Weight::Semibold));
             ui.radio_value(
                 &mut pending.hardware,
                 false,
-                "Logiciel (x265) : les fichiers les plus petits, mais lent — recommandé",
+                tr("Logiciel (x265) : les fichiers les plus petits, mais lent — recommandé"),
             );
             let label = match (self.hw_encoder, hw) {
-                (None, _) => "Matériel : recherche de la puce graphique…".to_owned(),
-                (Some(_), None) => "Matériel : aucun encodeur matériel HEVC sur cet ordinateur".to_owned(),
-                (Some(_), Some(name)) => format!(
-                    "Matériel ({}) : 10 à 20 fois plus rapide, fichiers 20 à 40 % plus gros",
-                    name.trim_start_matches("hevc_")
-                ),
+                (None, _) => tr("Matériel : recherche de la puce graphique…").to_owned(),
+                (Some(_), None) => tr("Matériel : aucun encodeur matériel HEVC sur cet ordinateur").to_owned(),
+                (Some(_), Some(name)) => trf("Matériel ({}) : 10 à 20 fois plus rapide, fichiers 20 à 40 % plus gros", &[&name.trim_start_matches("hevc_")]),
             };
             ui.add_enabled_ui(hw.is_some(), |ui| {
                 ui.radio_value(&mut pending.hardware, true, label);
@@ -428,30 +425,19 @@ impl ReliefApp {
             ui.add_space(10.0);
             let kept = pending.root.join(transcode::QUARANTINE);
             for line in [
-                format!(
-                    "{}  Chaque vidéo est encodée sur cet ordinateur, vérifiée (même durée, toutes les pistes, au moins 10 % plus petite), puis prend la place de l'original sous le même nom en .mp4 : Plex retrouve l'épisode.",
-                    ph::CHECK_CIRCLE
-                ),
-                format!(
-                    "{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Relief proposera de le vider dans {} jours.",
-                    ph::ARCHIVE,
-                    kept.display(),
-                    transcode::KEEP_DAYS
-                ),
-                format!(
-                    "{}  Compte souvent plusieurs heures. L'ordinateur reste éveillé ; vous pouvez arrêter à tout moment et reprendre au prochain lancement.",
-                    ph::CLOCK
-                ),
+                trf("{}  Chaque vidéo est encodée sur cet ordinateur, vérifiée (même durée, toutes les pistes, au moins 10 % plus petite), puis prend la place de l'original sous le même nom en .mp4 : Plex retrouve l'épisode.", &[&ph::CHECK_CIRCLE]),
+                trf("{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Relief proposera de le vider dans {} jours.", &[&ph::ARCHIVE, &kept.display(), &transcode::KEEP_DAYS]),
+                trf("{}  Compte souvent plusieurs heures. L'ordinateur reste éveillé ; vous pouvez arrêter à tout moment et reprendre au prochain lancement.", &[&ph::CLOCK]),
             ] {
                 ui.label(text(line, 12.5, Weight::Regular).color(p.muted));
             }
             ui.add_space(14.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let ok = ui.add_enabled_ui(n > 0, |ui| primary_button(ui, "Lancer l'optimisation"));
+                let ok = ui.add_enabled_ui(n > 0, |ui| primary_button(ui, tr("Lancer l'optimisation")));
                 if ok.inner.clicked() {
                     start = true;
                 }
-                if secondary_button(ui, "", "Annuler").clicked() {
+                if secondary_button(ui, "", tr("Annuler")).clicked() {
                     cancel = true;
                 }
             });
@@ -520,12 +506,7 @@ impl ReliefApp {
             if !r.done.is_empty() {
                 ui.label(
                     text(
-                        format!(
-                            "{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Relief proposera ensuite de libérer la place.",
-                            ph::ARCHIVE,
-                            kept.display(),
-                            util::date(util::now() + transcode::KEEP_DAYS * 86_400)
-                        ),
+                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Relief proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &util::date(util::now() + transcode::KEEP_DAYS * 86_400)]),
                         12.5,
                         Weight::Regular,
                     )
@@ -535,11 +516,7 @@ impl ReliefApp {
             if r.left > 0 {
                 ui.label(
                     text(
-                        format!(
-                            "{}  Les {} vidéo(s) restante(s) peuvent être reprises depuis les Suggestions.",
-                            ph::PLAY,
-                            r.left
-                        ),
+                        trf("{}  Les {} vidéo(s) restante(s) peuvent être reprises depuis les Suggestions.", &[&ph::PLAY, &r.left]),
                         12.5,
                         Weight::Regular,
                     )
@@ -548,11 +525,11 @@ impl ReliefApp {
             }
             ui.add_space(14.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if primary_button(ui, "Fermer").clicked() {
+                if primary_button(ui, tr("Fermer")).clicked() {
                     close = true;
                 }
                 if !r.done.is_empty()
-                    && secondary_button(ui, ph::FOLDER_OPEN, "Afficher les originaux").clicked()
+                    && secondary_button(ui, ph::FOLDER_OPEN, tr("Afficher les originaux")).clicked()
                 {
                     crate::fs::reveal(&kept);
                 }
@@ -574,23 +551,18 @@ impl ReliefApp {
             width: 520.0,
             glyph: ph::TRASH,
             color: p.danger,
-            title: format!(
+            title: trf(
                 "Supprimer définitivement {} original(aux) ?",
-                util::count(q.files)
+                &[&util::count(q.files)],
             ),
-            subtitle: format!("{} libérés · sans retour possible", util::size(q.size)),
-            action: "Supprimer définitivement",
+            subtitle: trf("{} libérés · sans retour possible", &[&util::size(q.size)]),
+            action: tr("Supprimer définitivement"),
             enabled: true,
         };
         let choice = widgets::confirm(ctx, &spec, |ui| {
             ui.label(
                 text(
-                    format!(
-                        "{}  Les vidéos de « {} » ont été remplacées par leur version optimisée le {}. Un partage réseau n'a pas de corbeille : ces originaux seront effacés pour de bon.",
-                        ph::WARNING,
-                        q.path.display(),
-                        util::date(q.since)
-                    ),
+                    trf("{}  Les vidéos de « {} » ont été remplacées par leur version optimisée le {}. Un partage réseau n'a pas de corbeille : ces originaux seront effacés pour de bon.", &[&ph::WARNING, &q.path.display(), &util::date(q.since)]),
                     12.5,
                     Weight::Regular,
                 )
@@ -624,20 +596,23 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
                 p.accent,
                 36.0,
                 text(
-                    format!("Optimisation des vidéos · {}/{}", b.index + 1, b.total),
+                    trf(
+                        "Optimisation des vidéos · {}/{}",
+                        &[&(b.index + 1), &b.total],
+                    ),
                     15.0,
                     Weight::Semibold,
                 ),
-                format!("En cours : {}", b.name),
+                trf("En cours : {}", &[&b.name]),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if secondary_button(ui, ph::STOP, "Arrêter maintenant").clicked() {
+                if secondary_button(ui, ph::STOP, tr("Arrêter maintenant")).clicked() {
                     action = Some(BannerAction::StopNow);
                 }
                 let label = if b.stopping {
-                    "Arrêt après celle-ci…"
+                    tr("Arrêt après celle-ci…")
                 } else {
-                    "Arrêter après celle-ci"
+                    tr("Arrêter après celle-ci")
                 };
                 let after =
                     ui.add_enabled_ui(!b.stopping, |ui| secondary_button(ui, ph::PAUSE, label));
@@ -652,10 +627,12 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
         ui.horizontal(|ui| {
             caption(
                 ui,
-                format!(
-                    "{:.0} % du lot · vidéo en cours {:.0} %",
-                    b.overall() * 100.0,
-                    b.fraction * 100.0
+                trf(
+                    "{} % du lot · vidéo en cours {} %",
+                    &[
+                        &format!("{:.0}", b.overall() * 100.0),
+                        &format!("{:.0}", b.fraction * 100.0),
+                    ],
                 ),
             );
         });
@@ -669,19 +646,19 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
                 let end = chrono::Local::now() + chrono::Duration::seconds(s as i64);
                 (
                     super::meter::duration(s),
-                    format!("fin vers {}", end.format("%H:%M")),
+                    trf("fin vers {}", &[&end.format("%H:%M")]),
                 )
             });
             let figures = [
                 (
-                    "Temps restant",
+                    tr("Temps restant"),
                     eta.as_ref()
-                        .map_or_else(|| "estimation…".to_owned(), |e| e.0.clone()),
+                        .map_or_else(|| tr("estimation…").to_owned(), |e| e.0.clone()),
                     eta.map_or_else(
-                        || "mesure du rythme".to_owned(),
+                        || tr("mesure du rythme").to_owned(),
                         |e| {
                             if b.stopping {
-                                format!("{} · arrêt demandé", e.1)
+                                trf("{} · arrêt demandé", &[&e.1])
                             } else {
                                 e.1
                             }
@@ -689,19 +666,19 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
                     ),
                 ),
                 (
-                    "Débit",
+                    tr("Débit"),
                     rate.map_or_else(|| "…".to_owned(), super::meter::per_hour),
-                    "de vidéos source".to_owned(),
+                    tr("de vidéos source").to_owned(),
                 ),
                 (
-                    "Gagné",
+                    tr("Gagné"),
                     util::size(b.saved),
-                    format!("{} vidéo(s) remplacée(s)", b.done.len()),
+                    trf("{} vidéo(s) remplacée(s)", &[&b.done.len()]),
                 ),
                 (
-                    "Compression",
+                    tr("Compression"),
                     ratio.map_or_else(|| "…".to_owned(), |r| format!("−{r:.0} %")),
-                    "de place économisée".to_owned(),
+                    tr("de place économisée").to_owned(),
                 ),
             ];
             for (col, (label, value, hint)) in cols.iter_mut().zip(figures) {
@@ -715,7 +692,7 @@ fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
         });
         if b.meter.trend.len() >= 2 {
             ui.add_space(10.0);
-            caption(ui, "Débit au fil du temps");
+            caption(ui, tr("Débit au fil du temps"));
             widgets::sparkline(ui, &b.meter.trend, 44.0, p.accent);
         }
     });
@@ -734,9 +711,9 @@ fn resume_card(ui: &mut Ui, q: &Queue) -> Option<BannerAction> {
                 p.warn,
                 36.0,
                 text(
-                    format!(
+                    trf(
                         "Optimisation interrompue : {} vidéo(s) restante(s)",
-                        q.videos.len()
+                        &[&q.videos.len()],
                     ),
                     15.0,
                     Weight::Semibold,
@@ -744,10 +721,10 @@ fn resume_card(ui: &mut Ui, q: &Queue) -> Option<BannerAction> {
                 q.root.display().to_string(),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if primary_button(ui, "Reprendre").clicked() {
+                if primary_button(ui, tr("Reprendre")).clicked() {
                     action = Some(BannerAction::Resume);
                 }
-                if secondary_button(ui, "", "Abandonner").clicked() {
+                if secondary_button(ui, "", tr("Abandonner")).clicked() {
                     action = Some(BannerAction::Forget);
                 }
             });
@@ -768,33 +745,21 @@ fn quarantine_card(ui: &mut Ui, q: &Quarantine, now: i64) -> Option<BannerAction
                 ui.spacing_mut().item_spacing.y = 1.0;
                 let days = (now - q.since).max(0) / 86_400;
                 ui.label(text(
-                    format!(
-                        "Originaux remplacés : {} ({} fichier(s), depuis {days} jour(s))",
-                        util::size(q.size),
-                        util::count(q.files)
-                    ),
+                    trf("Originaux remplacés : {} ({} fichier(s), depuis {} jour(s))", &[&util::size(q.size), &util::count(q.files), &days]),
                     15.0,
                     Weight::Semibold,
                 ));
                 caption(
                     ui,
                     if due {
-                        format!(
-                            "Les {} jours sont passés : vérifiez les vidéos optimisées dans Plex, puis libérez la place. {}",
-                            transcode::KEEP_DAYS,
-                            q.path.display()
-                        )
+                        trf("Les {} jours sont passés : vérifiez les vidéos optimisées dans Plex, puis libérez la place. {}", &[&transcode::KEEP_DAYS, &q.path.display()])
                     } else {
-                        format!(
-                            "Gardés le temps de vérifier les vidéos optimisées ; vidage proposé le {}. {}",
-                            util::date(q.since + transcode::KEEP_DAYS * 86_400),
-                            q.path.display()
-                        )
+                        trf("Gardés le temps de vérifier les vidéos optimisées ; vidage proposé le {}. {}", &[&util::date(q.since + transcode::KEEP_DAYS * 86_400), &q.path.display()])
                     },
                 );
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if secondary_button(ui, ph::TRASH, "Vider…").clicked() {
+                if secondary_button(ui, ph::TRASH, tr("Vider…")).clicked() {
                     action = Some(BannerAction::Purge(q.clone()));
                 }
             });

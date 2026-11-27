@@ -38,7 +38,14 @@ fn start(target: &Path, view: View) -> Harness<'static, ReliefApp> {
     Harness::builder()
         .with_size([1360.0, 860.0])
         .build_eframe(move |cc| {
-            ReliefApp::new(cc, Some(target), Some(view), Some(ThemePreference::Light))
+            // The labels looked for below are French.
+            ReliefApp::new(
+                cc,
+                Some(target),
+                Some(view),
+                Some(ThemePreference::Light),
+                Some(relief::i18n::Lang::Fr),
+            )
         })
 }
 

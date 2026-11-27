@@ -1,5 +1,6 @@
 //! Moving scanned files to the trash, after confirmation.
 
+use crate::i18n::trf;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -48,12 +49,10 @@ impl ReliefApp {
             .filter(|&n| tree.node(n).alive && n != ROOT)
             .partition(|&n| safety::protected(&tree.path(n)).is_none());
         if let Some(&first) = refused.first() {
-            let why = safety::protected(&tree.path(first)).unwrap_or("protégé");
+            let why =
+                safety::protected(&tree.path(first)).unwrap_or_else(|| crate::i18n::tr("protégé"));
             self.toast(
-                format!(
-                    "{} élément(s) protégé(s) exclu(s) ({why}) : Relief ne touche jamais aux fichiers système ni aux données d'applications.",
-                    refused.len()
-                ),
+                trf("{} élément(s) protégé(s) exclu(s) ({}) : Relief ne touche jamais aux fichiers système ni aux données d'applications.", &[&refused.len(), &why]),
                 false,
             );
         }
@@ -120,18 +119,16 @@ impl ReliefApp {
         self.prune_suggestions();
         match outcome.failed.first() {
             None => self.toast(
-                format!(
+                trf(
                     "{} élément(s) mis à la corbeille · {} libérés",
-                    done.len(),
-                    util::size(freed)
+                    &[&done.len(), &util::size(freed)],
                 ),
                 true,
             ),
             Some(err) => self.toast(
-                format!(
-                    "{} élément(s) à la corbeille, {} échec(s) — {err}",
-                    done.len(),
-                    outcome.failed.len()
+                trf(
+                    "{} élément(s) à la corbeille, {} échec(s) — {}",
+                    &[&done.len(), &outcome.failed.len(), &err],
                 ),
                 false,
             ),

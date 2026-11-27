@@ -19,6 +19,7 @@ pub use browsers::{BrowserPicks, PrivacyPlan};
 pub use files::FileFilter;
 pub use smart::SmartPlan;
 
+use crate::i18n::trf;
 use crate::model::NodeId;
 use crate::ui::app::{ReliefApp, View};
 
@@ -56,7 +57,7 @@ pub(crate) fn ellipsize(s: &str, max: usize) -> String {
         s.to_owned()
     } else {
         let cut: String = s.chars().take(max.saturating_sub(1)).collect();
-        format!("{cut}…")
+        trf("{}…", &[&cut])
     }
 }
 

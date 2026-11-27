@@ -17,6 +17,7 @@
 //! The queue is saved after each video, so an interrupted batch resumes at
 //! next launch.
 
+use crate::i18n::{tr, trf};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -239,18 +240,18 @@ pub fn optimise(
             path: input.to_path_buf(),
         });
     }
-    let source = video::probe(input).ok_or_else(|| fail("ffprobe ne lit pas ce fichier"))?;
+    let source = video::probe(input).ok_or_else(|| fail(tr("ffprobe ne lit pas ce fichier")))?;
     if source.dolby_vision {
-        return Err(fail("Dolby Vision : laissé tel quel"));
+        return Err(fail(tr("Dolby Vision : laissé tel quel")));
     }
     let final_path = input.with_extension(video::output_ext(Some(&source)));
     if final_path != input && final_path.exists() {
-        return Err(fail(&format!(
+        return Err(fail(&trf(
             "{} existe déjà",
-            crate::util::folder_name(&final_path)
+            &[&crate::util::folder_name(&final_path)],
         )));
     }
-    let kept_at = quarantine_path(root, input).ok_or_else(|| fail("hors du dossier choisi"))?;
+    let kept_at = quarantine_path(root, input).ok_or_else(|| fail(tr("hors du dossier choisi")))?;
 
     let temp = temp_dir();
     std::fs::create_dir_all(&temp).map_err(|e| Error::io(&temp, e))?;
@@ -306,7 +307,7 @@ fn encode(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| Error::Video(format!("ffmpeg introuvable : {e}")))?;
+        .map_err(|e| Error::Video(trf("ffmpeg introuvable : {}", &[&e])))?;
     control.pid.store(child.id(), Ordering::SeqCst);
     keep_awake(child.id());
     // Errors are short with `-loglevel error`; read them aside so a full pipe
@@ -332,13 +333,13 @@ fn encode(
     control.pid.store(0, Ordering::SeqCst);
     let errors = stderr.and_then(|t| t.join().ok()).unwrap_or_default();
     if control.stop.load(Ordering::SeqCst) == STOP_NOW {
-        return Err(Error::Video("arrêté".into()));
+        return Err(Error::Video(tr("arrêté").into()));
     }
     if !status.success() {
         let last = errors
             .lines()
             .last()
-            .unwrap_or("échec de l'encodage")
+            .unwrap_or(tr("échec de l'encodage"))
             .to_owned();
         return Err(Error::Video(format!("ffmpeg : {last}")));
     }
@@ -365,7 +366,7 @@ fn keep_awake(pid: u32) {
 
 /// Checks the encoded file against its source; returns the bytes saved.
 fn check(input: &Path, source: &Probe, encoded: &Path) -> Result<u64> {
-    let out = video::probe(encoded).ok_or_else(|| Error::Video("résultat illisible".into()))?;
+    let out = video::probe(encoded).ok_or_else(|| Error::Video(tr("résultat illisible").into()))?;
     let size = |p: &Path| {
         std::fs::metadata(p)
             .map(|m| m.len())
@@ -382,34 +383,37 @@ pub fn verify(
     out_size: u64,
 ) -> std::result::Result<u64, String> {
     if out.codec != "hevc" {
-        return Err(format!("codec inattendu : {}", out.codec));
+        return Err(trf("codec inattendu : {}", &[&out.codec]));
     }
     let tolerance = (source.duration * 0.005).max(1.0);
     if source.duration > 0.0 && (out.duration - source.duration).abs() > tolerance {
-        return Err(format!(
-            "durée différente ({:.0} s au lieu de {:.0} s)",
-            out.duration, source.duration
+        return Err(trf(
+            "durée différente ({} s au lieu de {} s)",
+            &[
+                &format!("{:.0}", out.duration),
+                &format!("{:.0}", source.duration),
+            ],
         ));
     }
     if out.audio.len() != source.audio.len() {
-        return Err(format!(
+        return Err(trf(
             "{} piste(s) audio au lieu de {}",
-            out.audio.len(),
-            source.audio.len()
+            &[&out.audio.len(), &source.audio.len()],
         ));
     }
     if out.subtitles.len() != source.subtitles.len() {
-        return Err(format!(
+        return Err(trf(
             "{} sous-titre(s) au lieu de {}",
-            out.subtitles.len(),
-            source.subtitles.len()
+            &[&out.subtitles.len(), &source.subtitles.len()],
         ));
     }
     if out_size as f64 > source_size as f64 * (1.0 - MIN_GAIN) {
-        return Err(format!(
+        return Err(trf(
             "gain trop faible ({} au lieu de {}) : original gardé",
-            crate::util::size(out_size),
-            crate::util::size(source_size)
+            &[
+                &crate::util::size(out_size),
+                &crate::util::size(source_size),
+            ],
         ));
     }
     Ok(source_size - out_size)
@@ -442,7 +446,7 @@ fn put_in_place(
 ) -> Result<()> {
     let dir = input
         .parent()
-        .ok_or_else(|| Error::Video("dossier introuvable".into()))?;
+        .ok_or_else(|| Error::Video(tr("dossier introuvable").into()))?;
     let name = final_path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -454,12 +458,12 @@ fn put_in_place(
         remove_part(&part);
         return Err(copied
             .err()
-            .unwrap_or_else(|| Error::Video("copie incomplète".into())));
+            .unwrap_or_else(|| Error::Video(tr("copie incomplète").into())));
     }
     let quarantine = root.join(QUARANTINE);
     let moved = kept_at
         .parent()
-        .ok_or_else(|| Error::Video("dossier introuvable".into()))
+        .ok_or_else(|| Error::Video(tr("dossier introuvable").into()))
         .and_then(|p| std::fs::create_dir_all(p).map_err(|e| Error::io(p, e)))
         .and_then(|()| std::fs::rename(input, kept_at).map_err(|e| Error::io(input, e)));
     if let Err(e) = moved {

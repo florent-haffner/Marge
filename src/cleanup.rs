@@ -5,6 +5,7 @@
 //! permanently deletes its *content* (the folders themselves are kept), so
 //! the UI always asks for confirmation first.
 
+use crate::i18n::tr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -22,9 +23,9 @@ pub enum Group {
 impl Group {
     pub fn label(self) -> &'static str {
         match self {
-            Group::Trash => "Corbeille",
-            Group::Browser => "Caches des navigateurs",
-            Group::Developer => "Caches de développement",
+            Group::Trash => tr("Corbeille"),
+            Group::Browser => tr("Caches des navigateurs"),
+            Group::Developer => tr("Caches de développement"),
         }
     }
 }
@@ -52,8 +53,15 @@ type Candidate = (
     &'static str,
 );
 
-const TRASH_NOTE: &str = "Suppression définitive du contenu de la corbeille.";
-const BROWSER_NOTE: &str = "Fermez le navigateur avant de vider son cache. Les cookies, mots de passe et l'historique ne sont pas touchés.";
+fn trash_note() -> &'static str {
+    tr("Suppression définitive du contenu de la corbeille.")
+}
+
+fn browser_note() -> &'static str {
+    tr(
+        "Fermez le navigateur avant de vider son cache. Les cookies, mots de passe et l'historique ne sont pas touchés.",
+    )
+}
 
 /// `base` followed by each of `parts`.
 fn join(base: &Path, parts: &[&str]) -> PathBuf {
@@ -63,7 +71,7 @@ fn join(base: &Path, parts: &[&str]) -> PathBuf {
 }
 
 fn browser(label: &'static str, id: &'static str, paths: Vec<PathBuf>) -> Candidate {
-    (Group::Browser, label, id, paths, BROWSER_NOTE)
+    (Group::Browser, label, id, paths, browser_note())
 }
 
 fn developer(
@@ -85,10 +93,10 @@ fn candidates() -> Vec<Candidate> {
         out.extend([
             (
                 Group::Trash,
-                "Corbeille",
+                tr("Corbeille"),
                 "trash",
                 vec![j(&[".Trash"])],
-                TRASH_NOTE,
+                trash_note(),
             ),
             browser("Google Chrome", "browser", vec![c("Google/Chrome")]),
             browser(
@@ -108,19 +116,19 @@ fn candidates() -> Vec<Candidate> {
                 "Homebrew",
                 "homebrew",
                 vec![c("Homebrew")],
-                "Téléchargements de bouteilles déjà installées (brew cleanup fait pareil).",
+                tr("Téléchargements de bouteilles déjà installées (brew cleanup fait pareil)."),
             ),
             developer(
                 "pip / uv",
                 "python",
                 vec![c("pip"), c("uv")],
-                "Paquets Python téléchargés, re-téléchargés au besoin.",
+                tr("Paquets Python téléchargés, re-téléchargés au besoin."),
             ),
             developer(
                 "Xcode DerivedData",
                 "xcode",
                 vec![j(&["Library", "Developer", "Xcode", "DerivedData"])],
-                "Builds intermédiaires Xcode, régénérés à la prochaine compilation.",
+                tr("Builds intermédiaires Xcode, régénérés à la prochaine compilation."),
             ),
         ]);
     } else if cfg!(windows) {
@@ -157,16 +165,16 @@ fn candidates() -> Vec<Candidate> {
                 vec![l(&["Mozilla", "Firefox", "Profiles"])],
             ),
             developer(
-                "Fichiers temporaires",
+                tr("Fichiers temporaires"),
                 "temp",
                 vec![l(&["Temp"])],
-                "Dossier TEMP de l'utilisateur ; les fichiers en cours d'utilisation sont ignorés.",
+                tr("Dossier TEMP de l'utilisateur ; les fichiers en cours d'utilisation sont ignorés."),
             ),
             developer(
                 "pip",
                 "python",
                 vec![l(&["pip", "Cache"])],
-                "Paquets Python téléchargés.",
+                tr("Paquets Python téléchargés."),
             ),
         ]);
     } else {
@@ -177,13 +185,13 @@ fn candidates() -> Vec<Candidate> {
         out.extend([
             (
                 Group::Trash,
-                "Corbeille",
+                tr("Corbeille"),
                 "trash",
                 vec![
                     j(&[".local", "share", "Trash", "files"]),
                     j(&[".local", "share", "Trash", "info"]),
                 ],
-                TRASH_NOTE,
+                trash_note(),
             ),
             browser(
                 "Google Chrome / Chromium",
@@ -197,13 +205,13 @@ fn candidates() -> Vec<Candidate> {
                 "pip / uv",
                 "python",
                 vec![c("pip"), c("uv")],
-                "Paquets Python téléchargés.",
+                tr("Paquets Python téléchargés."),
             ),
             developer(
-                "Miniatures",
+                tr("Miniatures"),
                 "thumbnails",
                 vec![c("thumbnails")],
-                "Vignettes d'images, recréées à l'affichage.",
+                tr("Vignettes d'images, recréées à l'affichage."),
             ),
         ]);
     }
@@ -212,13 +220,13 @@ fn candidates() -> Vec<Candidate> {
             "npm",
             "npm",
             vec![j(&[".npm", "_cacache"])],
-            "Cache de paquets npm (npm cache clean fait pareil).",
+            tr("Cache de paquets npm (npm cache clean fait pareil)."),
         ),
         developer(
-            "Cargo (registre)",
+            tr("Cargo (registre)"),
             "cargo",
             vec![j(&[".cargo", "registry", "cache"])],
-            "Archives .crate téléchargées, re-téléchargées au besoin.",
+            tr("Archives .crate téléchargées, re-téléchargées au besoin."),
         ),
     ]);
     out
@@ -262,13 +270,13 @@ pub fn discover() -> Vec<Target> {
             0,
             Target {
                 group: Group::Trash,
-                label: "Corbeille".into(),
+                label: tr("Corbeille").into(),
                 id: "trash",
                 paths: Vec::new(),
                 size: 0,
                 files: items.len() as u64,
                 blocked: false,
-                note: TRASH_NOTE,
+                note: trash_note(),
             },
         );
     }
