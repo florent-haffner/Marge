@@ -200,7 +200,11 @@ impl ReliefApp {
             .and_then(|file| {
                 mb.send(Msg::UpdateProgress(2.0));
                 let target = selfupdate::target(kind)?;
-                selfupdate::install(&file, kind, &target)
+                let launch = selfupdate::install(&file, kind, &target)?;
+                if kind == Kind::WindowsExe {
+                    selfupdate::record_installed_version(release.version);
+                }
+                Ok(launch)
             })
             .map_err(|e| e.to_string());
             mb.send(Msg::UpdateInstalled(result));

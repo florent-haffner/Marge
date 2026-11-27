@@ -125,7 +125,7 @@ Latest version: **[0.2.1](https://github.com/florent-haffner/Relief/releases/tag
 | System                                  | File                                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |
 | macOS 11+ (Apple Silicon and Intel)     | [Relief-0.2.1-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-macos-universal.dmg) |
-| Windows (x86_64)                        | [Relief-0.2.1-windows-x86_64.zip](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-windows-x86_64.zip) |
+| Windows (x86_64)                        | [Installer](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-windows-x86_64-setup.exe) · [portable .zip](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-windows-x86_64.zip) |
 | Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-x86_64-unknown-linux-gnu.tar.gz) |
 | Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-aarch64-unknown-linux-gnu.tar.gz) |
 
@@ -175,8 +175,13 @@ the bare binary.
 
 ### Windows
 
-Unzip the `.zip` and run `Relief.exe`. The binary is not signed yet: SmartScreen warns on first launch
+Run the installer (`…-setup.exe`): it installs Relief for your user, without administrator rights, in
+`%LOCALAPPDATA%\Programs\Relief`, adds it to the Start menu (and, if you tick it, to the desktop), and lists it in
+« Installed apps » to uninstall it. A newer installer replaces the installed version; Relief also updates itself
+from « Réglages ». The installer and Relief are not signed yet: SmartScreen warns on first launch
 (› **More info** › **Run anyway**).
+
+Portable: unzip the `.zip` and run `Relief.exe`.
 
 ## Building from source
 
