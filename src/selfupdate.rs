@@ -302,6 +302,25 @@ pub fn install(file: &Path, kind: Kind, target: &Path) -> Result<PathBuf> {
     }
 }
 
+/// Windows: the version shown in "Installed apps" follows an update made by
+/// Relief itself (the installer, `packaging/windows/relief.iss`, wrote it
+/// once under its fixed AppId). Nothing happens without that entry (a copy
+/// unzipped by hand).
+pub fn record_installed_version(version: Version) {
+    #[cfg(windows)]
+    {
+        use winreg::RegKey;
+        use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+        const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F0D2C4B-8E3A-4B1F-9C57-2A8E4D1B7F30}_is1";
+        if let Ok(k) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(KEY, KEY_SET_VALUE)
+        {
+            let _ = k.set_value("DisplayVersion", &version.to_string());
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = version;
+}
+
 /// `name` somewhere under `dir` (archives hold a `Relief-<version>-…` folder).
 fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     for e in std::fs::read_dir(dir).ok()?.flatten() {

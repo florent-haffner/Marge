@@ -1,7 +1,6 @@
 //! Linux: Flatpak, Snap, desktop entries owned by the system package manager,
 //! and AppImages.
 
-use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

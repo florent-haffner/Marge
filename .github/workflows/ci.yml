@@ -48,3 +48,15 @@ jobs:
 
       - name: Tests
         run: cargo test
+
+      # L'installateur Windows est compilé ici aussi, pour être vérifié avant de poser un tag.
+      - name: Installateur Windows (Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp "/DAppVersion=0.0.0" packaging\windows\relief.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item dist\*-setup.exe

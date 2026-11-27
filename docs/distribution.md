@@ -7,7 +7,7 @@
 3. The [`release.yml`](../.github/workflows/release.yml) workflow:
    - checks that the tag matches the version and creates the tag's GitHub release;
    - uploads to it, with their SHA-256 checksums: the universal `.dmg` for macOS, the AppImage and `.tar.gz` for
-     Linux (x86_64 and ARM64), the `.zip` for Windows.
+     Linux (x86_64 and ARM64), the installer (`-setup.exe`) and the `.zip` for Windows.
 
    It can also be started by hand on an existing tag (« Run workflow »).
 4. Once the files are online, replace the old version with the new one in the links of the README's
@@ -28,7 +28,7 @@ tagging.
 | macOS      | `make dmg UNIVERSAL=1`| `Relief-<version>-macos-universal.dmg`          | Apple Silicon + Intel, macOS 11+      |
 | Linux      | `make appimage`       | `Relief-<version>-linux-<arch>.AppImage`        | needs `appimagetool`; GTK 3 taken from the system |
 | Linux      | `make dist`           | `Relief-<version>-<triplet>.tar.gz`             | bare binary                           |
-| Windows    | (workflow)            | `Relief-<version>-windows-x86_64.zip`           | icon embedded by `build.rs`           |
+| Windows    | (workflow)            | `Relief-<version>-windows-x86_64-setup.exe`, `.zip` | Inno Setup installer (`packaging/windows/relief.iss`), per user, no admin rights; icon embedded by `build.rs` |
 
 The application icon is drawn in code (`src/ui/icons.rs`), with a simpler drawing for small sizes, in two
 styles matching the interface: cream contour lines on a bordeaux squircle (light), rosé lines on a warm

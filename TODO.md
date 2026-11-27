@@ -37,7 +37,11 @@
       Signing (~10 $/mois) ; d'ici là, SmartScreen avertit au premier lancement.
 - [x] Installation Linux en une ligne (`scripts/install-linux.sh`, copiée depuis le README) : dernière version,
       empreinte vérifiée, `~/.local/bin` et entrée de menu ; testée dans un conteneur Ubuntu 24.04 (ARM64).
-- [ ] Installeur Windows (`.msi` avec `cargo-wix`, ou `winget`) et paquets Linux (`.deb`, Flathub), Homebrew Cask.
+- [x] Installateur Windows (Inno Setup, `packaging/windows/relief.iss`) : sans droits administrateur, menu
+      Démarrer, désinstallation, une nouvelle version remplace l'ancienne ; compilé par la CI et la release.
+- [ ] Tester l'installateur Windows sur une vraie machine (installation, mise à jour par-dessus, mise à jour
+      intégrée qui suit dans « Applications installées », désinstallation).
+- [ ] `winget`, paquets Linux (`.deb`, Flathub), Homebrew Cask.
 - [ ] AppImage autonome (GTK embarqué avec linuxdeploy) si GTK 3 absent pose problème.
 - [x] Icône Windows (`.ico` dans l'exécutable, `build.rs`) et entrée de bureau Linux (`packaging/linux`).
 - [x] Vérification des mises à jour au lancement (API GitHub, annonce dans la barre latérale et « À propos »).
