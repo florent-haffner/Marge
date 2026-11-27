@@ -1,5 +1,19 @@
 # TODO
 
+## En priorité
+
+- [ ] **Refactoring : doublons et code inutilisé**, sans changer le comportement et avec prudence (rien n'est
+      supprimé sans avoir vérifié qu'il ne sert vraiment nulle part : oublis possibles, usages indirects, options
+      en ligne de commande, tests). À faire en session accompagnée, pas en tâche automatique.
+  - Doublons apparus ces derniers jours : vues de l'interface, recherche de mise à jour (`update.rs`) et
+    installation (`selfupdate.rs`), nettoyage des navigateurs (`privacy.rs`) et des caches (`cleanup.rs`),
+    scripts d'installation (`install_app.sh`, `install-linux.sh`), listes de noms de caches, agents HTTP, appels
+    à `lsregister`. Ne factoriser que ce qui est vraiment identique.
+  - Code inutilisé : fonctions, champs, messages et widgets restés des anciennes vues (Nettoyage, bannière,
+    fenêtre « À propos »), clés de traduction sans usage, dépendances Cargo (`cargo machete`), scripts plus
+    appelés. Lister d'abord, faire valider, puis retirer.
+  - `make check` vert et captures identiques avant / après.
+
 ## Distribution
 
 - [x] Renommer Strata en **Relief** (26 novembre 2026) : « Strata » était déjà pris (crate `strata`,
@@ -224,6 +238,12 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
 - [ ] Chiffres tabulaires pour aligner les tailles (egui n'active pas encore les variantes OpenType).
 - [ ] Barre de titre intégrée sous Windows.
 - [ ] Zoom animé de la treemap (agrandissement de la tuile cliquée) et retour arrière animé.
+- [ ] **Ce soir, avant la traduction — garder les réglages des extensions** au nettoyage des navigateurs
+      (`src/privacy.rs`, « Cookies et données de sites ») : les dossiers entiers effacés contiennent aussi les
+      données des extensions (Chromium : origines `chrome-extension_*` dans `Local Storage`, `IndexedDB`,
+      `Service Worker` ; Firefox : `moz-extension+++*` dans `storage/default`). N'effacer que les origines de
+      sites, jamais celles des extensions (ni `Local Extension Settings`, `Sync Extension Settings`), et le
+      vérifier par un test.
 - [ ] **Prochaine étape — traduction** : toute l'interface (y compris « À propos » et les messages d'erreur
       du cœur) dans la langue du système, français gardé tel quel ; anglais, italien et allemand pour
       commencer (espagnol plus tard). Détection au lancement, choix manuel dans Réglages (`settings.json`), textes dans des fichiers
