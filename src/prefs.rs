@@ -52,7 +52,9 @@ impl Default for Prefs {
         Prefs {
             theme: ThemeChoice::System,
             check_updates: true,
-            skip_hidden: false,
+            // Hidden files are mostly settings and application state: left
+            // out by default, regenerable caches aside (see scan.rs).
+            skip_hidden: true,
             same_filesystem: false,
         }
     }
@@ -148,7 +150,7 @@ mod tests {
         let p = Prefs {
             theme: ThemeChoice::Dark,
             check_updates: false,
-            skip_hidden: true,
+            skip_hidden: false,
             same_filesystem: true,
         };
         p.save_to(&f).unwrap();

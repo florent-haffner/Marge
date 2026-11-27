@@ -84,7 +84,8 @@ The interface is in French for now; this documentation quotes its labels as they
   System font, vector icons, collapsible sidebar, integrated title bar on macOS. Nothing is scanned at launch;
   the picker at the top of Analysis switches locations at any time.
 - **Settings**, kept between launches (`settings.json` in Relief's configuration folder): theme (system, light,
-  dark), update check at launch, analysis options, weekly cleanup, and About (version, links, shortcuts).
+  dark), update check at launch, analysis options (hidden files are skipped by default, except regenerable caches
+  such as `.venv`, `.gradle` or `.next`), weekly cleanup, and About (version, links, shortcuts).
 - **Updates**: at launch, Relief asks GitHub whether a newer version exists and, if so, says so discreetly at
   the bottom of the sidebar and in « Réglages ». « Installer » there downloads the file published for this
   system (`.dmg` on macOS, the AppImage or `.tar.gz` on Linux, whichever is running, `.zip` on Windows),

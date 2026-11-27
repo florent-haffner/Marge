@@ -30,7 +30,9 @@ pub(super) fn build_artifacts(tree: &Tree, cfg: &Config) -> Option<Suggestion> {
             "node_modules" => Some("dépendances npm (npm install)"),
             "target" if sibling("Cargo.toml") => Some("build Rust (cargo build)"),
             ".venv" | "venv" if n.size > 50 << 20 => Some("environnement Python virtuel"),
-            "__pycache__" | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" => Some("cache Python"),
+            "__pycache__" | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" | ".tox" => {
+                Some("cache Python")
+            }
             ".gradle" | ".next" | ".nuxt" | ".parcel-cache" | ".turbo" => Some("cache de build"),
             "DerivedData" => Some("cache Xcode"),
             "build" | "dist" if sibling("package.json") || sibling("pyproject.toml") => {

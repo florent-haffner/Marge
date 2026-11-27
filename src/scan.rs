@@ -22,8 +22,30 @@ use crate::{Error, Result};
 pub struct ScanOptions {
     /// Do not descend into other mounted file systems (Unix only).
     pub same_filesystem: bool,
-    /// Skip entries whose name starts with a dot.
+    /// Skip entries whose name starts with a dot, except the regenerable
+    /// caches of [`REGENERABLE_HIDDEN`], which suggestions offer to remove.
     pub skip_hidden: bool,
+}
+
+/// Hidden folders that are regenerable build caches: still scanned when
+/// hidden entries are skipped, so that their space shows up and the
+/// suggestions can offer them (`suggest::heuristics::build_artifacts`).
+pub const REGENERABLE_HIDDEN: [&str; 10] = [
+    ".venv",
+    ".tox",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".gradle",
+    ".next",
+    ".nuxt",
+    ".parcel-cache",
+    ".turbo",
+];
+
+/// Is this entry left out when hidden entries are skipped?
+pub fn hidden_skipped(name: &str) -> bool {
+    name.starts_with('.') && !REGENERABLE_HIDDEN.contains(&name)
 }
 
 /// Live counters shared between the scanner and the UI.
@@ -125,7 +147,7 @@ fn scan_dir(path: &Path, ctx: &Ctx<'_>) -> Vec<RawNode> {
         .into_par_iter()
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if ctx.opts.skip_hidden && name.starts_with('.') {
+            if ctx.opts.skip_hidden && hidden_skipped(&name) {
                 return None;
             }
             // `DirEntry::metadata` does not follow symlinks.

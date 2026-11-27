@@ -188,7 +188,7 @@ impl ReliefApp {
                     changed |= row(
                         ui,
                         "Ignorer les fichiers cachés",
-                        "Les fichiers et dossiers dont le nom commence par un point.",
+                        "Les fichiers et dossiers dont le nom commence par un point, sauf les caches régénérables connus (.venv, .gradle, .next…).",
                         |ui| {
                             let label = "Ignorer les fichiers cachés";
                             widgets::switch(ui, &mut self.opts.skip_hidden, label).changed()
