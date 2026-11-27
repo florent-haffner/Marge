@@ -424,6 +424,8 @@ pub fn app_bundle_allowed(path: &Path, home: &Path) -> bool {
 mod tests {
     use super::*;
 
+    // Unix paths: under Windows, /run and /media mean nothing special.
+    #[cfg(unix)]
     #[test]
     fn shares_mounted_under_run_are_user_data() {
         let p = |s: &str| protected_with_home(Path::new(s), None);
