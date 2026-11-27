@@ -183,7 +183,8 @@
 - [ ] Fichiers iCloud évincés (« dataless ») : 0 octet local, aujourd'hui comptés à leur taille apparente.
 - [ ] Espace libre de chaque disque et partage de la barre latérale sur l'accueil, mesuré en tâche de fond
       (un partage réseau injoignable ne doit pas figer l'interface).
-- [ ] Empreinte complète (BLAKE3) optionnelle pour confirmer les doublons avant suppression.
+- [x] Doublons confirmés sur le contenu complet (SHA-256), et fichier modifié depuis l'analyse refusé à la
+      mise à la corbeille (27 novembre 2026).
 - [ ] Cache de scan pour réouvrir instantanément le dernier résultat et comparer deux analyses (ce qui a grossi).
 - [x] Préférences persistantes : thème, vérification des mises à jour, options d'analyse.
 - [ ] Exclusions configurables (motifs, dossiers) et dernier dossier analysé.
