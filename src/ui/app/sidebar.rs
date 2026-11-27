@@ -1,5 +1,6 @@
 //! Sidebar: brand, the four sections, and what runs in the background.
 
+use crate::i18n::{tr, trf};
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Rect, Sense, Ui, vec2};
 
 use super::{ReliefApp, Section, TITLEBAR_INSET};
@@ -108,7 +109,7 @@ impl ReliefApp {
 
 /// Label of the new-version entry.
 pub(crate) fn update_label(release: &Release) -> String {
-    format!("Relief {} disponible", release.version)
+    trf("Relief {} disponible", &[&release.version])
 }
 
 /// Opens the release page in the browser.
@@ -135,17 +136,17 @@ fn update_row(ui: &mut Ui, release: &Release, collapsed: bool) -> egui::Response
 fn batch_row(ui: &mut Ui, b: &super::videos::Batch, collapsed: bool) -> egui::Response {
     let p = palette(ui.ctx());
     let label = match b.eta() {
-        Some(s) => format!(
+        Some(s) => trf(
             "Vidéos {}/{} · {}",
-            b.index + 1,
-            b.total,
-            super::meter::duration(s)
+            &[&(b.index + 1), &b.total, &super::meter::duration(s)],
         ),
-        None => format!(
-            "Vidéos {}/{} · {:.0} %",
-            b.index + 1,
-            b.total,
-            b.overall() * 100.0
+        None => trf(
+            "Vidéos {}/{} · {} %",
+            &[
+                &(b.index + 1),
+                &b.total,
+                &format!("{:.0}", b.overall() * 100.0),
+            ],
         ),
     };
     let resp = status_row(ui, ph::FILM_STRIP, &label, p.text, collapsed);
@@ -200,7 +201,7 @@ fn brand(ui: &mut Ui, logo: &egui::TextureHandle, collapsed: bool) {
         widgets::app_mark(ui.painter(), r, logo);
         if !collapsed {
             ui.add_space(2.0);
-            ui.label(text("Relief", 16.0, Weight::Bold).color(p.text));
+            ui.label(text(tr("Relief"), 16.0, Weight::Bold).color(p.text));
         }
     });
 }

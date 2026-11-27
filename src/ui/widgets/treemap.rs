@@ -1,5 +1,6 @@
 //! Squarified treemap of a folder, two levels deep.
 
+use crate::i18n::{tr, trf};
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use super::caption;
@@ -213,7 +214,7 @@ pub fn treemap(
 
     let children = sized_children(tree, focus, MAX_TILES);
     if children.is_empty() {
-        let empty = format!("{}  Dossier vide", ph::FOLDER_DASHED);
+        let empty = trf("{}  Dossier vide", &[&ph::FOLDER_DASHED]);
         paint.painter.text(
             rect.center(),
             Align2::CENTER_CENTER,
@@ -368,26 +369,30 @@ fn tooltip(ui: &mut Ui, tree: &Tree, id: NodeId, focus: NodeId) {
     });
     let share = n.size as f64 * 100.0 / total as f64;
     ui.label(text(
-        format!("{} · {share:.1} % de ce dossier", util::size(n.size)),
+        trf(
+            "{} · {} % de ce dossier",
+            &[&util::size(n.size), &format!("{:.1}", share)],
+        ),
         12.5,
         Weight::Regular,
     ));
     let detail = if n.is_dir {
-        format!(
+        trf(
             "{} fichiers · modifié le {}",
-            util::count(n.files),
-            util::date(n.mtime)
+            &[&util::count(n.files), &util::date(n.mtime)],
         )
     } else {
-        format!(
+        trf(
             "{} · modifié le {}",
-            n.category.label(),
-            util::date(n.mtime)
+            &[&n.category.label(), &util::date(n.mtime)],
         )
     };
     caption(ui, detail);
     ui.add_space(2.0);
-    caption(ui, "Clic : ouvrir · clic droit : révéler dans le Finder");
+    caption(
+        ui,
+        tr("Clic : ouvrir · clic droit : révéler dans le Finder"),
+    );
 }
 
 #[cfg(test)]

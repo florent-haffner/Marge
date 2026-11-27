@@ -2,6 +2,7 @@
 //! tabs: their processes are found by name, and their windows are asked to
 //! close as if the user clicked their close button. Never a forced kill.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -154,7 +155,7 @@ pub fn linux_close(b: Browser) -> Result<()> {
     }
     if b == Browser::Firefox {
         return Err(Error::Browser(
-            "impossible de fermer Firefox d'ici (installez « wmctrl », ou fermez-le à la main)"
+            tr("impossible de fermer Firefox d'ici (installez « wmctrl », ou fermez-le à la main)")
                 .into(),
         ));
     }
@@ -176,9 +177,9 @@ pub fn linux_close(b: Browser) -> Result<()> {
     if ok {
         Ok(())
     } else {
-        Err(Error::Browser(format!(
+        Err(Error::Browser(trf(
             "{} n'a pas pu être fermé",
-            b.label()
+            &[&b.label()],
         )))
     }
 }

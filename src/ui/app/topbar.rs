@@ -1,5 +1,6 @@
 //! Top bar: sidebar toggle, location picker, breadcrumb, rescan.
 
+use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -26,16 +27,18 @@ enum Pick {
 /// Title and subtitle of the location picker.
 pub(crate) fn picker_labels(scanning: Option<&Path>, tree: Option<&Tree>) -> (String, String) {
     match (scanning, tree) {
-        (Some(target), _) => (util::folder_name(target), "Analyse en cours…".to_owned()),
+        (Some(target), _) => (
+            util::folder_name(target),
+            tr("Analyse en cours…").to_owned(),
+        ),
         (None, Some(t)) => (
             util::folder_name(&t.root_path),
-            format!(
+            trf(
                 "{} · {} fichiers",
-                util::size(t.root().size),
-                util::count(t.root().files)
+                &[&util::size(t.root().size), &util::count(t.root().files)],
             ),
         ),
-        (None, None) => ("Choisir un dossier".to_owned(), String::new()),
+        (None, None) => (tr("Choisir un dossier").to_owned(), String::new()),
     }
 }
 
@@ -55,11 +58,14 @@ impl ReliefApp {
         window_drag(ui);
         ui.horizontal_centered(|ui| {
             let action = if self.sidebar_collapsed {
-                "Afficher"
+                tr("Afficher")
             } else {
-                "Masquer"
+                tr("Masquer")
             };
-            let tip = format!("{action} la barre latérale  {}", crate::ui::cmd_key("B"));
+            let tip = trf(
+                "{} la barre latérale  {}",
+                &[&action, &crate::ui::cmd_key("B")],
+            );
             if icon_button(ui, ph::SIDEBAR_SIMPLE, &tip).clicked() {
                 self.sidebar_collapsed = !self.sidebar_collapsed;
             }
@@ -240,7 +246,7 @@ fn picker_menu(resp: &Response, places: &[Place]) -> Option<Pick> {
     egui::Popup::menu(resp).width(300.0).show(|ui| {
         ui.set_min_width(300.0);
         ui.add_space(2.0);
-        ui.label(text("  EMPLACEMENTS", 10.5, Weight::Semibold).color(p.faint));
+        ui.label(text(tr("  EMPLACEMENTS"), 10.5, Weight::Semibold).color(p.faint));
         for place in places {
             let label = format!("{}   {}", icons::place(place.kind), place.label);
             let clicked = ui
@@ -253,7 +259,7 @@ fn picker_menu(resp: &Response, places: &[Place]) -> Option<Pick> {
         }
         ui.separator();
         let browse = entry(
-            format!("{}   Choisir un dossier…", ph::FOLDER_PLUS),
+            trf("{}   Choisir un dossier…", &[&ph::FOLDER_PLUS]),
             Weight::Medium,
         );
         if ui
@@ -299,18 +305,21 @@ fn scan_info(ui: &mut Ui, tree: &Tree, elapsed: Duration) -> bool {
     let rescan = icon_button(
         ui,
         ph::ARROWS_CLOCKWISE,
-        &format!("Réanalyser  {}", crate::ui::cmd_key("R")),
+        &trf("Réanalyser  {}", &[&crate::ui::cmd_key("R")]),
     )
     .clicked();
     let errors = if tree.errors > 0 {
-        format!(" · {} inaccessibles", util::count(tree.errors))
+        trf(" · {} inaccessibles", &[&util::count(tree.errors)])
     } else {
         String::new()
     };
-    let info = format!("analysé en {:.1} s{errors}", elapsed.as_secs_f32());
-    caption(ui, info).on_hover_text(
-        "Les éléments inaccessibles sont protégés par le système ou par leurs permissions.",
+    let info = trf(
+        "analysé en {} s{}",
+        &[&format!("{:.1}", elapsed.as_secs_f32()), &errors],
     );
+    caption(ui, info).on_hover_text(tr(
+        "Les éléments inaccessibles sont protégés par le système ou par leurs permissions.",
+    ));
     rescan
 }
 

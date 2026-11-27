@@ -2,6 +2,7 @@
 //!
 //! Every part returns an [`Action`]; [`ReliefApp::apply_explorer`] applies it.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashSet;
 
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Rect, Response, Ui, pos2, vec2};
@@ -264,12 +265,12 @@ fn row_menu(ui: &mut Ui, tree: &Tree, id: NodeId, p: &Palette) -> Option<Action>
     };
     item(
         ui,
-        format!("{}  Révéler", ph::ARROW_SQUARE_OUT).into(),
+        trf("{}  Révéler", &[&ph::ARROW_SQUARE_OUT]).into(),
         Action::Reveal(id),
     );
-    item(ui, format!("{}  Ouvrir", ph::EYE).into(), Action::Open(id));
+    item(ui, trf("{}  Ouvrir", &[&ph::EYE]).into(), Action::Open(id));
     if ui
-        .button(format!("{}  Copier le chemin", ph::COPY))
+        .button(trf("{}  Copier le chemin", &[&ph::COPY]))
         .clicked()
     {
         ui.ctx().copy_text(tree.path(id).display().to_string());
@@ -278,7 +279,7 @@ fn row_menu(ui: &mut Ui, tree: &Tree, id: NodeId, p: &Palette) -> Option<Action>
     if id != ROOT {
         ui.separator();
         let label = text(
-            format!("{}  Mettre à la corbeille…", ph::TRASH),
+            trf("{}  Mettre à la corbeille…", &[&ph::TRASH]),
             13.5,
             Weight::Regular,
         )
@@ -328,7 +329,7 @@ fn header(ui: &mut Ui, tree: &Tree, focus: NodeId) -> Option<Action> {
             && icon_button(
                 ui,
                 ph::ARROW_UP_LEFT,
-                &format!("Dossier parent  {}", crate::ui::BACKSPACE),
+                &trf("Dossier parent  {}", &[&crate::ui::backspace()]),
             )
             .clicked()
         {
@@ -337,11 +338,13 @@ fn header(ui: &mut Ui, tree: &Tree, focus: NodeId) -> Option<Action> {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.label(text(node_title(tree, focus), 17.0, Weight::Semibold));
-            let summary = format!(
+            let summary = trf(
                 "{} · {} fichiers · {} dossiers",
-                util::size(n.size),
-                util::count(n.files),
-                util::count(n.dirs)
+                &[
+                    &util::size(n.size),
+                    &util::count(n.files),
+                    &util::count(n.dirs),
+                ],
             );
             caption(ui, summary).on_hover_text(tree.path(focus).display().to_string());
         });
@@ -352,7 +355,7 @@ fn header(ui: &mut Ui, tree: &Tree, focus: NodeId) -> Option<Action> {
 fn legend_items(p: &Palette) -> Vec<(String, Color32)> {
     // System files are rare in a user folder: the legend leaves them out.
     let shown = Category::ALL.into_iter().filter(|c| *c != Category::System);
-    std::iter::once(("Dossiers".to_owned(), p.accent))
+    std::iter::once((tr("Dossiers").to_owned(), p.accent))
         .chain(shown.map(|c| (c.label().to_owned(), category_color(c))))
         .collect()
 }
@@ -375,11 +378,13 @@ fn selection_bar(ui: &mut Ui, tree: &Tree, sel: NodeId) -> Option<Action> {
                     ui.label(text(&*n.name, 13.5, Weight::Semibold));
                     caption(
                         ui,
-                        format!(
+                        trf(
                             "{} · modifié le {} · ouvert le {}",
-                            util::size(n.size),
-                            util::date(n.mtime),
-                            util::date(n.atime)
+                            &[
+                                &util::size(n.size),
+                                &util::date(n.mtime),
+                                &util::date(n.atime),
+                            ],
                         ),
                     );
                 });
@@ -390,18 +395,21 @@ fn selection_bar(ui: &mut Ui, tree: &Tree, sel: NodeId) -> Option<Action> {
                         }
                     };
                     button(
-                        icon_button(ui, ph::X, "Désélectionner  Échap"),
+                        icon_button(ui, ph::X, tr("Désélectionner  Échap")),
                         Action::Deselect,
                     );
                     button(
-                        secondary_button(ui, ph::TRASH, "Corbeille…"),
+                        secondary_button(ui, ph::TRASH, tr("Corbeille…")),
                         Action::Trash(sel),
                     );
                     button(
-                        secondary_button(ui, ph::ARROW_SQUARE_OUT, "Révéler"),
+                        secondary_button(ui, ph::ARROW_SQUARE_OUT, tr("Révéler")),
                         Action::Reveal(sel),
                     );
-                    button(secondary_button(ui, ph::EYE, "Ouvrir"), Action::Open(sel));
+                    button(
+                        secondary_button(ui, ph::EYE, tr("Ouvrir")),
+                        Action::Open(sel),
+                    );
                 });
             });
         });

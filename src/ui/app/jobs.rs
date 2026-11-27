@@ -1,6 +1,7 @@
 //! Background jobs (scan, analysis, cleanup, applications) and the messages
 //! they send back to the UI thread.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -248,11 +249,11 @@ impl ReliefApp {
             };
             let msg = match (result, on) {
                 (Ok(()), true) => (
-                    format!("Nettoyage automatique activé : {}", autoclean::WHEN),
+                    trf("Nettoyage automatique activé : {}", &[&autoclean::when()]),
                     true,
                 ),
-                (Ok(()), false) => ("Nettoyage automatique désactivé".to_owned(), true),
-                (Err(e), _) => (format!("Nettoyage automatique — {e}"), false),
+                (Ok(()), false) => (tr("Nettoyage automatique désactivé").to_owned(), true),
+                (Err(e), _) => (trf("Nettoyage automatique — {}", &[&e]), false),
             };
             mb.send(Msg::AutoClean(autoclean::status(), Some(msg)));
         });
@@ -268,15 +269,14 @@ impl ReliefApp {
             let r = autoclean::run();
             let msg = if r.failed == 0 {
                 (
-                    format!("Caches vidés · {} libérés", util::size(r.freed)),
+                    trf("Caches vidés · {} libérés", &[&util::size(r.freed)]),
                     true,
                 )
             } else {
                 (
-                    format!(
+                    trf(
                         "Caches vidés · {} libérés, {} fichier(s) en cours d'utilisation laissés",
-                        util::size(r.freed),
-                        r.failed
+                        &[&util::size(r.freed), &r.failed],
                     ),
                     false,
                 )
@@ -356,7 +356,7 @@ impl ReliefApp {
                         browser: running
                             .iter()
                             .find(|b| t.label.starts_with(b.label()))
-                            .map_or("Le navigateur", |b| b.label()),
+                            .map_or(tr("Le navigateur"), |b| b.label()),
                     });
                     continue;
                 }
@@ -496,7 +496,7 @@ impl ReliefApp {
                 Msg::Browsers(list) => self.browsers = list,
                 Msg::UpdateChecked(None) => {
                     self.toast(
-                        format!("Relief {} est à jour", env!("CARGO_PKG_VERSION")),
+                        trf("Relief {} est à jour", &[&env!("CARGO_PKG_VERSION")]),
                         true,
                     );
                 }
@@ -511,11 +511,11 @@ impl ReliefApp {
                     self.update_job = Some(UpdateJob::Ready(launch));
                 }
                 Msg::UpdateInstalled(Err(e)) => {
-                    self.toast(format!("Mise à jour impossible : {e}"), false);
+                    self.toast(trf("Mise à jour impossible : {}", &[&e]), false);
                     self.update_job = Some(UpdateJob::Failed(e));
                 }
                 Msg::UpdateChecked(Some(e)) => {
-                    self.toast(format!("Vérification impossible : {e}"), false)
+                    self.toast(trf("Vérification impossible : {}", &[&e]), false)
                 }
                 Msg::Privacy(items, unreadable) => {
                     self.privacy = Some(items);
@@ -526,14 +526,13 @@ impl ReliefApp {
                     self.privacy_busy = false;
                     match failed.first() {
                         None => self.toast(
-                            format!("Navigateurs nettoyés · {} libérés", util::size(freed)),
+                            trf("Navigateurs nettoyés · {} libérés", &[&util::size(freed)]),
                             true,
                         ),
                         Some(e) => self.toast(
-                            format!(
-                                "{} libérés · {} élément(s) laissé(s) — {e}",
-                                util::size(freed),
-                                failed.len()
+                            trf(
+                                "{} libérés · {} élément(s) laissé(s) — {}",
+                                &[&util::size(freed), &failed.len(), &e],
                             ),
                             false,
                         ),
@@ -545,11 +544,14 @@ impl ReliefApp {
                 Msg::Purged(q, failed) => {
                     match failed.first() {
                         None => self.toast(
-                            format!("{} libérés : originaux supprimés", util::size(q.size)),
+                            trf("{} libérés : originaux supprimés", &[&util::size(q.size)]),
                             true,
                         ),
                         Some(e) => self.toast(
-                            format!("{} original(aux) non supprimé(s) — {e}", failed.len()),
+                            trf(
+                                "{} original(aux) non supprimé(s) — {}",
+                                &[&failed.len(), &e],
+                            ),
                             false,
                         ),
                     }
@@ -559,7 +561,7 @@ impl ReliefApp {
                     self.tabs_busy = None;
                     match result {
                         Ok(list) if list.is_empty() => {
-                            self.toast(format!("{} n'a aucun onglet ouvert", b.label()), true);
+                            self.toast(trf("{} n'a aucun onglet ouvert", &[&b.label()]), true);
                         }
                         Ok(list) => self.pending_tabs = Some((b, list)),
                         Err(e) => self.toast(format!("{} — {e}", b.label()), false),
@@ -569,10 +571,9 @@ impl ReliefApp {
                     self.tabs_busy = None;
                     match result {
                         Ok((n, path)) => self.toast(
-                            format!(
-                                "{n} onglet(s) de {} fermés · liste enregistrée : {}",
-                                b.label(),
-                                path.display()
+                            trf(
+                                "{} onglet(s) de {} fermés · liste enregistrée : {}",
+                                &[&n, &b.label(), &path.display()],
                             ),
                             true,
                         ),
@@ -582,7 +583,7 @@ impl ReliefApp {
                 Msg::SmartCleaned(freed, failed) => {
                     self.smart_cleaning = false;
                     self.smart_done = Some((freed, failed));
-                    self.toast(format!("{} libérés", util::size(freed)), failed == 0);
+                    self.toast(trf("{} libérés", &[&util::size(freed)]), failed == 0);
                 }
                 Msg::AutoClean(status, msg) => {
                     self.autoclean = Some(status);
@@ -597,7 +598,7 @@ impl ReliefApp {
                     self.published = Some(release);
                 }
                 Msg::Update(release) => {
-                    self.toast(format!("Relief {} est disponible", release.version), true);
+                    self.toast(trf("Relief {} est disponible", &[&release.version]), true);
                     self.update = Some(release);
                 }
             }
@@ -635,12 +636,14 @@ impl ReliefApp {
 
     fn on_cleaned(&mut self, label: &str, failed: &[relief::Error], freed: u64) {
         match failed.first() {
-            None => self.toast(format!("{label} vidé · {} libérés", util::size(freed)), true),
+            None => self.toast(
+                trf("{} vidé · {} libérés", &[&label, &util::size(freed)]),
+                true,
+            ),
             Some(err) => self.toast(
-                format!(
-                    "{label} : {} libérés, {} élément(s) en cours d'utilisation ou protégés — {err}",
-                    util::size(freed),
-                    failed.len()
+                trf(
+                    "{} : {} libérés, {} élément(s) en cours d'utilisation ou protégés — {}",
+                    &[&label, &util::size(freed), &failed.len(), &err],
                 ),
                 false,
             ),
@@ -672,15 +675,14 @@ impl ReliefApp {
         self.app_leftovers = None;
         let trash = &report.trash;
         let message = match (&report.uninstaller, trash.failed.first()) {
-            (Some(Err(err)), _) => Err(format!("{err} : rien d'autre n'a été supprimé.")),
-            (_, Some(err)) => Err(format!(
-                "{name} : {} élément(s) à la corbeille, {} échec(s) — {err}",
-                trash.removed.len(),
-                trash.failed.len()
+            (Some(Err(err)), _) => Err(trf("{} : rien d'autre n'a été supprimé.", &[&err])),
+            (_, Some(err)) => Err(trf(
+                "{} : {} élément(s) à la corbeille, {} échec(s) — {}",
+                &[&name, &trash.removed.len(), &trash.failed.len(), &err],
             )),
-            _ => Ok(format!(
-                "{name} est désinstallée · {} élément(s) à la corbeille",
-                trash.removed.len()
+            _ => Ok(trf(
+                "{} est désinstallée · {} élément(s) à la corbeille",
+                &[&name, &trash.removed.len()],
             )),
         };
         match message {

@@ -45,6 +45,8 @@ pub struct Prefs {
     /// Scan options.
     pub skip_hidden: bool,
     pub same_filesystem: bool,
+    /// Interface language: the system's, or one the user picked.
+    pub language: crate::i18n::Choice,
 }
 
 impl Default for Prefs {
@@ -56,6 +58,7 @@ impl Default for Prefs {
             // out by default, regenerable caches aside (see scan.rs).
             skip_hidden: true,
             same_filesystem: false,
+            language: crate::i18n::Choice::System,
         }
     }
 }
@@ -78,6 +81,13 @@ impl Prefs {
                 *into = b;
             }
         };
+        if let Some(l) = v
+            .get("language")
+            .and_then(Value::as_str)
+            .and_then(crate::i18n::Choice::parse)
+        {
+            p.language = l;
+        }
         flag("check_updates", &mut p.check_updates);
         flag("skip_hidden", &mut p.skip_hidden);
         flag("same_filesystem", &mut p.same_filesystem);
@@ -90,6 +100,7 @@ impl Prefs {
             "check_updates": self.check_updates,
             "skip_hidden": self.skip_hidden,
             "same_filesystem": self.same_filesystem,
+            "language": self.language.key(),
         }))
         .unwrap_or_default()
     }
@@ -152,6 +163,7 @@ mod tests {
             check_updates: false,
             skip_hidden: false,
             same_filesystem: true,
+            language: crate::i18n::Choice::Fixed(crate::i18n::Lang::De),
         };
         p.save_to(&f).unwrap();
         assert_eq!(Prefs::load_from(&f), p);

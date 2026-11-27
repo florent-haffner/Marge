@@ -1,6 +1,7 @@
 //! Linux: Flatpak, Snap, desktop entries owned by the system package manager,
 //! and AppImages.
 
+use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -55,7 +56,7 @@ fn flatpak_apps() -> Vec<App> {
                 removal: Removal::Command {
                     program: "flatpak".into(),
                     args: vec!["uninstall".into(), "-y".into(), scope.into(), id.into()],
-                    display: format!("flatpak uninstall {scope} {id}"),
+                    display: trf("flatpak uninstall {} {}", &[&scope, &id]),
                 },
             })
         })
@@ -88,7 +89,7 @@ fn snap_apps() -> Vec<App> {
                 removal: Removal::Command {
                     program: "pkexec".into(),
                     args: vec!["snap".into(), "remove".into(), name.into()],
-                    display: format!("snap remove {name}"),
+                    display: trf("snap remove {}", &[&name]),
                 },
             })
         })

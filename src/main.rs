@@ -7,15 +7,15 @@ mod ui;
 // The core lives in the `relief` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
 use relief::{
-    apps, autoclean, cleanup, crash, fs, model, places, prefs, privacy, safety, scan, selfupdate,
-    stats, suggest, tabs, transcode, update, util, volume,
+    apps, autoclean, cleanup, crash, fs, i18n, model, places, prefs, privacy, safety, scan,
+    selfupdate, stats, suggest, tabs, transcode, update, util, volume,
 };
 
 use std::path::PathBuf;
 
 use ui::app::View;
 
-const USAGE: &str = "Usage : Relief [DOSSIER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NOM] [--theme system|light|dark] [--no-update-check]";
+const USAGE: &str = "Usage : Relief [DOSSIER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NOM] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]";
 
 fn main() -> eframe::Result {
     crash::install();
@@ -38,6 +38,7 @@ fn main() -> eframe::Result {
     let mut ask_clean = false;
     let mut demo_report = false;
     let mut demo_clean = false;
+    let mut lang = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -77,6 +78,7 @@ fn main() -> eframe::Result {
                 }
                 return Ok(());
             }
+            "--lang" => lang = args.next().as_deref().and_then(i18n::Lang::parse),
             "--theme" => {
                 theme = Some(match args.next().as_deref() {
                     Some("light") => egui::ThemePreference::Light,
@@ -109,7 +111,7 @@ fn main() -> eframe::Result {
         "Relief",
         options,
         Box::new(move |cc| {
-            let mut app = ui::ReliefApp::new(cc, target, view, theme);
+            let mut app = ui::ReliefApp::new(cc, target, view, theme, lang);
             // Screenshots must not depend on what GitHub answers.
             if check_update && app.prefs.check_updates && screenshot.is_none() {
                 app.check_for_update();

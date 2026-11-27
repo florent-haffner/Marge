@@ -17,6 +17,7 @@
 //! back. [`erase`] refuses the browsers given as running, and every path goes
 //! through [`crate::safety::browser_data_allowed`].
 
+use crate::i18n::tr;
 use std::path::{Path, PathBuf};
 
 use crate::tabs::{Browser, session};
@@ -34,9 +35,9 @@ impl Kind {
 
     pub fn label(self) -> &'static str {
         match self {
-            Kind::History => "Historique",
-            Kind::Cookies => "Cookies et données de sites",
-            Kind::Sessions => "Onglets restaurés",
+            Kind::History => tr("Historique"),
+            Kind::Cookies => tr("Cookies et données de sites"),
+            Kind::Sessions => tr("Onglets restaurés"),
         }
     }
 
@@ -44,10 +45,10 @@ impl Kind {
     pub fn consequence(self) -> &'static str {
         match self {
             Kind::History => {
-                "Pages visitées, suggestions de la barre d'adresse et sites les plus visités."
+                tr("Pages visitées, suggestions de la barre d'adresse et sites les plus visités.")
             }
-            Kind::Cookies => "Vous déconnecte de tous les sites et oublie leurs préférences.",
-            Kind::Sessions => "Le navigateur ne rouvrira pas les onglets de la dernière fois.",
+            Kind::Cookies => tr("Vous déconnecte de tous les sites et oublie leurs préférences."),
+            Kind::Sessions => tr("Le navigateur ne rouvrira pas les onglets de la dernière fois."),
         }
     }
 }

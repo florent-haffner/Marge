@@ -5,7 +5,8 @@ Rust. It maps a folder, a disk or a mounted network share, turns it into readabl
 concrete savings: videos to re-encode with ffmpeg, duplicates, forgotten large files, caches that rebuild
 themselves…
 
-The interface is in French for now; this documentation quotes its labels as they appear on screen.
+The interface speaks French, English, Italian and German, following the system's language (English when the
+system uses another one); « Réglages » lets you pick another. This documentation quotes the French labels.
 
 ![Overview, dark theme](docs/screenshots/overview-dark.png)
 

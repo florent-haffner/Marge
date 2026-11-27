@@ -1,6 +1,7 @@
 //! File system helpers shared by the scanner, the cleaners and the UI:
 //! directory sizes, moving to the trash, revealing and opening files.
 
+use crate::i18n::tr;
 use std::collections::HashSet;
 use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
@@ -117,7 +118,7 @@ pub fn write_new(dir: &Path, stem: &str, ext: &str, content: &str) -> crate::Res
     }
     Err(crate::Error::io(
         dir,
-        std::io::Error::other("trop de fichiers portant ce nom"),
+        std::io::Error::other(tr("trop de fichiers portant ce nom")),
     ))
 }
 

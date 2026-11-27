@@ -2,6 +2,7 @@
 //!
 //! Each card is a function returning the [`Nav`] request raised by a click.
 
+use crate::i18n::{tr, trf};
 use egui::{Align, Color32, Layout, Ui, vec2};
 
 use super::{FileFilter, Nav, ellipsize};
@@ -41,30 +42,30 @@ pub(crate) fn key_figures(stats: &Stats, recoverable: Option<u64>, p: &Palette) 
     [
         Figure {
             glyph: ph::HARD_DRIVES,
-            label: "Taille totale",
+            label: tr("Taille totale"),
             value: util::size(stats.total_size),
-            hint: format!("{} dossiers", util::count(stats.dirs)),
+            hint: trf("{} dossiers", &[&util::count(stats.dirs)]),
             color: p.accent,
         },
         Figure {
             glyph: ph::FILES,
-            label: "Fichiers",
+            label: tr("Fichiers"),
             value: util::count(stats.files),
-            hint: format!("{} en moyenne", util::size(average)),
+            hint: trf("{} en moyenne", &[&util::size(average)]),
             color: series_color(1),
         },
         Figure {
             glyph: ph::CLOCK,
-            label: "Âge médian",
+            label: tr("Âge médian"),
             value: util::age(stats.median_age_days * DAY),
-            hint: "pondéré par la taille".into(),
+            hint: tr("pondéré par la taille").into(),
             color: series_color(3),
         },
         Figure {
             glyph: ph::TIMER,
-            label: "Données dormantes",
+            label: tr("Données dormantes"),
             value: format!("{:.0} %", stats.stale_ratio * 100.0),
-            hint: "inchangées depuis 1 an".into(),
+            hint: tr("inchangées depuis 1 an").into(),
             color: if stats.stale_ratio > 0.5 {
                 p.warn
             } else {
@@ -73,9 +74,9 @@ pub(crate) fn key_figures(stats: &Stats, recoverable: Option<u64>, p: &Palette) 
         },
         Figure {
             glyph: ph::SPARKLE,
-            label: "Récupérable",
+            label: tr("Récupérable"),
             value: recoverable.map_or_else(|| "…".into(), util::size),
-            hint: "selon les suggestions".into(),
+            hint: tr("selon les suggestions").into(),
             color: p.good,
         },
     ]
@@ -102,7 +103,7 @@ fn bucket_rows(buckets: &[Bucket], color: impl Fn(usize) -> Color32) -> Vec<BarR
         .iter()
         .enumerate()
         .map(|(i, b)| BarRow {
-            label: b.label.into(),
+            label: crate::stats::bucket_label(b.label).into(),
             value: b.size,
             caption: format!("{} · {}", util::size(b.size), util::count(b.count)),
             color: color(i),
@@ -173,7 +174,7 @@ fn block(ui: &mut Ui, min_height: f32, add: impl FnOnce(&mut Ui) -> Option<Nav>)
 fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
     let p = palette(ui.ctx());
     block(ui, 250.0, |ui| {
-        section_title(ui, "Répartition par type");
+        section_title(ui, tr("Répartition par type"));
         let mut nav = None;
         ui.horizontal_top(|ui| {
             let slices: Vec<_> = stats
@@ -182,7 +183,7 @@ fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
                 .map(|(cat, s, _)| (cat.label().to_owned(), *s, category_color(*cat)))
                 .collect();
             ui.allocate_ui(vec2(190.0, 210.0), |ui| {
-                donut(ui, &slices, &util::size(stats.total_size), "au total");
+                donut(ui, &slices, &util::size(stats.total_size), tr("au total"));
             });
             ui.add_space(8.0);
             ui.vertical(|ui| {
@@ -199,7 +200,7 @@ fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
                         value_weight: Weight::Regular,
                     };
                     if value_row(ui, 24.0, &row)
-                        .on_hover_text("Voir ces fichiers")
+                        .on_hover_text(tr("Voir ces fichiers"))
                         .clicked()
                     {
                         nav = Some(Nav::Files(FileFilter {
@@ -216,8 +217,8 @@ fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
 
 fn age_card(ui: &mut Ui, stats: &Stats, tree: &Tree, p: &Palette) -> Option<Nav> {
     block(ui, 250.0, |ui| {
-        section_title(ui, "Âge des données");
-        caption(ui, "Volume par date de dernière modification");
+        section_title(ui, tr("Âge des données"));
+        caption(ui, tr("Volume par date de dernière modification"));
         ui.add_space(4.0);
         let rows = bucket_rows(&stats.by_age, |i| {
             p.accent.lerp_to_gamma(p.warn, i as f32 / 5.0)
@@ -227,12 +228,14 @@ fn age_card(ui: &mut Ui, stats: &Stats, tree: &Tree, p: &Palette) -> Option<Nav>
             ui.add_space(2.0);
             caption(
                 ui,
-                format!(
+                trf(
                     "Plus ancien : {} ({}) · plus récent : {} ({})",
-                    ellipsize(&tree.node(o).name, 28),
-                    util::date(tree.node(o).mtime),
-                    ellipsize(&tree.node(n).name, 28),
-                    util::date(tree.node(n).mtime)
+                    &[
+                        &ellipsize(&tree.node(o).name, 28),
+                        &util::date(tree.node(o).mtime),
+                        &ellipsize(&tree.node(n).name, 28),
+                        &util::date(tree.node(n).mtime),
+                    ],
                 ),
             );
         }
@@ -242,8 +245,8 @@ fn age_card(ui: &mut Ui, stats: &Stats, tree: &Tree, p: &Palette) -> Option<Nav>
 
 fn sizes_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
     block(ui, 0.0, |ui| {
-        section_title(ui, "Distribution des tailles");
-        caption(ui, "Volume occupé par classe de taille de fichier");
+        section_title(ui, tr("Distribution des tailles"));
+        caption(ui, tr("Volume occupé par classe de taille de fichier"));
         ui.add_space(4.0);
         let rows = bucket_rows(&stats.by_size, |i| {
             series_color(6).lerp_to_gamma(series_color(4), i as f32 / 6.0)
@@ -254,8 +257,8 @@ fn sizes_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
 
 fn extensions_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
     block(ui, 0.0, |ui| {
-        section_title(ui, "Extensions les plus lourdes");
-        caption(ui, "Cliquer pour lister les fichiers");
+        section_title(ui, tr("Extensions les plus lourdes"));
+        caption(ui, tr("Cliquer pour lister les fichiers"));
         ui.add_space(4.0);
         let rows: Vec<BarRow> = stats
             .by_extension
@@ -279,8 +282,8 @@ fn extensions_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
 
 fn folders_card(ui: &mut Ui, stats: &Stats, tree: &Tree) -> Option<Nav> {
     block(ui, 0.0, |ui| {
-        section_title(ui, "Dossiers les plus lourds");
-        caption(ui, "Cliquer pour les explorer");
+        section_title(ui, tr("Dossiers les plus lourds"));
+        caption(ui, tr("Cliquer pour les explorer"));
         ui.add_space(4.0);
         let rows: Vec<BarRow> = stats
             .largest_dirs
@@ -307,10 +310,10 @@ fn suggestions_card(ui: &mut Ui, suggestions: Option<&[Suggestion]>, p: &Palette
     block(ui, 0.0, |ui| {
         let mut nav = None;
         ui.horizontal(|ui| {
-            section_title(ui, "Suggestions");
+            section_title(ui, tr("Suggestions"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let label = text(
-                    format!("Tout voir  {}", ph::ARROW_RIGHT),
+                    trf("Tout voir  {}", &[&ph::ARROW_RIGHT]),
                     12.5,
                     Weight::Medium,
                 )
@@ -321,7 +324,7 @@ fn suggestions_card(ui: &mut Ui, suggestions: Option<&[Suggestion]>, p: &Palette
             });
         });
         let Some(suggestions) = suggestions else {
-            caption(ui, "Recherche de doublons, de vidéos à recompresser…");
+            caption(ui, tr("Recherche de doublons, de vidéos à recompresser…"));
             ui.add_space(6.0);
             for w in [0.9, 0.7, 0.8, 0.6] {
                 skeleton(ui, ui.available_width() * w, 14.0);
@@ -336,7 +339,7 @@ fn suggestions_card(ui: &mut Ui, suggestions: Option<&[Suggestion]>, p: &Palette
             .collect();
         if shown.is_empty() {
             let done = text(
-                format!("{}  Rien à optimiser ici", ph::CHECK_CIRCLE),
+                trf("{}  Rien à optimiser ici", &[&ph::CHECK_CIRCLE]),
                 13.5,
                 Weight::Medium,
             );

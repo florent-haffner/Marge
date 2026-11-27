@@ -12,6 +12,7 @@
 //! exact name or identifier: no fuzzy matching, and every path goes through
 //! [`crate::safety::uninstall_allowed`]. Files go to the trash.
 
+use crate::i18n::tr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -56,12 +57,12 @@ pub enum Source {
 impl Source {
     pub fn label(self) -> &'static str {
         match self {
-            Source::MacBundle => "Application",
+            Source::MacBundle => tr("Application"),
             Source::MacAppStore => "App Store",
-            Source::Windows => "Programme",
+            Source::Windows => tr("Programme"),
             Source::Flatpak => "Flatpak",
             Source::Snap => "Snap",
-            Source::SystemPackage => "Paquet système",
+            Source::SystemPackage => tr("Paquet système"),
             Source::AppImage => "AppImage",
         }
     }
@@ -162,27 +163,27 @@ fn leftover_candidates(app: &App, home: &Path) -> Vec<(PathBuf, &'static str)> {
         Source::MacBundle | Source::MacAppStore => {
             let lib = home.join("Library");
             for n in &names {
-                v.push((lib.join("Application Support").join(n), "Données"));
-                v.push((lib.join("Caches").join(n), "Cache"));
-                v.push((lib.join("Logs").join(n), "Journaux"));
+                v.push((lib.join("Application Support").join(n), tr("Données")));
+                v.push((lib.join("Caches").join(n), tr("Cache")));
+                v.push((lib.join("Logs").join(n), tr("Journaux")));
             }
             if let Some(id) = id {
                 v.push((
                     lib.join("Preferences").join(format!("{id}.plist")),
-                    "Préférences",
+                    tr("Préférences"),
                 ));
-                v.push((lib.join("Containers").join(id), "Conteneur"));
-                v.push((lib.join("Application Scripts").join(id), "Scripts"));
+                v.push((lib.join("Containers").join(id), tr("Conteneur")));
+                v.push((lib.join("Application Scripts").join(id), tr("Scripts")));
                 v.push((
                     lib.join("Saved Application State")
                         .join(format!("{id}.savedState")),
-                    "État des fenêtres",
+                    tr("État des fenêtres"),
                 ));
-                v.push((lib.join("HTTPStorages").join(id), "Cookies de l'app"));
-                v.push((lib.join("WebKit").join(id), "Données web"));
+                v.push((lib.join("HTTPStorages").join(id), tr("Cookies de l'app")));
+                v.push((lib.join("WebKit").join(id), tr("Données web")));
                 v.push((
                     lib.join("LaunchAgents").join(format!("{id}.plist")),
-                    "Lancement automatique",
+                    tr("Lancement automatique"),
                 ));
             }
         }
@@ -191,28 +192,28 @@ fn leftover_candidates(app: &App, home: &Path) -> Vec<(PathBuf, &'static str)> {
             let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
             for base in [roaming, local].into_iter().flatten() {
                 if plain_name(&app.name) {
-                    v.push((base.join(&app.name), "Données"));
+                    v.push((base.join(&app.name), tr("Données")));
                     if plain_name(&app.publisher) {
-                        v.push((base.join(&app.publisher).join(&app.name), "Données"));
+                        v.push((base.join(&app.publisher).join(&app.name), tr("Données")));
                     }
                 }
             }
         }
         Source::Flatpak => {
             if let Some(id) = id {
-                v.push((home.join(".var/app").join(id), "Données"));
+                v.push((home.join(".var/app").join(id), tr("Données")));
             }
         }
         Source::Snap => {
             if let Some(id) = id {
-                v.push((home.join("snap").join(id), "Données"));
+                v.push((home.join("snap").join(id), tr("Données")));
             }
         }
         Source::SystemPackage | Source::AppImage => {
             for n in &names {
-                v.push((home.join(".config").join(n), "Configuration"));
-                v.push((home.join(".local/share").join(n), "Données"));
-                v.push((home.join(".cache").join(n), "Cache"));
+                v.push((home.join(".config").join(n), tr("Configuration")));
+                v.push((home.join(".local/share").join(n), tr("Données")));
+                v.push((home.join(".cache").join(n), tr("Cache")));
             }
         }
     }

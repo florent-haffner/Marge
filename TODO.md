@@ -245,14 +245,16 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
       `Service Worker` ; Firefox : `moz-extension+++*` dans `storage/default`). N'effacer que les origines de
       sites, jamais celles des extensions (ni `Local Extension Settings`, `Sync Extension Settings`), et le
       vérifier par un test.
-- [ ] **Prochaine étape — traduction** : toute l'interface (y compris « À propos » et les messages d'erreur
-      du cœur) dans la langue du système, français gardé tel quel ; anglais, italien et allemand pour
-      commencer (espagnol plus tard). Détection au lancement, choix manuel dans Réglages (`settings.json`), textes dans des fichiers
-      par langue (Fluent ou `rust-i18n`), test qui vérifie qu'aucune clé ne manque. Ensuite, retirer du README
-      « The interface is in French for now ».
-- [ ] Traduction selon la langue du système (français par défaut aujourd'hui, anglais en premier), détectée
-      au lancement (`LANG` / `LC_ALL`, préférences macOS, `GetUserDefaultLocaleName` sous Windows), avec choix
-      manuel dans la barre latérale ; textes extraits dans des fichiers de traduction (Fluent ou `rust-i18n`).
+- [x] Traduction (27 novembre 2026) : français (source), anglais, italien et allemand, forme de politesse
+      partout. Langue du système si elle est traduite, sinon anglais ; choix manuel dans Réglages
+      (`settings.json`). Le texte français du code sert de clé (`tr` / `trf`, `src/i18n.rs`), catalogues dans
+      `locales/*.json`, test qui vérifie qu'aucun texte ne manque. Unités, séparateurs et dates selon la langue.
+- [ ] Langues suivantes : espagnol, puis mandarin (il faudra embarquer une police CJK, les polices actuelles
+      n'ont pas les idéogrammes).
+- [ ] Faire relire les traductions italienne et allemande par quelqu'un dont c'est la langue.
+- [ ] Vrais pluriels dans toutes les langues (aujourd'hui « élément(s) », « item(s) »…).
+- [ ] Traduire aussi les messages du script `scripts/install-linux.sh` et de la ligne de commande
+      (`--help`, `--auto-clean`), aujourd'hui en français.
 - [ ] Recherche globale dans tout l'arbre (pas seulement le tableau de fichiers).
 - [ ] Ignorer une suggestion ou un élément de façon durable.
 
@@ -262,8 +264,7 @@ Pas prioritaire : seulement si le projet attire des contributeurs au-delà du ce
 
 - [ ] Réécrire la documentation (README, TODO, notes de release) en anglais, langue commune des projets libres,
       en gardant éventuellement une version française.
-- [ ] Interface dans la langue du système, partout dans le logiciel : voir « Traduction selon la langue du
-      système » dans la section Interface.
+- [x] Interface dans la langue du système : voir la section Interface.
 - [ ] Petit lien de soutien discret (Buy Me a Coffee, Ko-fi ou GitHub Sponsors) : `.github/FUNDING.yml`, une ligne
       dans le README et dans la fenêtre « À propos ». Jamais de fenêtre qui s'ouvre seule ni de rappel insistant :
       le logiciel reste gratuit et complet.

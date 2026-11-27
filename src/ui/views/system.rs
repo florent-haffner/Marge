@@ -2,6 +2,7 @@
 //! what can be freed without risk, what to do for a healthy system, and the
 //! browsers. Everything here is about the machine, not a scanned location.
 
+use crate::i18n::{tr, trf};
 use egui::{Align, Layout, Margin, Ui, vec2};
 
 use crate::cleanup::Group;
@@ -50,9 +51,9 @@ impl ReliefApp {
         {
             out.push(Advice {
                 glyph: ph::WARNING,
-                title: format!("Disque rempli à {:.0} %", s.used_ratio() * 100.0),
-                body: "En dessous de 15 % libres, le système ralentit. Analysez votre dossier personnel pour trouver les gros fichiers oubliés.".into(),
-                button: "Analyser",
+                title: trf("Disque rempli à {} %", &[&format!("{:.0}", s.used_ratio() * 100.0)]),
+                body: tr("En dessous de 15 % libres, le système ralentit. Analysez votre dossier personnel pour trouver les gros fichiers oubliés.").into(),
+                button: tr("Analyser"),
                 action: AdviceAction::AnalyseHome,
             });
         }
@@ -64,9 +65,9 @@ impl ReliefApp {
         {
             out.push(Advice {
                 glyph: ph::TRASH,
-                title: format!("La corbeille occupe {}", util::size(trash.size)),
-                body: "Les fichiers de la corbeille prennent toujours de la place tant qu'elle n'est pas vidée.".into(),
-                button: "Vider…",
+                title: trf("La corbeille occupe {}", &[&util::size(trash.size)]),
+                body: tr("Les fichiers de la corbeille prennent toujours de la place tant qu'elle n'est pas vidée.").into(),
+                button: tr("Vider…"),
                 action: AdviceAction::EmptyTrash,
             });
         }
@@ -77,9 +78,9 @@ impl ReliefApp {
         if dev_caches && self.autoclean.as_ref().is_some_and(|s| !s.enabled) {
             out.push(Advice {
                 glyph: ph::CALENDAR_CHECK,
-                title: "Les caches reviennent toujours".into(),
-                body: "Activez le nettoyage automatique : chaque semaine, Relief vide les caches de développement, sans toucher à vos fichiers.".into(),
-                button: "Activer",
+                title: tr("Les caches reviennent toujours").into(),
+                body: tr("Activez le nettoyage automatique : chaque semaine, Relief vide les caches de développement, sans toucher à vos fichiers.").into(),
+                button: tr("Activer"),
                 action: AdviceAction::EnableAutoclean,
             });
         }
@@ -87,19 +88,19 @@ impl ReliefApp {
         if kept > 0 {
             out.push(Advice {
                 glyph: ph::FILM_STRIP,
-                title: format!("{} d'originaux de vidéos gardés de côté", util::size(kept)),
-                body: "Les vidéos optimisées les ont remplacés. Une fois vérifiées, les originaux peuvent partir.".into(),
-                button: "Voir…",
+                title: trf("{} d'originaux de vidéos gardés de côté", &[&util::size(kept)]),
+                body: tr("Les vidéos optimisées les ont remplacés. Une fois vérifiées, les originaux peuvent partir.").into(),
+                button: tr("Voir…"),
                 action: AdviceAction::PurgeOriginals,
             });
         }
         if let Some(r) = &self.update {
             out.push(Advice {
                 glyph: ph::ARROW_CIRCLE_UP,
-                title: format!("Relief {} est disponible", r.version),
-                body: "Corrections et nouveautés : la mise à jour se télécharge depuis GitHub."
+                title: trf("Relief {} est disponible", &[&r.version]),
+                body: tr("Corrections et nouveautés : la mise à jour se télécharge depuis GitHub.")
                     .into(),
-                button: "Voir",
+                button: tr("Voir"),
                 action: AdviceAction::OpenSettings,
             });
         }
@@ -188,7 +189,7 @@ impl ReliefApp {
             if banner.is_clean() {
                 // Nothing left to free: a check mark, never a figure that would
                 // read as « still this much to clean ».
-                caption(ui, "ÉTAT DU SYSTÈME");
+                caption(ui, tr("ÉTAT DU SYSTÈME"));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.label(text(ph::CHECK_CIRCLE, 72.0, Weight::Regular).color(p.good));
@@ -200,7 +201,7 @@ impl ReliefApp {
                     });
                 });
             } else {
-                caption(ui, "LIBÉRABLE SANS RISQUE");
+                caption(ui, tr("LIBÉRABLE SANS RISQUE"));
                 ui.add_space(4.0);
                 let big = match &banner {
                     Banner::Found { total, .. } => util::size(*total),
@@ -230,16 +231,16 @@ impl ReliefApp {
                 if let Banner::Found { total, .. } = &banner
                     && primary_button(
                         ui,
-                        &format!("{}  Nettoyer {}…", ph::BROOM, util::size(*total)),
+                        &trf("{}  Nettoyer {}…", &[&ph::BROOM, &util::size(*total)]),
                     )
                     .clicked()
                 {
                     review = true;
                 }
                 let label = if self.cleanup_details {
-                    "Masquer le détail"
+                    tr("Masquer le détail")
                 } else {
-                    "Voir le détail"
+                    tr("Voir le détail")
                 };
                 if secondary_button(ui, "", label).clicked() {
                     details = true;
@@ -251,18 +252,25 @@ impl ReliefApp {
                 match auto {
                     Some(true) => {
                         ui.label(
-                            text("Nettoyage automatique chaque semaine", 12.5, Weight::Medium)
-                                .color(p.good),
+                            text(
+                                tr("Nettoyage automatique chaque semaine"),
+                                12.5,
+                                Weight::Medium,
+                            )
+                            .color(p.good),
                         );
                     }
                     Some(false) => {
-                        caption(ui, "Nettoyage automatique désactivé ·");
-                        if ui.link(text("l'activer", 12.5, Weight::Medium)).clicked() {
+                        caption(ui, tr("Nettoyage automatique désactivé ·"));
+                        if ui
+                            .link(text(tr("l'activer"), 12.5, Weight::Medium))
+                            .clicked()
+                        {
                             enable_auto = true;
                         }
                     }
                     None => {
-                        caption(ui, "Nettoyage automatique…");
+                        caption(ui, tr("Nettoyage automatique…"));
                     }
                 }
             });
@@ -289,16 +297,16 @@ impl ReliefApp {
         }
         let p = palette(ui.ctx());
         ui.horizontal(|ui| {
-            ui.label(text("Détail du nettoyage", 17.0, Weight::Semibold).color(p.text));
+            ui.label(text(tr("Détail du nettoyage"), 17.0, Weight::Semibold).color(p.text));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::icon_button(ui, ph::ARROWS_CLOCKWISE, "Actualiser").clicked() {
+                if widgets::icon_button(ui, ph::ARROWS_CLOCKWISE, tr("Actualiser")).clicked() {
                     self.refresh_cleanup();
                 }
             });
         });
         let candidates = self.cleanup.as_deref().map(proposed).unwrap_or_default();
         if candidates.is_empty() && self.cleanup.is_some() {
-            caption(ui, "Rien à vider pour l'instant.");
+            caption(ui, tr("Rien à vider pour l'instant."));
         }
         self.cleanup_targets(ui);
     }
@@ -315,7 +323,7 @@ fn disk_card(ui: &mut Ui, space: Option<crate::volume::Space>, freeable: u64) {
         ui.set_min_width(ui.available_width());
         ui.set_min_height(232.0);
         let Some(space) = space else {
-            caption(ui, "Espace disque indisponible.");
+            caption(ui, tr("Espace disque indisponible."));
             return;
         };
         ui.horizontal(|ui| {
@@ -324,11 +332,11 @@ fn disk_card(ui: &mut Ui, space: Option<crate::volume::Space>, freeable: u64) {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.add_space(14.0);
-                caption(ui, "ESPACE DISQUE");
+                caption(ui, tr("ESPACE DISQUE"));
                 ui.label(text(util::size(space.available), 40.0, Weight::Bold).color(p.text));
                 ui.label(
                     text(
-                        format!("libres sur {}", util::size(space.total)),
+                        trf("libres sur {}", &[&util::size(space.total)]),
                         14.0,
                         Weight::Regular,
                     )
@@ -346,13 +354,13 @@ fn disk_card(ui: &mut Ui, space: Option<crate::volume::Space>, freeable: u64) {
                 row(
                     ui,
                     p.accent,
-                    "Utilisé",
+                    tr("Utilisé"),
                     space.used().saturating_sub(freeable),
                 );
                 if freeable > 0 {
-                    row(ui, p.accent_2, "Libérable", freeable);
+                    row(ui, p.accent_2, tr("Libérable"), freeable);
                 }
-                row(ui, p.faint, "Libre", space.available);
+                row(ui, p.faint, tr("Libre"), space.available);
             });
         });
     });
@@ -364,15 +372,18 @@ fn advice_card(ui: &mut Ui, advice: &[Advice]) -> Option<AdviceAction> {
     let mut chosen = None;
     card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        ui.label(text("Pour un système en forme", 17.0, Weight::Semibold).color(p.text));
+        ui.label(text(tr("Pour un système en forme"), 17.0, Weight::Semibold).color(p.text));
         ui.add_space(8.0);
         if advice.is_empty() {
             ui.horizontal(|ui| {
                 icon_badge(ui, ph::CHECK_CIRCLE, p.good, 34.0);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
-                    ui.label(text("Tout est en ordre", 14.0, Weight::Semibold));
-                    caption(ui, "Rien à faire pour l'instant : Relief vous le dira ici.");
+                    ui.label(text(tr("Tout est en ordre"), 14.0, Weight::Semibold));
+                    caption(
+                        ui,
+                        tr("Rien à faire pour l'instant : Relief vous le dira ici."),
+                    );
                 });
             });
             return;

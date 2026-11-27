@@ -5,6 +5,7 @@
 //! the file's size far more than with its count, so a series of episodes of
 //! similar size gives a steady rate within a minute or two.
 
+use crate::i18n::tr;
 /// Rate samples kept for the sparkline (one per [`TREND_STEP`] seconds).
 const TREND_LEN: usize = 90;
 const TREND_STEP: f32 = 10.0;
@@ -61,7 +62,7 @@ impl Meter {
 pub fn duration(secs: f32) -> String {
     let m = (secs / 60.0).round() as u64;
     match m {
-        0 => "moins d'une minute".to_owned(),
+        0 => tr("moins d'une minute").to_owned(),
         1..=59 => format!("{m} min"),
         _ => format!("{} h {:02}", m / 60, m % 60),
     }

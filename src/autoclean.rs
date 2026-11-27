@@ -23,7 +23,9 @@ pub const JOB: &str = "io.github.florent-haffner.relief.auto-clean";
 /// removed (and replaced by [`JOB`]) when found.
 pub const LEGACY_JOB: &str = "io.github.florent-haffner.strata.auto-clean";
 /// When it runs, in words, for the interface.
-pub const WHEN: &str = "chaque dimanche à midi (ou au réveil de l'ordinateur s'il dormait)";
+pub fn when() -> &'static str {
+    crate::i18n::tr("chaque dimanche à midi (ou au réveil de l'ordinateur s'il dormait)")
+}
 
 /// The targets an automatic run empties: developer caches only.
 pub fn targets(all: &[Target]) -> Vec<&Target> {

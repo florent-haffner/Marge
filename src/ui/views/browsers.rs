@@ -2,6 +2,7 @@
 //! history, cookies and site data, restored tabs), ticked by the user, then
 //! cleared after a confirmation. Only the cache is ticked by default.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashSet;
 
 use egui::{Align, Align2, CornerRadius, Layout, Rect, Sense, Stroke, StrokeKind, Ui, vec2};
@@ -172,8 +173,8 @@ impl ReliefApp {
                     ph::GLOBE,
                     p.accent,
                     40.0,
-                    text("Navigateurs", 17.0, Weight::Semibold),
-                    "Cache, historique, cookies et onglets restaurés. Les mots de passe, favoris et extensions ne sont jamais touchés.",
+                    text(tr("Navigateurs"), 17.0, Weight::Semibold),
+                    tr("Cache, historique, cookies et onglets restaurés. Les mots de passe, favoris et extensions ne sont jamais touchés."),
                 );
             });
             ui.add_space(12.0);
@@ -182,7 +183,7 @@ impl ReliefApp {
                 return;
             }
             if rows.is_empty() {
-                caption(ui, "Aucun navigateur trouvé.");
+                caption(ui, tr("Aucun navigateur trouvé."));
                 return;
             }
             for (n, r) in rows.iter().enumerate() {
@@ -212,7 +213,7 @@ impl ReliefApp {
                         {
                             shown = true;
                             let on = !picks.cache_off.contains(&c.label);
-                            if toggle_pill(ui, "Cache", c.size, on, false) {
+                            if toggle_pill(ui, tr("Cache"), c.size, on, false) {
                                 if on {
                                     picks.cache_off.insert(c.label.clone());
                                 } else {
@@ -240,27 +241,27 @@ impl ReliefApp {
                         let locked = r.browser.is_some_and(|b| blocked.contains(&b))
                             || r.cache.is_some_and(|c| c.blocked);
                         if r.browser == Some(Browser::Safari) {
-                            caption(ui, "Protégé par macOS : effacez l'historique depuis Safari.");
+                            caption(ui, tr("Protégé par macOS : effacez l'historique depuis Safari."));
                         } else if locked {
-                            caption(ui, "Historique et cookies : accès refusé par le système.");
-                            if cfg!(target_os = "macos") && ui.link(text("Autoriser…", 12.0, Weight::Medium)).clicked() {
+                            caption(ui, tr("Historique et cookies : accès refusé par le système."));
+                            if cfg!(target_os = "macos") && ui.link(text(tr("Autoriser…"), 12.0, Weight::Medium)).clicked() {
                                 crate::fs::open(std::path::Path::new(super::cleanup::FULL_DISK_ACCESS));
                             }
                         } else if !shown {
-                            caption(ui, "Rien à nettoyer.");
+                            caption(ui, tr("Rien à nettoyer."));
                         }
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if let Some(b) = r.browser.filter(|_| open) {
                             if self.tabs_busy == Some(b) {
                                 ui.spinner();
-                            } else if secondary_button(ui, ph::BROWSERS, "Ranger les onglets…")
-                                .on_hover_text("Enregistre la liste des onglets, puis ferme les fenêtres.")
+                            } else if secondary_button(ui, ph::BROWSERS, tr("Ranger les onglets…"))
+                                .on_hover_text(tr("Enregistre la liste des onglets, puis ferme les fenêtres."))
                                 .clicked()
                             {
                                 close_tabs = Some(b);
                             }
-                            widgets::chip(ui, "ouvert", p.warn);
+                            widgets::chip(ui, tr("ouvert"), p.warn);
                         }
                     });
                 });
@@ -291,7 +292,7 @@ impl ReliefApp {
                     if !selected_open.is_empty() {
                         caption(
                             ui,
-                            format!("Fermez d'abord : {}.", selected_open.join(", ")),
+                            trf("Fermez d'abord : {}.", &[&selected_open.join(", ")]),
                         );
                     }
                 });
@@ -300,7 +301,7 @@ impl ReliefApp {
                     let can = !self.privacy_busy
                         && (!plan.items.is_empty() || !plan.caches.is_empty())
                         && selected_open.is_empty();
-                    let label = format!("{}  Nettoyer · {}", ph::BROOM, util::size(size));
+                    let label = trf("{}  Nettoyer · {}", &[&ph::BROOM, &util::size(size)]);
                     let button = ui.add_enabled_ui(can, |ui| primary_button(ui, &label));
                     if button.inner.clicked() {
                         go = true;
@@ -332,16 +333,19 @@ impl ReliefApp {
             width: 520.0,
             glyph: ph::GLOBE,
             color: p.accent,
-            title: format!("Nettoyer les navigateurs · {} ?", util::size(plan.size())),
-            subtitle: "Suppression définitive. Les navigateurs doivent rester fermés.".into(),
-            action: "Nettoyer",
+            title: trf(
+                "Nettoyer les navigateurs · {} ?",
+                &[&util::size(plan.size())],
+            ),
+            subtitle: tr("Suppression définitive. Les navigateurs doivent rester fermés.").into(),
+            action: tr("Nettoyer"),
             enabled: true,
         };
         let choice = widgets::confirm(ctx, &spec, |ui| {
             for c in &plan.caches {
                 ui.horizontal(|ui| {
                     ui.label(text(icons::cleanup(c.id), 15.0, Weight::Regular).color(p.accent));
-                    ui.label(text(format!("{} — cache", c.label), 13.0, Weight::Medium));
+                    ui.label(text(trf("{} — cache", &[&c.label]), 13.0, Weight::Medium));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(text(util::size(c.size), 13.0, Weight::Semibold));
                     });
@@ -375,10 +379,7 @@ impl ReliefApp {
             ui.add_space(6.0);
             ui.label(
                 text(
-                    format!(
-                        "{}  Jamais touchés : mots de passe, favoris, extensions, réglages et remplissage automatique.",
-                        ph::SHIELD_CHECK
-                    ),
+                    trf("{}  Jamais touchés : mots de passe, favoris, extensions, réglages et remplissage automatique.", &[&ph::SHIELD_CHECK]),
                     12.5,
                     Weight::Regular,
                 )
@@ -399,7 +400,7 @@ impl ReliefApp {
 }
 
 fn icon_button_refresh(ui: &mut Ui) -> bool {
-    widgets::icon_button(ui, ph::ARROWS_CLOCKWISE, "Actualiser").clicked()
+    widgets::icon_button(ui, ph::ARROWS_CLOCKWISE, tr("Actualiser")).clicked()
 }
 
 #[cfg(test)]

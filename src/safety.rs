@@ -5,6 +5,7 @@
 //! application caches are ever touched; the OS, installed software and
 //! application state stay out of reach, whatever the user clicks.
 
+use crate::i18n::tr;
 use std::path::{Component, Path, PathBuf};
 
 use crate::places::home;
@@ -170,37 +171,37 @@ pub fn protected(path: &Path) -> Option<&'static str> {
 fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str> {
     let path = normalize(path);
     if path.parent().is_none() || path.components().count() <= 1 {
-        return Some("racine d'un disque");
+        return Some(tr("racine d'un disque"));
     }
 
     // Shares and drives the user mounted live under /run on Linux: their
     // content is user data, only the mount point itself is not.
     let comps = path.components().count();
     if let Some(depth) = user_mount_depth(&path) {
-        return (comps <= depth).then_some("point de montage");
+        return (comps <= depth).then_some(tr("point de montage"));
     }
 
     #[cfg(not(windows))]
     for root in SYSTEM_ROOTS {
         if path.starts_with(root) {
-            return Some("dossier système");
+            return Some(tr("dossier système"));
         }
     }
     #[cfg(windows)]
     if is_windows_system(&path) {
-        return Some("dossier système");
+        return Some(tr("dossier système"));
     }
 
     // Mount points themselves (/Volumes/X, /mnt/x, /media/user/x).
     if (path.starts_with("/Volumes") || path.starts_with("/mnt")) && comps <= 3
         || path.starts_with("/media") && comps <= 4
     {
-        return Some("point de montage");
+        return Some(tr("point de montage"));
     }
 
     if let Some(home) = home {
         if home.starts_with(&path) {
-            return Some("dossier personnel ou un de ses parents");
+            return Some(tr("dossier personnel ou un de ses parents"));
         }
         if let Ok(rel) = path.strip_prefix(home) {
             let first = rel
@@ -209,7 +210,7 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
                 .map(|c| c.as_os_str().to_string_lossy().into_owned());
             if let Some(first) = first {
                 if HOME_SECRETS.contains(&first.as_str()) {
-                    return Some("clés et identifiants");
+                    return Some(tr("clés et identifiants"));
                 }
                 for (dir, allowed) in HOME_APP_DATA {
                     if first.eq_ignore_ascii_case(dir) {
@@ -218,7 +219,7 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
                             path.starts_with(&a) && path != a
                         });
                         if !ok {
-                            return Some("données d'applications");
+                            return Some(tr("données d'applications"));
                         }
                     }
                 }
@@ -228,7 +229,7 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
                         path.starts_with(&a) && path != a
                     });
                     if !ok {
-                        return Some("configuration cachée");
+                        return Some(tr("configuration cachée"));
                     }
                 }
             }
@@ -241,7 +242,7 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
             .ancestors()
             .any(|a| a.extension().is_some_and(|e| e == "app"))
     {
-        return Some("application installée");
+        return Some(tr("application installée"));
     }
     None
 }

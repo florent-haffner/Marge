@@ -1,5 +1,6 @@
 //! Charts: horizontal bars, donut, legend and volume capacity.
 
+use crate::i18n::{tr, trf};
 use egui::{Align2, Color32, CornerRadius, Margin, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 
 use super::{card, icon_badge};
@@ -203,24 +204,24 @@ pub fn volume_shares(space: &Space, folder: Option<u64>, p: &Palette) -> Vec<Sha
         Some(f) => {
             let f = f.min(used);
             out.push(Share {
-                label: "Ce dossier",
+                label: tr("Ce dossier"),
                 value: f,
                 color: p.accent,
             });
             out.push(Share {
-                label: "Reste du disque",
+                label: tr("Reste du disque"),
                 value: used - f,
                 color: p.muted.gamma_multiply(0.55),
             });
         }
         None => out.push(Share {
-            label: "Utilisé",
+            label: tr("Utilisé"),
             value: used,
             color: p.accent,
         }),
     }
     out.push(Share {
-        label: "Libre",
+        label: tr("Libre"),
         value: space.available,
         color: p.good.gamma_multiply(0.45),
     });
@@ -243,13 +244,12 @@ pub fn volume_card(ui: &mut Ui, space: &Space, folder: Option<u64>) {
             );
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
-                ui.label(text("Espace disque", 12.0, Weight::Medium).color(p.muted));
+                ui.label(text(tr("Espace disque"), 12.0, Weight::Medium).color(p.muted));
                 ui.label(
                     text(
-                        format!(
+                        trf(
                             "{} libres sur {}",
-                            util::size(space.available),
-                            util::size(space.total)
+                            &[&util::size(space.available), &util::size(space.total)],
                         ),
                         17.0,
                         Weight::Semibold,
@@ -260,7 +260,10 @@ pub fn volume_card(ui: &mut Ui, space: &Space, folder: Option<u64>) {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     text(
-                        format!("{:.0} % utilisés", space.used_ratio() * 100.0),
+                        trf(
+                            "{} % utilisés",
+                            &[&format!("{:.0}", space.used_ratio() * 100.0)],
+                        ),
                         12.0,
                         Weight::Medium,
                     )
@@ -420,7 +423,7 @@ pub fn disk_ring(ui: &mut Ui, space: &Space, freeable: u64, side: f32) {
     painter.text(
         c + vec2(0.0, side * 0.1),
         Align2::CENTER_CENTER,
-        "libre",
+        crate::i18n::tr("libre"),
         font(13.0, Weight::Medium),
         p.muted,
     );

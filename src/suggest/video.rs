@@ -1,6 +1,7 @@
 //! Video recompression: probe codec and bitrate with `ffprobe`, estimate the
 //! saving of a HEVC re-encode and write the `ffmpeg` command.
 
+use crate::i18n::{tr, trf};
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -489,7 +490,7 @@ fn expected_ratio(probe: Option<&Probe>, ext: &str) -> Option<(f64, String)> {
                 "mp4" | "m4v" | "mkv" => 0.35,
                 _ => return None,
             };
-            Some((ratio, "estimation sans ffprobe".into()))
+            Some((ratio, tr("estimation sans ffprobe").into()))
         }
     }
 }
@@ -541,19 +542,19 @@ pub(super) fn compress_videos(
 
     Some(Suggestion::new(
         Kind::CompressVideo,
-        "Vidéos à recompresser (H.265/HEVC)",
-        format!(
+        tr("Vidéos à recompresser (H.265/HEVC)"),
+        trf(
             "Vidéos de plus de 200 Mo encodées avec un codec ancien ou un débit élevé. \
              Le réencodage HEVC garde une qualité visuellement équivalente pour une fraction de la \
              taille (qualité ajustée à la résolution : 720p, 1080p, 4K), et reste lisible partout : \
              télés, Plex, téléphones, ordinateurs. Le son et les sous-titres sont conservés, le HDR \
              aussi ; le Dolby Vision est laissé tel quel. Le script ffmpeg écrit un « .hevc.mp4 » \
              (« .hevc.mkv » s'il y a des sous-titres image) à côté de l'original, sans le toucher.{}",
-            if can_probe {
+            &[&if can_probe {
                 ""
             } else {
-                " (ffprobe introuvable : estimation d'après l'extension.)"
-            }
+                tr(" (ffprobe introuvable : estimation d'après l'extension.)")
+            }],
         ),
         Action::Script,
         items,

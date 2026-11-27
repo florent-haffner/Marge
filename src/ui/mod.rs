@@ -13,16 +13,24 @@ pub use app::ReliefApp;
 const MAC: bool = cfg!(target_os = "macos");
 
 /// The Backspace key.
-pub const BACKSPACE: &str = if MAC { "⌫" } else { "Retour arrière" };
+pub fn backspace() -> &'static str {
+    if MAC {
+        "⌫"
+    } else {
+        crate::i18n::tr("Retour arrière")
+    }
+}
 /// The up arrow, as part of a shortcut.
-pub const ARROW_UP: &str = if MAC { "↑" } else { "Haut" };
+pub fn arrow_up() -> &'static str {
+    if MAC { "↑" } else { crate::i18n::tr("Haut") }
+}
 
 /// A Command-key shortcut: `⌘O` on macOS, `Ctrl+O` elsewhere.
 pub fn cmd_key(key: &str) -> String {
     if MAC {
         format!("⌘{key}")
     } else {
-        format!("Ctrl+{key}")
+        crate::i18n::trf("Ctrl+{}", &[&key])
     }
 }
 
@@ -31,7 +39,7 @@ pub fn cmd_shift_key(key: &str) -> String {
     if MAC {
         format!("⇧⌘{key}")
     } else {
-        format!("Ctrl+Maj+{key}")
+        crate::i18n::trf("Ctrl+Maj+{}", &[&key])
     }
 }
 
