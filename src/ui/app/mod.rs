@@ -289,6 +289,8 @@ pub struct ReliefApp {
     /// Newer release found on GitHub at launch.
     pub update: Option<Release>,
     pub update_job: Option<UpdateJob>,
+    /// Newer release seen by a local (dev) build: shown, not offered.
+    pub published: Option<Release>,
     view_changed: Instant,
     /// The mark in both styles (light, dark), shown in the current theme's.
     logo: [egui::TextureHandle; 2],
@@ -408,6 +410,7 @@ impl ReliefApp {
             cleanup_details: false,
             update: None,
             update_job: None,
+            published: None,
             view_changed: Instant::now(),
             logo,
             logo_small,

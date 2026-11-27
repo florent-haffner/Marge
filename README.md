@@ -89,7 +89,9 @@ The interface is in French for now; this documentation quotes its labels as they
   the bottom of the sidebar and in « Réglages ». « Installer » there downloads the file published for this
   system (`.dmg` on macOS, the AppImage or `.tar.gz` on Linux, whichever is running, `.zip` on Windows),
   refuses it unless its SHA-256 matches the published one, and puts it in place of the running copy, where it
-  is: still one Relief, same place in the Dock or launcher; « Redémarrer » then opens the new version. A single
+  is: still one Relief, same place in the Dock or launcher; « Redémarrer » then opens the new version. A release is
+  only announced once its file for this system is built. A build made from source (`make run`) says « dev » and
+  its commit (`Relief --version`) and is never offered an update: it follows the repository. A single
   anonymous request to check, with nothing about the machine or the disk; offline, nothing shows. Turn the check
   off with `--no-update-check` or the environment variable `RELIEF_NO_UPDATE_CHECK=1`, or for good in
   « Réglages ».
@@ -161,7 +163,8 @@ the applications menu. Run it again to update; afterwards Relief also updates it
 curl -fsSL https://raw.githubusercontent.com/florent-haffner/Relief/master/scripts/install-linux.sh | sh
 ```
 
-It picks the file for your processor (x86_64 or ARM64), checks its SHA-256, puts the binary in
+It picks the newest release already built for your processor (x86_64 or ARM64; just after a new tag, the
+previous one until the new one is ready), checks its SHA-256, puts the binary in
 `~/.local/bin/Relief` and adds `relief.desktop` and its icon to `~/.local/share`
 ([read the script](scripts/install-linux.sh)). GTK 3 must be installed (it is on GNOME, KDE, Xfce… desktops).
 

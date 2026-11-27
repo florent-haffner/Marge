@@ -22,6 +22,8 @@ concurrency:
 env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
   CARGO_TERM_COLOR: always
+  # Published builds: the in-app updater is on (local builds are « dev »).
+  RELIEF_RELEASE: "1"
 
 jobs:
   # Vérifie le tag et crée la release une seule fois, avant que les jobs de

@@ -104,7 +104,7 @@ impl ReliefApp {
                     ui.add_space(6.0);
                     ui.separator();
                     ui.add_space(6.0);
-                    let version = format!("Version installée : {}", env!("CARGO_PKG_VERSION"));
+                    let version = format!("Version installée : {}", crate::update::build_label());
                     let release = self.update.clone();
                     let job = self.update_job.clone();
                     let (label, hint) = match (&release, &job) {
@@ -115,6 +115,20 @@ impl ReliefApp {
                         (Some(r), _) => (
                             format!("Relief {} est disponible", r.version),
                             format!("{version} · elle remplacera celle-ci, au même endroit"),
+                        ),
+                        (None, _) if !crate::update::is_release_build() => (
+                            "Version de développement".to_owned(),
+                            match &self.published {
+                                Some(p) => format!(
+                                    "{} · compilée sur cette machine. Relief {} est publiée : récupère-la avec git pull puis make run.",
+                                    crate::update::build_label(),
+                                    p.version
+                                ),
+                                None => format!(
+                                    "{} · compilée sur cette machine : elle se met à jour avec make run, pas depuis GitHub.",
+                                    crate::update::build_label()
+                                ),
+                            },
                         ),
                         (None, _) => ("Relief est à jour".to_owned(), version),
                     };
@@ -219,7 +233,7 @@ impl ReliefApp {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.label(text("Relief", 20.0, Weight::Bold).color(p.text));
-                    caption(ui, format!("Version {}", env!("CARGO_PKG_VERSION")));
+                    caption(ui, format!("Version {}", crate::update::build_label()));
                     ui.add(
                         egui::Label::new(
                             text(

@@ -45,7 +45,7 @@ fn main() -> eframe::Result {
                 return Ok(());
             }
             "-V" | "--version" => {
-                println!("Relief {}", env!("CARGO_PKG_VERSION"));
+                println!("Relief {}", update::build_label());
                 return Ok(());
             }
             "--view" => view = args.next().as_deref().and_then(View::parse),

@@ -591,6 +591,11 @@ impl ReliefApp {
                         self.toast(text, ok);
                     }
                 }
+                // A local build is the newest code: the release is only
+                // mentioned in the settings, never offered for install.
+                Msg::Update(release) if !crate::update::is_release_build() => {
+                    self.published = Some(release);
+                }
                 Msg::Update(release) => {
                     self.toast(format!("Relief {} est disponible", release.version), true);
                     self.update = Some(release);

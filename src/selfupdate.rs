@@ -70,6 +70,16 @@ pub fn asset_url(version: Version, name: &str) -> String {
     format!("{REPOSITORY}/releases/download/v{version}/{name}")
 }
 
+/// Whether the file for this system is already published for `version`
+/// (its `.sha256` answers). A network failure counts as not yet.
+pub fn published(version: Version) -> bool {
+    let name = asset(version, Kind::current(), std::env::consts::ARCH);
+    agent()
+        .head(&format!("{}.sha256", asset_url(version, &name)))
+        .call()
+        .is_ok()
+}
+
 /// What gets replaced: the running bundle, AppImage or executable.
 pub fn target(kind: Kind) -> Result<PathBuf> {
     let exe = std::env::current_exe().map_err(|e| Error::io(Path::new("Relief"), e))?;

@@ -47,6 +47,27 @@ impl fmt::Display for Version {
     }
 }
 
+/// Whether this binary was built by the release workflow. A local build
+/// (`dev`) is the newest code there is: it is never offered an update.
+pub fn is_release_build() -> bool {
+    env!("RELIEF_CHANNEL") == "release"
+}
+
+/// Commit a local build was made from (empty for releases or without git).
+pub fn commit() -> &'static str {
+    env!("RELIEF_COMMIT")
+}
+
+/// "0.2.1", or "0.2.1 · dev 28056ff" for a local build.
+pub fn build_label() -> String {
+    let v = env!("CARGO_PKG_VERSION");
+    match (is_release_build(), commit()) {
+        (true, _) => v.to_owned(),
+        (false, "") => format!("{v} · dev"),
+        (false, c) => format!("{v} · dev {c}"),
+    }
+}
+
 /// A published release.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
@@ -104,7 +125,10 @@ pub fn check() -> Result<Option<Release>> {
         .body_mut()
         .read_to_string()
         .map_err(|e| Error::Network(Box::new(e)))?;
-    Ok(newer(parse_release(&body), Version::current()))
+    // A release is announced once this system's file is published: just after
+    // the tag, it is still being built for a few minutes.
+    Ok(newer(parse_release(&body), Version::current())
+        .filter(|r| crate::selfupdate::published(r.version)))
 }
 
 #[cfg(test)]

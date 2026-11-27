@@ -3,8 +3,10 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/florent-haffner/Relief/master/scripts/install-linux.sh | sh
 #
-# - finds the latest release on GitHub and the file for this processor
-#   (x86_64 or aarch64);
+# - takes the most recent release that already has the file for this
+#   processor (x86_64 or aarch64): a release just published is still being
+#   built for a few minutes, the previous one is installed meanwhile (Relief
+#   then offers the newer one itself);
 # - downloads the .tar.gz and its .sha256, and stops unless they match;
 # - puts the binary in ~/.local/bin/Relief, with a menu entry
 #   (~/.local/share/applications/relief.desktop) and its icon: Relief then
@@ -37,12 +39,38 @@ case $(uname -m) in
   *) fail "processeur $(uname -m) non pris en charge (x86_64 ou aarch64)" ;;
 esac
 
-# Latest version: where github.com/…/releases/latest redirects (no API quota).
+# Is the archive for this processor published (built) for `$1`?
+published() {
+  curl -fsIL -o /dev/null \
+    "https://github.com/$REPO/releases/download/v$1/Relief-$1-$arch-unknown-linux-gnu.tar.gz.sha256"
+}
+
+# Final releases, newest first (the API lists them by date; pre-releases and
+# tags that are not x.y.z are skipped).
+versions() {
+  curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=10" 2>/dev/null |
+    tr ',' '\n' | sed -n 's/^ *"tag_name": *"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)"$/\1/p'
+}
+
 version=${RELIEF_VERSION:-}
 if [ -z "$version" ]; then
-  url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
-    fail "GitHub injoignable"
-  version=${url##*/v}
+  candidates=$(versions)
+  if [ -z "$candidates" ]; then
+    # API quota exhausted or unreachable: where …/releases/latest redirects.
+    url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
+      fail "GitHub injoignable"
+    candidates=${url##*/v}
+  fi
+  latest=$(printf '%s\n' "$candidates" | head -n 1)
+  for v in $candidates; do
+    if published "$v"; then
+      version=$v
+      break
+    fi
+  done
+  [ -n "$version" ] || fail "aucune version publiée pour $arch"
+  [ "$version" = "$latest" ] ||
+    say "Relief $latest est encore en préparation : installation de $version (Relief proposera $latest ensuite)."
 fi
 case $version in
   [0-9]*.[0-9]*.[0-9]*) ;;
