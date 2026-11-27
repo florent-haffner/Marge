@@ -14,6 +14,7 @@
 //! - [`update`] looks for a newer release on GitHub, [`tabs`] saves then closes
 //!   browser tabs, [`crash`] keeps crash reports for the user to send;
 //! - [`transcode`] optimises a batch of videos and keeps their originals aside;
+//! - [`notices`] carries the licence notices of the dependencies;
 //! - [`error`] is the error type shared by all of them.
 //!
 //! The graphical interface lives in the `Relief` binary (`src/ui`).
@@ -28,6 +29,7 @@ pub mod error;
 pub mod fs;
 pub mod i18n;
 pub mod model;
+pub mod notices;
 pub mod places;
 pub mod prefs;
 pub mod privacy;

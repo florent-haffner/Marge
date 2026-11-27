@@ -37,6 +37,9 @@
       Signing (~10 $/mois) ; d'ici là, SmartScreen avertit au premier lancement.
 - [x] Installation Linux en une ligne (`scripts/install-linux.sh`, copiée depuis le README) : dernière version,
       empreinte vérifiée, `~/.local/bin` et entrée de menu ; testée dans un conteneur Ubuntu 24.04 (ARM64).
+- [x] Avis de licence des dépendances (`THIRD_PARTY_LICENSES.html`, cargo about) joints à tous les paquets et
+      embarqués dans l'exécutable (« À propos › Licences des composants ») ; la CI vérifie qu'ils suivent
+      Cargo.lock. Licence de plus que prévu : CDLA-Permissive-2.0 (certificats racines de webpki-roots), permissive.
 - [x] Installateur Windows (Inno Setup, `packaging/windows/relief.iss`) : sans droits administrateur, menu
       Démarrer, désinstallation, une nouvelle version remplace l'ancienne ; compilé par la CI et la release.
 - [ ] Tester l'installateur Windows sur une vraie machine (installation, mise à jour par-dessus, mise à jour

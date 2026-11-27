@@ -253,3 +253,7 @@ Relief is distributed under either of the following licenses, at your option:
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Relief shall be
 dual licensed as above, without any additional terms or conditions.
+
+The licences of the projects Relief is built with are in [THIRD_PARTY_LICENSES.html](THIRD_PARTY_LICENSES.html),
+shipped with every package and shown from « À propos » (all MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, Boost, the
+CDLA-Permissive-2.0 of the root certificates, and the OFL and Ubuntu Font licences of the bundled fonts).
