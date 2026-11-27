@@ -107,11 +107,17 @@ jobs:
           make notarize UNIVERSAL=1 NOTARY_KEY="$RUNNER_TEMP/notary.p8"
           rm "$RUNNER_TEMP/notary.p8"
 
+      # L'application contrôlée est celle de l'image disque publiée (make dmg ne
+      # laisse pas dist/Relief.app, pour qu'une seule Relief existe sur la machine).
       - name: Contrôle du paquet
         run: |
-          lipo -info dist/Relief.app/Contents/MacOS/Relief
-          codesign --verify --strict --verbose=2 dist/Relief.app
-          ./dist/Relief.app/Contents/MacOS/Relief --version
+          MNT="$RUNNER_TEMP/relief-dmg"
+          mkdir -p "$MNT"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$(ls -t dist/*.dmg | head -1)"
+          lipo -info "$MNT/Relief.app/Contents/MacOS/Relief"
+          codesign --verify --strict --verbose=2 "$MNT/Relief.app"
+          "$MNT/Relief.app/Contents/MacOS/Relief" --version
+          hdiutil detach "$MNT"
           if [ -n "$MACOS_CERTIFICATE" ] && [ -n "$NOTARY_KEY_P8" ]; then spctl --assess --type open --context context:primary-signature -v dist/*.dmg; fi
 
       - name: Dépôt dans la release
