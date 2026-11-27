@@ -115,15 +115,15 @@ anonymous request to check for updates: see [docs/privacy.md](docs/privacy.md).
 
 ## Download
 
-Latest version: **[0.1.0](https://github.com/florent-haffner/Relief/releases/tag/v0.1.0)**
+Latest version: **[0.2.1](https://github.com/florent-haffner/Relief/releases/tag/v0.2.1)**
 ([all versions](https://github.com/florent-haffner/Relief/releases)).
 
 | System                                  | File                                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |
-| macOS 11+ (Apple Silicon and Intel)     | [Relief-0.1.0-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-macos-universal.dmg) |
-| Windows (x86_64)                        | [Relief-0.1.0-windows-x86_64.zip](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-windows-x86_64.zip) |
-| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
-| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS 11+ (Apple Silicon and Intel)     | [Relief-0.2.1-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-macos-universal.dmg) |
+| Windows (x86_64)                        | [Relief-0.2.1-windows-x86_64.zip](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-windows-x86_64.zip) |
+| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-x86_64-unknown-linux-gnu.tar.gz) |
+| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-aarch64-unknown-linux-gnu.tar.gz) |
 
 Every file comes with its SHA-256 checksum (`.sha256`, on the release page).
 
@@ -144,10 +144,10 @@ Relief › **Open** also works.
 Everything from the terminal (download, install, first launch):
 
 ```bash
-curl -LO https://github.com/florent-haffner/Relief/releases/download/v0.1.0/Relief-0.1.0-macos-universal.dmg
-hdiutil attach -nobrowse Relief-0.1.0-macos-universal.dmg
-ditto "/Volumes/Relief 0.1.0/Relief.app" /Applications/Relief.app
-hdiutil detach "/Volumes/Relief 0.1.0"
+curl -LO https://github.com/florent-haffner/Relief/releases/download/v0.2.1/Relief-0.2.1-macos-universal.dmg
+hdiutil attach -nobrowse Relief-0.2.1-macos-universal.dmg
+ditto "/Volumes/Relief 0.2.1/Relief.app" /Applications/Relief.app
+hdiutil detach "/Volumes/Relief 0.2.1"
 xattr -dr com.apple.quarantine /Applications/Relief.app
 open /Applications/Relief.app
 ```
