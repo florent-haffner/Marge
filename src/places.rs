@@ -171,7 +171,7 @@ pub fn discover() -> Vec<Place> {
         let p = PathBuf::from(format!("{}:\\", letter as char));
         if p.exists() {
             out.push(Place {
-                label: trf("Disque {}:", &[&letter as char]),
+                label: crate::i18n::trf("Disque {}:", &[&char::from(letter)]),
                 path: p,
                 kind: PlaceKind::Disk,
                 network: false,

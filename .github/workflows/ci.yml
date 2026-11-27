@@ -54,12 +54,15 @@ jobs:
         if: runner.os == 'Linux'
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-about
+          tool: cargo-about@0.9.3
+      # La liste des composants et de leurs versions doit être la même (la mise en forme peut varier
+      # d'une version de cargo-about à l'autre) ; --fail refuse une licence hors de about.toml.
       - name: Comparer THIRD_PARTY_LICENSES.html
         if: runner.os == 'Linux'
         run: |
           cargo about generate --fail about.hbs -o "$RUNNER_TEMP/licences.html"
-          diff -q "$RUNNER_TEMP/licences.html" THIRD_PARTY_LICENSES.html \
+          crates() { grep -o 'crates.io/crates/[^ "]*\|>[A-Za-z0-9_.-]* [0-9][^<]*</a>' "$1" | sort -u; }
+          diff <(crates "$RUNNER_TEMP/licences.html") <(crates THIRD_PARTY_LICENSES.html) \
             || { echo "::error::THIRD_PARTY_LICENSES.html n'est plus à jour : lancez make licenses"; exit 1; }
 
       # L'installateur Windows est compilé ici aussi, pour être vérifié avant de poser un tag.
