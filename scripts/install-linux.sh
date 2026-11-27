@@ -132,6 +132,6 @@ if ! ldconfig -p 2>/dev/null | grep -q 'libgtk-3\.so'; then
   say "Attention : GTK 3 semble absent (Debian/Ubuntu : sudo apt install libgtk-3-0)."
 fi
 case ":$PATH:" in
-  *":$BIN_DIR:"*) say "Lance-le depuis le menu des applications, ou avec : Relief" ;;
-  *) say "Lance-le depuis le menu des applications ($BIN_DIR n'est pas dans le PATH)." ;;
+  *":$BIN_DIR:"*) say "Lancez-le depuis le menu des applications, ou avec : Relief" ;;
+  *) say "Lancez-le depuis le menu des applications ($BIN_DIR n'est pas dans le PATH)." ;;
 esac

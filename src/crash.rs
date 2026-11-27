@@ -205,7 +205,7 @@ const MAX_BODY: usize = 6000;
 pub fn issue_url(title: &str, body: &str) -> String {
     let mut body = body.to_owned();
     if encode(&body).len() > MAX_BODY {
-        let note = "\n… (rapport coupé : colle ici la copie complète)\n```\n";
+        let note = "\n… (rapport coupé : collez ici la copie complète)\n```\n";
         let mut cut: String = String::new();
         for c in body.chars() {
             cut.push(c);

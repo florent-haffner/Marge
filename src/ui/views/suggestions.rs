@@ -264,7 +264,7 @@ fn card_buttons(ui: &mut Ui, s: &Suggestion, checked: &mut HashSet<NodeId>) -> O
             }
             let n = checked.len();
             let label = if n == 0 {
-                "Coche des éléments à mettre à la corbeille".to_owned()
+                "Cochez des éléments à mettre à la corbeille".to_owned()
             } else {
                 format!("{}  Mettre {n} élément(s) à la corbeille…", ph::TRASH)
             };

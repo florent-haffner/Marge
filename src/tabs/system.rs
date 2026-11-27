@@ -154,7 +154,7 @@ pub fn linux_close(b: Browser) -> Result<()> {
     }
     if b == Browser::Firefox {
         return Err(Error::Browser(
-            "impossible de fermer Firefox d'ici (installe « wmctrl », ou ferme-le à la main)"
+            "impossible de fermer Firefox d'ici (installez « wmctrl », ou fermez-le à la main)"
                 .into(),
         ));
     }

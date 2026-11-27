@@ -240,7 +240,7 @@ impl ReliefApp {
                         let locked = r.browser.is_some_and(|b| blocked.contains(&b))
                             || r.cache.is_some_and(|c| c.blocked);
                         if r.browser == Some(Browser::Safari) {
-                            caption(ui, "Protégé par macOS : efface l'historique depuis Safari.");
+                            caption(ui, "Protégé par macOS : effacez l'historique depuis Safari.");
                         } else if locked {
                             caption(ui, "Historique et cookies : accès refusé par le système.");
                             if cfg!(target_os = "macos") && ui.link(text("Autoriser…", 12.0, Weight::Medium)).clicked() {
@@ -291,7 +291,7 @@ impl ReliefApp {
                     if !selected_open.is_empty() {
                         caption(
                             ui,
-                            format!("Ferme d'abord : {}.", selected_open.join(", ")),
+                            format!("Fermez d'abord : {}.", selected_open.join(", ")),
                         );
                     }
                 });

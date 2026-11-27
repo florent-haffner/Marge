@@ -53,7 +53,7 @@ type Candidate = (
 );
 
 const TRASH_NOTE: &str = "Suppression définitive du contenu de la corbeille.";
-const BROWSER_NOTE: &str = "Ferme le navigateur avant de vider son cache. Les cookies, mots de passe et l'historique ne sont pas touchés.";
+const BROWSER_NOTE: &str = "Fermez le navigateur avant de vider son cache. Les cookies, mots de passe et l'historique ne sont pas touchés.";
 
 /// `base` followed by each of `parts`.
 fn join(base: &Path, parts: &[&str]) -> PathBuf {

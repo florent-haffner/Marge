@@ -197,7 +197,7 @@ impl ReliefApp {
         };
         if !self.ffprobe {
             self.toast(
-                "ffmpeg est introuvable : installe-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relance Relief.",
+                "ffmpeg est introuvable : installez-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relancez Relief.",
                 false,
             );
             return;
@@ -439,7 +439,7 @@ impl ReliefApp {
                     transcode::KEEP_DAYS
                 ),
                 format!(
-                    "{}  Compte souvent plusieurs heures. L'ordinateur reste éveillé ; tu peux arrêter à tout moment et reprendre au prochain lancement.",
+                    "{}  Compte souvent plusieurs heures. L'ordinateur reste éveillé ; vous pouvez arrêter à tout moment et reprendre au prochain lancement.",
                     ph::CLOCK
                 ),
             ] {
@@ -521,7 +521,7 @@ impl ReliefApp {
                 ui.label(
                     text(
                         format!(
-                            "{}  Les originaux sont dans « {} » jusqu'au {} : vérifie les vidéos dans Plex, Relief proposera ensuite de libérer la place.",
+                            "{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Relief proposera ensuite de libérer la place.",
                             ph::ARCHIVE,
                             kept.display(),
                             util::date(util::now() + transcode::KEEP_DAYS * 86_400)
@@ -780,7 +780,7 @@ fn quarantine_card(ui: &mut Ui, q: &Quarantine, now: i64) -> Option<BannerAction
                     ui,
                     if due {
                         format!(
-                            "Les {} jours sont passés : vérifie les vidéos optimisées dans Plex, puis libère la place. {}",
+                            "Les {} jours sont passés : vérifiez les vidéos optimisées dans Plex, puis libérez la place. {}",
                             transcode::KEEP_DAYS,
                             q.path.display()
                         )

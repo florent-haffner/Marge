@@ -129,9 +129,9 @@ pub(crate) fn wording(banner: &Banner) -> (String, String) {
         Banner::Found { total, groups } => (
             format!("{} peuvent être libérés sans risque", util::size(*total)),
             if groups.iter().any(|(g, _)| *g == Group::Trash) {
-                "Des caches qui se reconstruisent seuls et la corbeille. Jamais tes documents ni tes photos."
+                "Des caches qui se reconstruisent seuls et la corbeille. Jamais vos documents ni vos photos."
             } else {
-                "Des caches qui se reconstruisent seuls. Jamais tes documents ni tes photos."
+                "Des caches qui se reconstruisent seuls. Jamais vos documents ni vos photos."
             }
             .into(),
         ),
@@ -190,7 +190,7 @@ mod tests {
                 .0
                 .contains("peuvent être libérés sans risque")
         );
-        assert!(wording(&found).1.contains("Jamais tes documents"));
+        assert!(wording(&found).1.contains("Jamais vos documents"));
         let done = Banner::Done {
             freed: 1 << 30,
             failed: 2,

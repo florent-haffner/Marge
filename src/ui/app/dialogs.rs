@@ -58,7 +58,7 @@ impl ReliefApp {
         let choice = widgets::confirm(ctx, &spec, |ui| {
             caption(
                 ui,
-                "Les éléments vont dans la corbeille du système : tu peux les restaurer tant qu'elle n'est pas vidée.",
+                "Les éléments vont dans la corbeille du système : vous pouvez les restaurer tant qu'elle n'est pas vidée.",
             );
             ui.add_space(6.0);
             listing(ui, 200.0, |ui| {
@@ -193,7 +193,7 @@ impl ReliefApp {
             glyph: ph::SPARKLE,
             color: p.accent,
             title: format!("Nettoyer {} ?", util::size(total)),
-            subtitle: "Voici ce que Relief va faire. Décoche ce que tu veux garder.".into(),
+            subtitle: "Voici ce que Relief va faire. Décochez ce que vous voulez garder.".into(),
             action: "Nettoyer",
             enabled: any,
         };
@@ -221,7 +221,7 @@ impl ReliefApp {
                 ui.label(
                     text(
                         format!(
-                            "{}  Ferme les navigateurs cochés avant de continuer.",
+                            "{}  Fermez les navigateurs cochés avant de continuer.",
                             ph::WARNING
                         ),
                         12.5,
@@ -233,7 +233,7 @@ impl ReliefApp {
             ui.label(
                 text(
                     format!(
-                        "{}  Ne bougent jamais : tes documents, photos, mots de passe, cookies et historiques.",
+                        "{}  Ne bougent jamais : vos documents, photos, mots de passe, cookies et historiques.",
                         ph::SHIELD_CHECK
                     ),
                     12.5,
@@ -343,7 +343,7 @@ impl ReliefApp {
                 ph::BUG,
                 p.warn,
                 "Relief s'est fermé de façon inattendue",
-                "Signaler le problème aide à le corriger. Rien n'est envoyé sans toi.",
+                "Signaler le problème aide à le corriger. Rien n'est envoyé sans vous.",
             );
             ui.add_space(10.0);
             listing(ui, 220.0, |ui| {
@@ -356,7 +356,7 @@ impl ReliefApp {
             ui.label(
                 text(
                     format!(
-                        "{}  Ton dossier personnel et ton nom d'utilisateur sont masqués. « Signaler sur GitHub » ouvre un ticket prérempli que tu relis et envoies toi-même (compte GitHub requis).",
+                        "{}  Votre dossier personnel et votre nom d'utilisateur sont masqués. « Signaler sur GitHub » ouvre un ticket prérempli que vous relisez et envoyez vous-même (compte GitHub requis).",
                         ph::SHIELD_CHECK
                     ),
                     12.5,
@@ -452,7 +452,7 @@ fn uninstall_body(ui: &mut Ui, app: &App, leftovers: &[std::path::PathBuf], runn
     let p = palette(ui.ctx());
     if running {
         let warn = format!(
-            "{}  {} est ouverte : quitte-la avant de continuer.",
+            "{}  {} est ouverte : quittez-la avant de continuer.",
             ph::WARNING,
             app.name
         );
@@ -523,7 +523,7 @@ pub(crate) fn tabs_notes(b: Browser) -> Vec<String> {
         )
     } else {
         format!(
-            "{}  Ferme les fenêtres du navigateur ; {} les rouvre aussi dans la plupart des navigateurs.",
+            "{}  Fermez les fenêtres du navigateur ; {} les rouvre aussi dans la plupart des navigateurs.",
             ph::ARROW_COUNTER_CLOCKWISE,
             crate::ui::cmd_shift_key("T")
         )

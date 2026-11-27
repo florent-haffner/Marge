@@ -173,7 +173,7 @@ fn unreadable_target_shows_the_error_on_the_location_chooser() {
     wait_until(&mut h, "scan failure", |app| app.error.is_some());
 
     assert!(matches!(h.state().phase, Phase::Home));
-    h.get_by_label("Que veux-tu analyser ?");
+    h.get_by_label("Que voulez-vous analyser ?");
     h.get_by_label("Autre emplacement…");
     h.get_by_label_contains("Analyse impossible");
     assert!(h.state().error.as_ref().is_some_and(|e| e.path().is_some()));
@@ -200,7 +200,7 @@ fn overview_settings_and_apps_open_without_a_scan() {
     // Analysis without a scan asks where to look.
     h.get_by_label("Analyse").click();
     h.run_steps(3);
-    h.get_by_label("Que veux-tu analyser ?");
+    h.get_by_label("Que voulez-vous analyser ?");
 }
 
 #[test]
@@ -355,7 +355,7 @@ fn smart_cleanup_shows_the_total_then_asks_before_cleaning() {
     // In the dialog, and on the browsers card behind it.
     assert!(h.query_all_by_label("Firefox").count() >= 2);
     h.get_by_label("npm");
-    h.get_by_label_contains("Ferme les navigateurs cochés");
+    h.get_by_label_contains("Fermez les navigateurs cochés");
     let plan = h.state().pending_smart.as_ref().expect("dialog open");
     assert!(plan.items.iter().all(|(_, on)| *on) && !plan.weekly);
 
@@ -390,7 +390,7 @@ fn closing_tabs_shows_them_and_says_where_they_are_saved() {
     h.run_steps(3);
     h.get_by_label("Google Chrome");
     h.get_by_label("ouvert");
-    h.get_by_label_contains("Ferme d'abord : Google Chrome");
+    h.get_by_label_contains("Fermez d'abord : Google Chrome");
     // Never clicked here: it would read this machine's real tabs.
     h.get_by_label_contains("Ranger les onglets…");
 
