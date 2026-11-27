@@ -277,6 +277,40 @@ mod tests {
         }
     }
 
+    /// With hidden entries skipped (the default), a heavy `.venv` is still
+    /// scanned and offered, while other hidden folders are left out.
+    #[test]
+    fn hidden_skipped_but_regenerable_caches_kept() {
+        let dir = crate::util::test_dir();
+        let r = dir.path();
+        fs::create_dir_all(r.join("projet/.venv/lib")).unwrap();
+        fs::write(r.join("projet/.venv/lib/big.so"), vec![2u8; 60 << 20]).unwrap();
+        fs::create_dir_all(r.join(".secret")).unwrap();
+        fs::write(r.join(".secret/gros.bin"), vec![1u8; 5 << 20]).unwrap();
+
+        let opts = ScanOptions {
+            skip_hidden: true,
+            ..ScanOptions::default()
+        };
+        let tree = scan(r, &opts, Arc::default()).unwrap();
+        assert!(
+            tree.find(&r.join(".secret")).is_none(),
+            "hidden folder skipped"
+        );
+        assert!(tree.find(&r.join("projet/.venv")).is_some(), "cache kept");
+        let cfg = Config {
+            now: crate::util::now(),
+            probe_videos: false,
+            hash_duplicates: false,
+        };
+        let s = analyze(&tree, &cfg, &AtomicBool::new(false));
+        let caches = s
+            .iter()
+            .find(|s| s.kind == Kind::BuildArtifacts)
+            .expect("caches");
+        assert_eq!(caches.items.len(), 1);
+    }
+
     /// A share opened from GNOME Files lives under /run/user/<uid>/gvfs: its
     /// files must get the same suggestions as anywhere else.
     #[test]
