@@ -13,6 +13,9 @@ At launch, Relief sends an anonymous request to GitHub's public API
 - **What comes back**: the latest version number. The page opened on click is built by Relief from that number,
   not from an address supplied by the server.
 - **Offline**: nothing shows and nothing blocks; the check runs again at the next launch.
+- **Installing**: only when « Installer » is clicked, Relief downloads the release file for this system and its
+  `.sha256` from `github.com/florent-haffner/Relief/releases/download/v<version>/`, an address it builds from
+  the version number. The file goes to the temporary folder and is deleted at the next launch.
 - **To turn it off**: start Relief with `--no-update-check`, or set the environment variable
   `RELIEF_NO_UPDATE_CHECK=1`. It never runs during tests nor with `--screenshot`.
 

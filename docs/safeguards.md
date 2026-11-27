@@ -42,6 +42,15 @@ everything be thrown away in one move:
 - It only offers the trash and the known caches of the Cleanup tab, never a file from the scan.
 - Each item can be unchecked; checked browsers trigger a reminder to close them.
 
+## Updates
+
+- nothing is downloaded until « Installer » is clicked; the file must match the SHA-256 published with it,
+  otherwise it is deleted and nothing changes;
+- only Relief itself can be replaced (`safety::update_target_allowed`): a `Relief.app` bundle, the running
+  AppImage or the running executable; on Windows the running version is set aside and put back if the copy
+  fails;
+- the new version starts only once the old one has quit (a video batch stops cleanly and resumes).
+
 ## Browser data
 
 - history, cookies and site data, and restored tabs are **unticked by default**; only the cache is ticked;

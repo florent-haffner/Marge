@@ -4,7 +4,7 @@
 use egui::{Align, Layout, Sense, ThemePreference, Ui, vec2};
 
 use crate::prefs::ThemeChoice;
-use crate::ui::app::ReliefApp;
+use crate::ui::app::{ReliefApp, UpdateJob};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, caption, card, secondary_button};
@@ -20,6 +20,13 @@ const THEMES: [(ThemeChoice, ThemePreference, &str, &str); 3] = [
     (ThemeChoice::Light, ThemePreference::Light, ph::SUN, "Clair"),
     (ThemeChoice::Dark, ThemePreference::Dark, ph::MOON, "Sombre"),
 ];
+
+/// What the updates block asked for.
+enum UpdateAction {
+    Check,
+    Install,
+    Restart(std::path::PathBuf),
+}
 
 /// Title of a settings block.
 fn block_title(ui: &mut Ui, title: &str) {
@@ -99,23 +106,65 @@ impl ReliefApp {
                     ui.add_space(6.0);
                     let version = format!("Version installée : {}", env!("CARGO_PKG_VERSION"));
                     let release = self.update.clone();
-                    let (label, hint) = match &release {
-                        Some(r) => (format!("Relief {} est disponible", r.version), version),
-                        None => ("Relief est à jour".to_owned(), version),
+                    let job = self.update_job.clone();
+                    let (label, hint) = match (&release, &job) {
+                        (Some(r), Some(UpdateJob::Ready(_))) => (
+                            format!("Relief {} est installé", r.version),
+                            "Redémarre Relief pour l'utiliser.".to_owned(),
+                        ),
+                        (Some(r), _) => (
+                            format!("Relief {} est disponible", r.version),
+                            format!("{version} · elle remplacera celle-ci, au même endroit"),
+                        ),
+                        (None, _) => ("Relief est à jour".to_owned(), version),
                     };
-                    let mut check = false;
-                    row(ui, &label, &hint, |ui| {
-                        match &release {
-                            Some(r) => {
-                                if widgets::primary_button(ui, &format!("{}  Télécharger", ph::ARROW_CIRCLE_DOWN)).clicked() {
-                                    crate::ui::app::open_release(r);
-                                }
+                    let mut action = None;
+                    row(ui, &label, &hint, |ui| match (&release, &job) {
+                        (Some(_), Some(UpdateJob::Ready(launch))) => {
+                            if widgets::primary_button(ui, &format!("{}  Redémarrer", ph::ARROW_CLOCKWISE))
+                                .clicked()
+                            {
+                                action = Some(UpdateAction::Restart(launch.clone()));
                             }
-                            None => check = secondary_button(ui, ph::ARROWS_CLOCKWISE, "Vérifier maintenant").clicked(),
+                        }
+                        (Some(_), Some(UpdateJob::Downloading(f))) => {
+                            ui.label(text(format!("Téléchargement… {:.0} %", f * 100.0), 12.5, Weight::Medium));
+                            ui.spinner();
+                        }
+                        (Some(_), Some(UpdateJob::Installing)) => {
+                            ui.label(text("Installation…", 12.5, Weight::Medium));
+                            ui.spinner();
+                        }
+                        (Some(r), _) => {
+                            if widgets::primary_button(ui, &format!("{}  Installer", ph::ARROW_CIRCLE_DOWN))
+                                .clicked()
+                            {
+                                action = Some(UpdateAction::Install);
+                            }
+                            if secondary_button(ui, "", "Nouveautés").clicked() {
+                                crate::ui::app::open_release(r);
+                            }
+                        }
+                        (None, _) => {
+                            if secondary_button(ui, ph::ARROWS_CLOCKWISE, "Vérifier maintenant").clicked() {
+                                action = Some(UpdateAction::Check);
+                            }
                         }
                     });
-                    if check {
-                        self.check_for_update_now();
+                    if let Some(UpdateJob::Downloading(f)) = &job {
+                        ui.add_space(6.0);
+                        widgets::progress_track(ui, *f, palette(ui.ctx()).accent);
+                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+                    }
+                    if let Some(UpdateJob::Failed(e)) = &job {
+                        ui.add_space(4.0);
+                        caption(ui, format!("Dernier essai : {e}"));
+                    }
+                    match action {
+                        Some(UpdateAction::Check) => self.check_for_update_now(),
+                        Some(UpdateAction::Install) => self.install_update(),
+                        Some(UpdateAction::Restart(launch)) => self.restart_into(ui.ctx(), &launch),
+                        None => {}
                     }
                 });
 

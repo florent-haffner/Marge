@@ -86,9 +86,13 @@ The interface is in French for now; this documentation quotes its labels as they
 - **Settings**, kept between launches (`settings.json` in Relief's configuration folder): theme (system, light,
   dark), update check at launch, analysis options, weekly cleanup, and About (version, links, shortcuts).
 - **Updates**: at launch, Relief asks GitHub whether a newer version exists and, if so, says so discreetly at
-  the bottom of the sidebar and in « Réglages » (one click opens the download page). A single anonymous request,
-  with nothing about the machine or the disk; offline, nothing shows. Turn it off with `--no-update-check` or the
-  environment variable `RELIEF_NO_UPDATE_CHECK=1`, or for good in « Réglages ».
+  the bottom of the sidebar and in « Réglages ». « Installer » there downloads the file published for this
+  system (`.dmg` on macOS, the AppImage or `.tar.gz` on Linux, whichever is running, `.zip` on Windows),
+  refuses it unless its SHA-256 matches the published one, and puts it in place of the running copy, where it
+  is: still one Relief, same place in the Dock or launcher; « Redémarrer » then opens the new version. A single
+  anonymous request to check, with nothing about the machine or the disk; offline, nothing shows. Turn the check
+  off with `--no-update-check` or the environment variable `RELIEF_NO_UPDATE_CHECK=1`, or for good in
+  « Réglages ».
 - **Crashes**: a report stays on the machine; at the next launch Relief shows it (home folder and user name
   masked) and offers to report it through a prefilled GitHub issue, never sent without you. « Signaler un bug… »
   in « Réglages ».
@@ -150,8 +154,19 @@ open /Applications/Relief.app
 
 ### Linux
 
-Make the AppImage executable (`chmod +x Relief-*.AppImage`) and run it; the `.tar.gz` archive holds the bare
-binary. GTK 3 must be installed (it is on GNOME, KDE, Xfce… desktops).
+Copy this line into a terminal: it installs the latest version for your user (no root), with its entry in
+the applications menu. Run it again to update; afterwards Relief also updates itself from « Réglages ».
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/florent-haffner/Relief/master/scripts/install-linux.sh | sh
+```
+
+It picks the file for your processor (x86_64 or ARM64), checks its SHA-256, puts the binary in
+`~/.local/bin/Relief` and adds `relief.desktop` and its icon to `~/.local/share`
+([read the script](scripts/install-linux.sh)). GTK 3 must be installed (it is on GNOME, KDE, Xfce… desktops).
+
+Or by hand: make the AppImage executable (`chmod +x Relief-*.AppImage`) and run it; the `.tar.gz` archive holds
+the bare binary.
 
 ### Windows
 

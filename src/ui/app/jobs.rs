@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 
-use super::{Phase, ReliefApp};
+use super::{Phase, ReliefApp, UpdateJob};
 use crate::apps::{self, App, Leftover};
 use crate::autoclean;
 use crate::cleanup::{self, Target};
@@ -37,6 +37,10 @@ pub(super) enum Msg {
     Update(Release),
     /// Manual check without a newer release: up to date, or why it failed.
     UpdateChecked(Option<String>),
+    /// Share of the new version downloaded.
+    UpdateProgress(f32),
+    /// New version installed (what to launch), or why not.
+    UpdateInstalled(Result<PathBuf, String>),
     /// Browsers open right now.
     Browsers(Vec<Browser>),
     /// Tabs of a browser, read before asking to close them.
@@ -166,6 +170,39 @@ impl ReliefApp {
             Ok(Some(release)) => mb.send(Msg::Update(release)),
             Ok(None) => {}
             Err(e) => eprintln!("mise à jour : {e}"),
+        });
+    }
+
+    /// Downloads the new version, checks it and puts it in place of this one.
+    pub fn install_update(&mut self) {
+        let Some(release) = self.update.clone() else {
+            return;
+        };
+        if matches!(
+            self.update_job,
+            Some(UpdateJob::Downloading(_) | UpdateJob::Installing)
+        ) {
+            return;
+        }
+        self.update_job = Some(UpdateJob::Downloading(0.0));
+        self.mailbox.spawn("self-update", move |mb| {
+            use crate::selfupdate::{self, Kind};
+            let kind = Kind::current();
+            let mut last = 0.0;
+            let result = selfupdate::fetch(release.version, kind, &mut |f| {
+                // A message per percent is plenty.
+                if f - last >= 0.01 || f >= 1.0 {
+                    last = f;
+                    mb.send(Msg::UpdateProgress(f));
+                }
+            })
+            .and_then(|file| {
+                mb.send(Msg::UpdateProgress(2.0));
+                let target = selfupdate::target(kind)?;
+                selfupdate::install(&file, kind, &target)
+            })
+            .map_err(|e| e.to_string());
+            mb.send(Msg::UpdateInstalled(result));
         });
     }
 
@@ -462,6 +499,20 @@ impl ReliefApp {
                         format!("Relief {} est à jour", env!("CARGO_PKG_VERSION")),
                         true,
                     );
+                }
+                Msg::UpdateProgress(f) => {
+                    self.update_job = Some(if f > 1.0 {
+                        UpdateJob::Installing
+                    } else {
+                        UpdateJob::Downloading(f)
+                    });
+                }
+                Msg::UpdateInstalled(Ok(launch)) => {
+                    self.update_job = Some(UpdateJob::Ready(launch));
+                }
+                Msg::UpdateInstalled(Err(e)) => {
+                    self.toast(format!("Mise à jour impossible : {e}"), false);
+                    self.update_job = Some(UpdateJob::Failed(e));
                 }
                 Msg::UpdateChecked(Some(e)) => {
                     self.toast(format!("Vérification impossible : {e}"), false)

@@ -21,13 +21,18 @@
 - [ ] Compte Apple Developer (99 $/an) et secrets `MACOS_*` / `NOTARY_*` dans le dépôt.
 - [ ] Signature Windows : SignPath Foundation (gratuit pour l'open source, sur candidature) ou Azure Trusted
       Signing (~10 $/mois) ; d'ici là, SmartScreen avertit au premier lancement.
+- [x] Installation Linux en une ligne (`scripts/install-linux.sh`, copiée depuis le README) : dernière version,
+      empreinte vérifiée, `~/.local/bin` et entrée de menu ; testée dans un conteneur Ubuntu 24.04 (ARM64).
 - [ ] Installeur Windows (`.msi` avec `cargo-wix`, ou `winget`) et paquets Linux (`.deb`, Flathub), Homebrew Cask.
 - [ ] AppImage autonome (GTK embarqué avec linuxdeploy) si GTK 3 absent pose problème.
 - [x] Icône Windows (`.ico` dans l'exécutable, `build.rs`) et entrée de bureau Linux (`packaging/linux`).
 - [x] Vérification des mises à jour au lancement (API GitHub, annonce dans la barre latérale et « À propos »).
 - [x] Mises à jour : réglage persistant pour la désactiver (Réglages, `settings.json`).
-- [ ] Mises à jour : téléchargement +
-      installation en un clic (vérification de l'empreinte SHA-256, remplacement de `Relief.app`).
+- [x] Mises à jour : téléchargement + installation en un clic (`src/selfupdate.rs`) : fichier de la plateforme,
+      empreinte SHA-256 vérifiée, remplacement en place (`Relief.app`, AppImage ou binaire, `Relief.exe`), puis
+      redémarrage. Testé sur macOS (image disque locale) ; Linux et Windows à tester sur de vraies machines.
+- [ ] Release v0.2.0 incomplète : la CI a échoué sur macOS et Windows (tests), seuls les fichiers Linux sont
+      publiés. À republier (v0.2.1) pour que macOS et Windows aient leur fichier et puissent se mettre à jour.
 - [x] CI sur chaque push : formatage, clippy et tests sur les trois plateformes (`.github/workflows/ci.yml`).
 
 ## Premier lancement et autorisations

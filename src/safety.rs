@@ -352,6 +352,26 @@ fn browser_data_allowed_in(path: &Path, home: &Path) -> bool {
     })
 }
 
+/// May an update replace this? Only Relief itself: a `Relief.app` bundle,
+/// an AppImage, or the running executable, by its own name.
+pub fn update_target_allowed(path: &Path, kind: crate::selfupdate::Kind) -> bool {
+    use crate::selfupdate::Kind;
+    let path = normalize(path);
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let running = std::env::current_exe().ok().map(|e| normalize(&e));
+    match kind {
+        Kind::MacBundle => name == "Relief.app",
+        Kind::AppImage => name.to_lowercase().ends_with(".appimage") && path.is_file(),
+        Kind::LinuxBinary => name == "Relief" && running.as_deref() == Some(path.as_path()),
+        Kind::WindowsExe => {
+            name.eq_ignore_ascii_case("Relief.exe") && running.as_deref() == Some(path.as_path())
+        }
+    }
+}
+
 /// May this installed application go to the trash? Only `.app` bundles in
 /// the Applications folders, and AppImages in the user's home.
 pub fn app_bundle_allowed(path: &Path, home: &Path) -> bool {
@@ -377,8 +397,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn updates_only_replace_relief_itself() {
+        use crate::selfupdate::Kind;
+        let ok = |p: &str, k| update_target_allowed(Path::new(p), k);
+        assert!(ok("/Applications/Relief.app", Kind::MacBundle));
+        assert!(!ok("/Applications/Safari.app", Kind::MacBundle));
+        assert!(!ok("/Applications", Kind::MacBundle));
+        // Not the running executable.
+        assert!(!ok("/usr/bin/Relief", Kind::LinuxBinary));
+        assert!(!ok("C:\\Windows\\Relief.exe", Kind::WindowsExe));
+        assert!(!ok(
+            "/home/alice/Applications/ailleurs.AppImage",
+            Kind::AppImage
+        ));
+    }
+
+    #[test]
     fn browser_data_only_in_profiles_and_lists() {
-        let h = Path::new("/Users/alice");
+        // The real home: under Windows the profiles come from %LOCALAPPDATA%.
+        let home = home().unwrap();
+        let h = home.as_path();
         let root = crate::tabs::session::roots(crate::tabs::Browser::Chrome, h)
             .into_iter()
             .next()

@@ -56,6 +56,10 @@ pub enum Error {
     #[error("{browser} est ouvert : ferme-le d'abord")]
     BrowserOpen { browser: &'static str },
 
+    /// A new version could not be downloaded, verified or put in place.
+    #[error("mise à jour : {0}")]
+    Update(String),
+
     /// A video could not be re-encoded or put in place of its original.
     #[error("vidéo : {0}")]
     Video(String),

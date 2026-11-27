@@ -174,6 +174,18 @@ impl View {
     }
 }
 
+/// Installing a new version, from the settings.
+#[derive(Debug, Clone, PartialEq)]
+pub enum UpdateJob {
+    /// Share downloaded, 0‥1.
+    Downloading(f32),
+    /// Checked; being put in place of this version.
+    Installing,
+    /// In place: restart to use it (what to launch).
+    Ready(PathBuf),
+    Failed(String),
+}
+
 pub enum Phase {
     Home,
     Scanning {
@@ -276,6 +288,7 @@ pub struct ReliefApp {
     pub cleanup_details: bool,
     /// Newer release found on GitHub at launch.
     pub update: Option<Release>,
+    pub update_job: Option<UpdateJob>,
     view_changed: Instant,
     /// The mark in both styles (light, dark), shown in the current theme's.
     logo: [egui::TextureHandle; 2],
@@ -394,6 +407,7 @@ impl ReliefApp {
             pending_privacy: None,
             cleanup_details: false,
             update: None,
+            update_job: None,
             view_changed: Instant::now(),
             logo,
             logo_small,
@@ -490,6 +504,14 @@ impl ReliefApp {
             Section::Apps => View::Apps,
             Section::Settings => View::Settings,
         });
+    }
+
+    /// Starts the installed new version once this one has quit, then quits.
+    pub fn restart_into(&mut self, ctx: &egui::Context, launch: &Path) {
+        match crate::selfupdate::relaunch(launch, crate::selfupdate::Kind::current()) {
+            Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Err(e) => self.toast(e.to_string(), false),
+        }
     }
 
     /// Saves the preferences after a change in the settings.

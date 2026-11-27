@@ -9,6 +9,7 @@
 //!   [`util`] formats sizes and dates;
 //! - [`privacy`] clears browser history, cookies and sessions on demand;
 //! - [`prefs`] keeps the user's preferences between launches;
+//! - [`selfupdate`] downloads, verifies and installs a newer release in place;
 //! - [`update`] looks for a newer release on GitHub, [`tabs`] saves then closes
 //!   browser tabs, [`crash`] keeps crash reports for the user to send;
 //! - [`transcode`] optimises a batch of videos and keeps their originals aside;
@@ -30,6 +31,7 @@ pub mod prefs;
 pub mod privacy;
 pub mod safety;
 pub mod scan;
+pub mod selfupdate;
 pub mod stats;
 pub mod suggest;
 pub mod tabs;
