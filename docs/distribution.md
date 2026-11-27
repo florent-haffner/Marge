@@ -42,7 +42,7 @@ follow the theme.
 
 `THIRD_PARTY_LICENSES.html` holds the licence notices of every dependency, for the three systems
 (`about.toml` lists the accepted licences and the targets, `about.hbs` the page). Regenerate it with
-`make licenses` (needs `cargo install cargo-about --features cli`) whenever `Cargo.lock` changes: the CI fails
+`make licenses` (needs `cargo install cargo-about@0.9.3 --features cli`, the version the CI uses) whenever `Cargo.lock` changes: the CI fails
 when it is out of date, and a licence outside the accepted list stops the generation until someone decides.
 It is copied into `Relief.app/Contents/Resources`, the `.zip`, the installer, the AppImage and the `.tar.gz`, and
 compiled into the executable (`src/notices.rs`), so that « À propos › Licences des composants » always opens the
