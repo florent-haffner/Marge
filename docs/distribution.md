@@ -16,8 +16,10 @@
 As soon as the release is published, installed copies of Relief announce it at their next launch (see
 [Privacy](privacy.md)).
 
-The [`ci.yml`](../.github/workflows/ci.yml) workflow runs formatting, clippy and tests on all three platforms on
-every push to `master` and every pull request.
+The [`ci.yml`](../.github/workflows/ci.yml) workflow runs formatting, clippy and tests on all three platforms
+on demand only (Actions › CI › Run workflow, or `gh workflow run ci.yml`): nothing builds on every push. Binaries
+are only built by `release.yml`, when a version tag is pushed by hand; run the CI and wait for it to pass before
+tagging.
 
 ## Packages
 

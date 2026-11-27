@@ -33,8 +33,10 @@
       redémarrage. Testé sur macOS (image disque locale) ; Linux et Windows à tester sur de vraies machines.
 - [ ] Release v0.2.0 incomplète : la CI a échoué sur macOS et Windows (tests), seuls les fichiers Linux sont
       publiés. À republier (v0.2.1) pour que macOS et Windows aient leur fichier et puissent se mettre à jour.
-- [x] CI sur chaque push : formatage, clippy et tests sur les trois plateformes (`.github/workflows/ci.yml`).
-- [ ] Ne poser un tag qu'une fois la CI verte sur les trois systèmes pour ce commit (le 27 novembre 2026,
+- [x] CI à la demande (27 novembre 2026) : formatage, clippy et tests sur les trois plateformes
+      (`.github/workflows/ci.yml`, `gh workflow run ci.yml`), plus rien ne compile à chaque push ; les binaires
+      ne sont construits qu'au push manuel d'un tag (`release.yml`).
+- [ ] Ne poser un tag qu'une fois la CI (lancée à la main) verte sur les trois systèmes pour ce commit (le 27 novembre 2026,
       v0.2.0 et v0.2.1 sont parties avec des tests en échec sous Windows et macOS : releases incomplètes).
       Le workflow de release le vérifie lui-même (`gh run list --commit <sha> --workflow ci.yml`, ou
       `workflow_run` après la CI) et refuse un tag dont la CI a échoué ou n'est pas terminée ; le dire aussi dans

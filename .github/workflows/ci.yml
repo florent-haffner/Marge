@@ -1,11 +1,11 @@
-# Vérifie chaque push et chaque pull request sur les trois plateformes :
-# formatage, clippy sans avertissement et tests.
+# Formatage, clippy sans avertissement et tests sur les trois plateformes,
+# lancés à la demande seulement (onglet Actions › CI › Run workflow, ou
+# `gh workflow run ci.yml`) : rien ne compile à chaque push. Les binaires ne
+# sont construits que par release.yml, au push d'un tag.
 name: CI
 
 on:
-  push:
-    branches: [master]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
