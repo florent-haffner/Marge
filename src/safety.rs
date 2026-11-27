@@ -140,6 +140,28 @@ fn normalize(path: &Path) -> PathBuf {
     out
 }
 
+/// Number of components of the mount point when `path` lies in a place where
+/// Linux mounts what the user plugs in or opens from the file manager:
+/// - `/run/media/<user>/<volume>` (udisks2: USB drives on Fedora, Arch…);
+/// - `/run/user/<uid>/gvfs/<share>` (GNOME Files: SMB, SFTP, WebDAV…);
+/// - `/run/user/<uid>/kio-fuse-<id>/<protocol>/<host>/<share>` (KDE Dolphin).
+fn user_mount_depth(path: &Path) -> Option<usize> {
+    let parts: Vec<String> = path
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    let at = |i: usize| parts.get(i).map(String::as_str);
+    if at(1) != Some("run") {
+        return None;
+    }
+    match (at(2), at(4)) {
+        (Some("media"), _) if parts.len() >= 4 => Some(5),
+        (Some("user"), Some("gvfs")) => Some(6),
+        (Some("user"), Some(fuse)) if fuse.starts_with("kio-fuse") => Some(8),
+        _ => None,
+    }
+}
+
 /// Why `path` must not be deleted, or `None` when it is user data.
 pub fn protected(path: &Path) -> Option<&'static str> {
     protected_with_home(path, home().as_deref())
@@ -149,6 +171,13 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
     let path = normalize(path);
     if path.parent().is_none() || path.components().count() <= 1 {
         return Some("racine d'un disque");
+    }
+
+    // Shares and drives the user mounted live under /run on Linux: their
+    // content is user data, only the mount point itself is not.
+    let comps = path.components().count();
+    if let Some(depth) = user_mount_depth(&path) {
+        return (comps <= depth).then_some("point de montage");
     }
 
     #[cfg(not(windows))]
@@ -163,9 +192,8 @@ fn protected_with_home(path: &Path, home: Option<&Path>) -> Option<&'static str>
     }
 
     // Mount points themselves (/Volumes/X, /mnt/x, /media/user/x).
-    let comps = path.components().count();
     if (path.starts_with("/Volumes") || path.starts_with("/mnt")) && comps <= 3
-        || (path.starts_with("/media") || path.starts_with("/run/media")) && comps <= 4
+        || path.starts_with("/media") && comps <= 4
     {
         return Some("point de montage");
     }
@@ -395,6 +423,30 @@ pub fn app_bundle_allowed(path: &Path, home: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shares_mounted_under_run_are_user_data() {
+        let p = |s: &str| protected_with_home(Path::new(s), None);
+        let gvfs = "/run/user/1000/gvfs/smb-share:server=nas,share=films";
+        assert_eq!(p(&format!("{gvfs}/Série/S01E01.mkv")), None);
+        assert_eq!(p(gvfs), Some("point de montage"));
+        assert!(p("/run/user/1000/gvfs").is_some());
+        assert_eq!(p("/run/media/alice/USB/photos/a.jpg"), None);
+        assert_eq!(p("/run/media/alice/USB"), Some("point de montage"));
+        assert_eq!(
+            p("/run/user/1000/kio-fuse-AbCdEf/smb/nas/films/a.mkv"),
+            None
+        );
+        assert_eq!(
+            p("/run/user/1000/kio-fuse-AbCdEf/smb/nas/films"),
+            Some("point de montage")
+        );
+        // The rest of /run stays protected.
+        assert_eq!(p("/run/systemd/x"), Some("dossier système"));
+        assert_eq!(p("/run/user/1000/bus"), Some("dossier système"));
+        assert_eq!(p("/media/alice/USB"), Some("point de montage"));
+        assert_eq!(p("/media/alice/USB/a.mkv"), None);
+    }
 
     #[test]
     fn updates_only_replace_relief_itself() {

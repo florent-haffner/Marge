@@ -277,6 +277,31 @@ mod tests {
         }
     }
 
+    /// A share opened from GNOME Files lives under /run/user/<uid>/gvfs: its
+    /// files must get the same suggestions as anywhere else.
+    #[test]
+    fn shares_mounted_under_run_get_suggestions() {
+        let dir = crate::util::test_dir();
+        let r = dir.path();
+        let data: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
+        fs::write(r.join("a.bin"), &data).unwrap();
+        fs::write(r.join("b.bin"), &data).unwrap();
+        fs::write(r.join("dl.crdownload"), vec![1u8; 2 << 20]).unwrap();
+        age(&r.join("dl.crdownload"), 10);
+
+        let mut tree = scan(r, &ScanOptions::default(), Arc::default()).unwrap();
+        // Same files, as seen through the share (paths only, never touched).
+        tree.root_path = "/run/user/1000/gvfs/smb-share:server=nas,share=films".into();
+        let cfg = Config {
+            now: crate::util::now(),
+            probe_videos: false,
+            hash_duplicates: false,
+        };
+        let s = analyze(&tree, &cfg, &AtomicBool::new(false));
+        let kinds: Vec<Kind> = s.iter().map(|s| s.kind).collect();
+        assert!(kinds.contains(&Kind::TempFiles), "{kinds:?}");
+    }
+
     #[test]
     fn quoting() {
         if !cfg!(windows) {
