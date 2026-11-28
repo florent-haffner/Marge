@@ -16,6 +16,9 @@ impl ReliefApp {
                     && self.privacy.is_some()
                     && !self.privacy_busy
                     && self.autoclean.is_some()
+                    // A folder given on the command line: wait for its suggestion count too.
+                    && !matches!(self.phase, Phase::Scanning { .. })
+                    && !self.analyzing
             }
             View::Settings => self.autoclean.is_some() && self.cleanup.is_some(),
             View::Apps => {

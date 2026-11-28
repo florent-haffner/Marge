@@ -15,6 +15,8 @@ system uses another one); « Réglages » lets you pick another. This documentat
 | ![Explorer](docs/screenshots/explorer-light.png)      | ![Suggestions](docs/screenshots/suggestions-dark.png)       |
 | **Files**                                             | **Overview, light theme**                                   |
 | ![Files](docs/screenshots/files-dark.png)             | ![Overview](docs/screenshots/overview-light.png)            |
+| **One-click cleanup**                                 | **Treemap, dark theme**                                     |
+| ![Cleanup](docs/screenshots/cleanup-light.png)        | ![Explorer](docs/screenshots/explorer-dark.png)             |
 
 ## Features
 
@@ -25,7 +27,8 @@ system uses another one); « Réglages » lets you pick another. This documentat
   « Applications » and « Réglages ».
 - **Overview of the system**: the disk as a large ring (used, what can be freed, free), the amount that can be
   freed without risk with its one-click cleanup, advice for a healthy system (nearly full disk, big trash,
-  weekly cleanup off, video originals kept aside, new version), and the browsers.
+  weekly cleanup off, video originals kept aside, new version; a green check when there is nothing to do), and
+  the browsers.
 - **Analysis**: first asks what to analyse (home folder, Downloads, Documents, Desktop, Movies, Pictures, the
   whole disk, a network share or any other folder).
 - **Aperçu** of the chosen location: size, file count, size-weighted median age, share of dormant data,
@@ -227,11 +230,11 @@ The Makefile finds `cargo` even when rustup (installed by Homebrew) is not on th
 On the command line:
 
 ```text
-Relief [FOLDER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NAME] [--theme system|light|dark] [--no-update-check]
+Relief [FOLDER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NAME] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]
 ```
 
 `--screenshot FILE.png` saves the window once the scan is done, then quits (used for the screenshots in this
-README).
+README; see [docs](docs/README.md) to regenerate them).
 
 ## Documentation
 
