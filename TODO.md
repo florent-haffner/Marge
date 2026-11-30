@@ -172,6 +172,18 @@
 - [ ] Estimer la durée totale avant de lancer (vitesse mesurée sur les premières secondes).
 - [ ] Garder l'ordinateur éveillé aussi sous Windows et Linux (`SetThreadExecutionState`, `systemd-inhibit`).
 - [ ] Mettre en pause sans perdre l'encodage en cours (aujourd'hui « Arrêter maintenant » le recommence).
+- [ ] **Livrer ffmpeg et ffprobe avec Relief**, pour ne rien avoir à installer en plus : deux exécutables à côté
+      de Relief (pas de bibliothèques liées : Relief reste MIT / Apache-2.0, et un plantage de ffmpeg ne
+      l'emporte pas), ceux du système en repli. À côté du code (`video::tool`, qui chercherait d'abord là) :
+  - Version : GPL avec `libx265` (encodage logiciel conservé ; licence et code source exact à fournir) ou LGPL
+    sans (encodeurs matériels seulement, et `hevc_amf` d'AMD n'est pas géré). Brevets HEVC à regarder.
+  - Taille à mesurer : Relief fait 15 Mo, ffmpeg complet bien plus, en double dans le `.dmg` universel ;
+    compilation réduite aux formats utiles à étudier.
+  - CI : version et SHA-256 fixés pour les cinq cibles, signature et notarisation macOS, avis de licence joints,
+    suivi des failles de ffmpeg.
+  - Autre piste : bouton « Installer ffmpeg » dans Réglages (téléchargement vérifié, paquet léger).
+- [ ] `docs/privacy.md` ne parle que des scripts `ffmpeg` à lancer soi-même : ajouter que Relief lance lui-même
+      `ffmpeg` pour l'optimisation par lots (`src/transcode.rs`).
 
 ## Fichiers
 
