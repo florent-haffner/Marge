@@ -21,6 +21,12 @@ else
   EXE :=
 endif
 
+# Dernière ligne des tâches qui compilent : target/ est supprimé quand la tâche demandée (la dernière) a réussi.
+# KEEP_TARGET=1 pour enchaîner des compilations ; `build` et `release` gardent target/, où est leur résultat.
+CLEAN = $(if $(filter $@,$(lastword $(MAKECMDGOALS))),@scripts/clean_target.sh)
+# `make run` finit souvent par Ctrl-C, qui ne doit pas empêcher la suppression.
+RUN_THEN_CLEAN = trap : INT; $(1); s=$$?; scripts/clean_target.sh; exit $$s
+
 .DEFAULT_GOAL := help
 .PHONY: help build release run run-release install licenses check lint fmt fmt-check test clean dist \
         universal-macos app-macos dmg notarize appimage icons
@@ -62,14 +68,15 @@ UNAME := $(shell uname)
 ifeq ($(UNAME),Darwin)
 run: build ## Remplace l'app installée par cette version (une seule icône) et la lance ici (DIR=dossier)
 	@$(call bundle,target/debug/$(APP),target/debug/Relief.app)
-	@scripts/install_app.sh target/debug/Relief.app --foreground $(DIR)
+	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/debug/Relief.app --foreground $(DIR))
 
 run-release: release ## Pareil, en version optimisée
 	@$(call bundle,target/release/$(APP),target/release/Relief.app)
-	@scripts/install_app.sh target/release/Relief.app --foreground $(DIR)
+	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/release/Relief.app --foreground $(DIR))
 
 install: app-macos ## Installe la version optimisée à la place de l'app installée, puis l'ouvre
 	@scripts/install_app.sh $(DIST)/Relief.app
+	$(CLEAN)
 else ifeq ($(OS),Windows_NT)
 run:
 	$(CARGO) run -- $(DIR)
@@ -78,19 +85,22 @@ run-release: release
 	./target/release/$(APP)$(EXE) $(DIR)
 else
 run: build
-	@scripts/install_app.sh target/debug/$(APP) --foreground $(DIR)
+	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/debug/$(APP) --foreground $(DIR))
 
 run-release: release
-	@scripts/install_app.sh target/release/$(APP) --foreground $(DIR)
+	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/release/$(APP) --foreground $(DIR))
 
 install: release
 	@scripts/install_app.sh target/release/$(APP)
+	$(CLEAN)
 endif
 
 check: fmt-check lint test ## Formatage, clippy et tests (à lancer avant chaque commit)
+	$(CLEAN)
 
 lint: ## Clippy, avertissements bloquants
 	$(CARGO) clippy --all-targets -- -D warnings
+	$(CLEAN)
 
 fmt: ## Formate le code
 	$(CARGO) fmt
@@ -100,6 +110,10 @@ fmt-check: ## Vérifie le formatage sans modifier
 
 test: ## Tests unitaires
 	$(CARGO) test
+	$(CLEAN)
+
+clean-target: ## Supprime target/ si aucune compilation n'est en cours
+	@scripts/clean_target.sh
 
 clean: ## Supprime les artefacts de compilation (target/ et dist/)
 	$(CARGO) clean
@@ -113,6 +127,7 @@ dist: release ## Binaire optimisé dans dist/ (archive .tar.gz ou .zip)
 	if [ "$(EXE)" = ".exe" ]; then (cd $(DIST) && zip -qr $$NAME.zip $$NAME); \
 	else tar -C $(DIST) -czf $(DIST)/$$NAME.tar.gz $$NAME; fi && \
 	echo "→ $(DIST)/$$NAME"
+	$(CLEAN)
 
 universal-macos: ## Binaire macOS universel (Apple Silicon + Intel)
 	@for t in $(MACOS_TARGETS); do $(CARGO) build --release --target $$t || exit 1; done
@@ -135,6 +150,7 @@ app-macos: $(MAC_DEP) ## Paquet dist/Relief.app (UNIVERSAL=1 pour Apple Silicon 
 	@mkdir -p $(DIST)
 	$(call bundle,$(MAC_BIN),$(DIST)/Relief.app)
 	@echo "→ $(DIST)/Relief.app (make install le met à la place de /Applications/Relief.app)"
+	$(CLEAN)
 
 dmg: app-macos ## Image disque dist/Relief-<version>-macos-<arch>.dmg
 	@rm -rf $(DIST)/dmg $(DMG) && mkdir -p $(DIST)/dmg
@@ -147,9 +163,10 @@ dmg: app-macos ## Image disque dist/Relief-<version>-macos-<arch>.dmg
 	@# The bundle now lives in the disk image: no second Relief left around.
 	@rm -rf $(DIST)/Relief.app
 	@echo "→ $(DMG)"
+	$(CLEAN)
 
 # Fichiers macOS d'une release (TAG=v0.2.2, sinon la version de Cargo.toml), depuis les sources du tag.
-.PHONY: release-macos
+.PHONY: release-macos clean-target
 release-macos: ## macOS : construit le .dmg d'un tag, l'envoie et publie la release avec UPLOAD=1
 	scripts/release_macos.sh $(TAG) $(if $(UPLOAD),--upload)
 
@@ -173,6 +190,7 @@ appimage: release ## Linux : dist/Relief-<version>-linux-<arch>.AppImage (appima
 	ARCH=$(shell uname -m) appimagetool $(DIST)/AppDir $(APPIMAGE)
 	@rm -rf $(DIST)/AppDir
 	cd $(DIST) && sha256sum $(notdir $(APPIMAGE)) > $(notdir $(APPIMAGE)).sha256
+	$(CLEAN)
 	@echo "→ $(APPIMAGE)"
 
 # Avis de licence des dépendances (cargo install cargo-about --features cli) : à régénérer quand Cargo.lock change ;
@@ -185,3 +203,4 @@ icons: build ## Régénère l'icône Windows (.ico) et l'icône Linux depuis l'i
 	python3 scripts/make_ico.py $(DIST)/icons packaging/windows/Relief.ico
 	cp $(DIST)/icons/icon_256x256.png packaging/linux/relief.png
 	@rm -rf $(DIST)/icons
+	$(CLEAN)
