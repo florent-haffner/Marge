@@ -29,7 +29,7 @@ RUN_THEN_CLEAN = trap : INT; $(1); s=$$?; scripts/clean_target.sh; exit $$s
 
 .DEFAULT_GOAL := help
 .PHONY: help build release run run-release install licenses check lint fmt fmt-check test clean dist \
-        universal-macos app-macos dmg notarize appimage icons
+        universal-macos app-macos dmg notarize appimage icons dev-certificate
 
 # macOS : UNIVERSAL=1 produit un binaire Apple Silicon + Intel (lipo).
 MACOS_TARGETS := aarch64-apple-darwin x86_64-apple-darwin
@@ -46,8 +46,20 @@ DMG := $(DIST)/Relief-$(VERSION)-macos-$(MAC_ARCH).dmg
 
 # Signature macOS : « - » (ad hoc) par défaut ; une identité « Developer ID Application: … » active le
 # runtime renforcé et l'horodatage, exigés par la notarisation.
+# `make install` et `make run` prennent le certificat local s'il existe (`make dev-certificate`) : signature
+# stable, donc autorisations gardées d'une compilation à l'autre. Jamais pour une image disque.
+DEV_IDENTITY := Relief Local Dev
+ifneq ($(filter install run run-release,$(MAKECMDGOALS)),)
+  ifeq ($(shell uname),Darwin)
+    ifneq ($(shell security find-certificate -c "$(DEV_IDENTITY)" 2>/dev/null),)
+      SIGN_IDENTITY ?= $(DEV_IDENTITY)
+    endif
+  endif
+endif
 SIGN_IDENTITY ?= -
 ifeq ($(SIGN_IDENTITY),-)
+  SIGN_FLAGS :=
+else ifeq ($(SIGN_IDENTITY),$(DEV_IDENTITY))
   SIGN_FLAGS :=
 else
   SIGN_FLAGS := --options runtime --timestamp
@@ -197,6 +209,9 @@ appimage: release ## Linux : dist/Relief-<version>-linux-<arch>.AppImage (appima
 # la CI vérifie qu'il est à jour. Joint à tous les paquets et embarqué dans l'exécutable (« À propos »).
 licenses: ## Régénère THIRD_PARTY_LICENSES.html (cargo about)
 	$(CARGO) about generate --fail about.hbs -o THIRD_PARTY_LICENSES.html
+
+dev-certificate: ## macOS : certificat local, pour garder les autorisations d'une compilation à l'autre
+	@scripts/dev_certificate.sh "$(DEV_IDENTITY)"
 
 icons: build ## Régénère l'icône Windows (.ico) et l'icône Linux depuis l'icône dessinée
 	@rm -rf $(DIST)/icons && ./target/debug/$(APP)$(EXE) --export-iconset $(DIST)/icons
