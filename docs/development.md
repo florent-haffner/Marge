@@ -16,6 +16,7 @@ make test
 make fmt
 make run DIR=…      # build, replace the installed Relief (one Dock / launcher icon), start it here
 make install        # optimized build in place of the installed Relief
+make dev-certificate # macOS, once: local certificate, so that permissions survive rebuilds
 make app-macos      # dist/Relief.app
 make clean          # removes target/ and dist/
 ```
