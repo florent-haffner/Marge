@@ -7,8 +7,8 @@ mod ui;
 // The core lives in the `relief` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
 use relief::{
-    apps, autoclean, cleanup, crash, fs, i18n, model, notices, places, prefs, privacy, safety,
-    scan, selfupdate, stats, suggest, tabs, transcode, update, util, volume,
+    apps, autoclean, cleanup, crash, firefox, fs, i18n, model, notices, places, prefs, privacy,
+    safety, scan, selfupdate, stats, suggest, tabs, transcode, update, util, volume,
 };
 
 use std::path::PathBuf;
@@ -119,6 +119,7 @@ fn main() -> eframe::Result {
             if screenshot.is_none() {
                 // What the last update left behind (old Windows executable, download).
                 selfupdate::clean_previous();
+                firefox::purge_backups();
                 app.repair_autoclean();
                 app.crash = crash::pending();
                 // An interrupted batch is offered again; its leftovers go.

@@ -59,10 +59,11 @@ system uses another one); « Réglages » lets you pick another. This documentat
   détail » on the overview).
 - **Browsers**: per browser, tick what to clear: cache (ticked by default), history, cookies and site data,
   restored tabs (unticked, opt-in). Whole files the browser recreates empty are deleted, only while the browser
-  is closed; passwords, bookmarks, extensions, settings and autofill are never touched. Firefox history shares
-  its file with the bookmarks and Safari's data is protected by macOS: both are left to the browser itself.
+  is closed (Firefox is closed for you, after confirmation); passwords, bookmarks, extensions, settings and
+  autofill are never touched. Firefox history shares its file with the bookmarks: it is cleared inside it, with
+  the icons of the sites, after a copy kept 7 days. Safari's data is protected by macOS and left to it.
 - **Smart cleanup**: right at launch, the overview announces
-  what can be freed safely (trash, browser and developer caches). One click opens the list of what will be
+  what can be freed safely (trash, browser and developer caches, old temporary files). One click opens the list of what will be
   emptied, all checked; nothing goes without that approval, and you can ask for it to be repeated every week.
 - **Browser tabs**: « Ranger les onglets » saves the list of open tabs from Safari, Chrome, Firefox, Edge, Brave,
   Arc, Vivaldi, Opera or Chromium to a bookmarks file you can import again (`~/Documents/Relief`), then closes
@@ -110,8 +111,8 @@ system uses another one); « Réglages » lets you pick another. This documentat
 
 Relief never does anything silly to the system:
 
-- **no system file** and **no application data** is ever touched, on any platform: only listed caches can be
-  emptied, and secrets (`.ssh`, `.gnupg`, `.aws`…) as well as the hidden items of the home folder are excluded;
+- **no system file** and **no application data** is ever touched, on any platform: only listed caches and
+  old temporary files can be emptied, never extensions, and secrets (`.ssh`, `.gnupg`, `.aws`…) as well as the hidden items of the home folder are excluded;
 - the rules in `src/safety.rs` apply to **every** action, whatever the button clicked;
 - deletion goes **through the system trash**, after a confirmation that lists the items; only emptying caches
   and the trash is final, and it says so beforehand;
@@ -222,8 +223,9 @@ make icons                   # regenerate the Windows and Linux icons from the d
 build replaces the content of `/Applications/Relief.app` (macOS) or `~/.local/bin/Relief` with its
 `relief.desktop` (Linux), so the Dock or launcher keeps one icon, where it was. Every other copy then goes:
 on macOS the build's bundle, copies in `dist/`, `target/` or the trash are deleted, and the system forgets the
-ones that no longer exist (old disk images, the former Strata); a copy you put elsewhere is only reported. On macOS each build is signed
-ad hoc, so permissions such as Full Disk Access may have to be granted again after an update.
+ones that no longer exist (old disk images, the former Strata); a copy you put elsewhere is only reported. On macOS each build is
+signed ad hoc, so permissions such as Full Disk Access have to be granted again after an update; run
+`make dev-certificate` once to sign `make install` and `make run` builds with a local certificate and keep them.
 
 The Makefile finds `cargo` even when rustup (installed by Homebrew) is not on the shell's PATH.
 

@@ -254,6 +254,63 @@ pub fn cache_root_allowed(root: &Path) -> bool {
     root.starts_with(&home) && root != home && protected(&root.join("x")).is_none()
 }
 
+/// May the old files of this temporary folder go? Only the user's own one,
+/// recognised by its full path (`$TMPDIR` alone could name any folder).
+/// What may go inside is decided by [`crate::temp`] and [`temp_item_kept`].
+pub fn temp_root_allowed(root: &Path) -> bool {
+    let path = normalize(root);
+    if cfg!(target_os = "macos") {
+        // /private/var/folders/<xx>/<hash>/T
+        let parts: Vec<_> = path.iter().map(|c| c.to_string_lossy()).collect();
+        parts.len() == 7
+            && path.starts_with("/private/var/folders")
+            && parts.last().is_some_and(|l| l == "T")
+    } else if cfg!(windows) {
+        home().is_some_and(|h| path == normalize(&h.join("AppData").join("Local").join("Temp")))
+    } else {
+        path == Path::new("/tmp") || path == Path::new("/var/tmp")
+    }
+}
+
+/// Packages of browser, editor and system extensions.
+const EXTENSION_PACKAGES: &[&str] = &["crx", "xpi", "vsix", "safariextz", "appex", "kext", "oxt"];
+
+/// Is this an extension, or part of one: a package, a folder named after
+/// extensions, or the manifest of an unpacked one?
+fn is_extension(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if name.contains("extension") {
+        return true;
+    }
+    if let Some(ext) = path.extension()
+        && EXTENSION_PACKAGES.contains(&ext.to_string_lossy().to_lowercase().as_str())
+    {
+        return true;
+    }
+    name == "manifest.json"
+        && path.symlink_metadata().is_ok_and(|m| m.is_file())
+        // An unreadable manifest counts as an extension's.
+        && std::fs::read_to_string(path).map_or(true, |s| s.contains("\"manifest_version\""))
+}
+
+/// Must this temporary item (hence the whole entry holding it) stay?
+/// Extensions always; the folders of macOS and of running sessions, locks
+/// and process files as well.
+pub fn temp_item_kept(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    is_extension(path)
+        || ["com.apple.", "systemd-private-", "ssh-", "tmux-", ".x"]
+            .iter()
+            .any(|p| name.starts_with(p))
+        || ["lock", ".pid"].iter().any(|s| name.ends_with(s))
+}
+
 /// Is this one of the scheduler files Relief itself writes for its weekly
 /// cleanup (launchd agent, systemd units)? Only those may be replaced or
 /// removed when the user turns the automatic cleanup on or off.
@@ -352,13 +409,13 @@ pub fn uninstall_allowed(path: &Path, home: &Path) -> bool {
 /// May this browser file go? Only a path listed by [`crate::privacy::rel_paths`]
 /// inside a profile of that browser, itself under one of the browser's usual
 /// folders in the user's home. Passwords, bookmarks and settings are never
-/// in those lists.
+/// in those lists, and the data of extensions never goes.
 pub fn browser_data_allowed(path: &Path) -> bool {
     home().is_some_and(|h| browser_data_allowed_in(path, &h))
 }
 
 fn browser_data_allowed_in(path: &Path, home: &Path) -> bool {
-    use crate::privacy::{Kind, rel_paths};
+    use crate::privacy::{Kind, extension_origin, origin_dirs, rel_paths};
     use crate::tabs::{Browser, session};
     let path = normalize(path);
     if !path.starts_with(home) {
@@ -367,18 +424,47 @@ fn browser_data_allowed_in(path: &Path, home: &Path) -> bool {
     Browser::ALL.into_iter().any(|b| {
         session::roots(b, home).iter().any(|root| {
             Kind::ALL.into_iter().any(|k| {
-                rel_paths(b, k).iter().any(|rel| {
+                // In a sub-folder profile, or in the root itself (Opera).
+                let listed = |path: &Path, rel: &str| {
                     let rel = Path::new(rel);
-                    // In a sub-folder profile, or in the root itself (Opera).
                     path.strip_prefix(root).is_ok_and(|r| {
                         r == rel
                             || r.components().count() == rel.components().count() + 1
                                 && r.ends_with(rel)
                     })
-                })
+                };
+                rel_paths(b, k).iter().any(|rel| listed(&path, rel))
+                    || path.file_name().zip(path.parent()).is_some_and(|(n, dir)| {
+                        !extension_origin(&n.to_string_lossy())
+                            && origin_dirs(b, k).iter().any(|rel| listed(dir, rel))
+                    })
             })
         })
     })
+}
+
+/// May the history be cleared inside this database? Only the `places.sqlite`
+/// of a Firefox profile, never through a link.
+pub fn firefox_history_allowed(path: &Path) -> bool {
+    home().is_some_and(|h| firefox_history_allowed_in(path, &h))
+}
+
+fn firefox_history_allowed_in(path: &Path, home: &Path) -> bool {
+    use crate::tabs::{Browser, session};
+    let path = normalize(path);
+    path.starts_with(home)
+        && path.file_name() == Some(std::ffi::OsStr::new(crate::firefox::PLACES))
+        && path.symlink_metadata().is_ok_and(|m| m.is_file())
+        && session::roots(Browser::Firefox, home)
+            .iter()
+            .any(|root| path.parent().and_then(Path::parent) == Some(root.as_path()))
+}
+
+/// Is this one of the copies Relief makes before clearing Firefox's history?
+pub fn own_firefox_backup(path: &Path) -> bool {
+    let path = normalize(path);
+    path.symlink_metadata().is_ok_and(|m| m.is_dir())
+        && crate::firefox::backup_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
 }
 
 /// May an update replace this? Only Relief itself: a `Relief.app` bundle,
@@ -479,7 +565,16 @@ mod tests {
         let ok = |rel: &str| browser_data_allowed_in(&root.join(rel), h);
         assert!(ok("Default/History"));
         assert!(ok("Profile 2/Network/Cookies"));
-        assert!(ok("Default/Local Storage"));
+        assert!(ok(
+            "Default/IndexedDB/https_example.com_0.indexeddb.leveldb"
+        ));
+        assert!(!ok("Default/IndexedDB"), "the folder holds extensions too");
+        assert!(!ok(
+            "Default/IndexedDB/chrome-extension_abc_0.indexeddb.leveldb"
+        ));
+        assert!(!ok("Default/IndexedDB/https_example.com/deeper"));
+        assert!(!ok("Default/Local Storage"));
+        assert!(!ok("Default/Service Worker"));
         assert!(!ok("Default/Login Data"));
         assert!(!ok("Default/Bookmarks"));
         assert!(!ok("Default"));
@@ -511,6 +606,56 @@ mod tests {
         )));
         assert!(!own(format!("/Library/LaunchAgents/{job}.plist")));
         assert!(!own(format!("/Users/alice/Documents/{job}.plist")));
+    }
+
+    #[test]
+    fn firefox_history_only_in_a_profile() {
+        let dir = crate::util::test_dir();
+        let h = dir.path();
+        let roots = crate::tabs::session::roots(crate::tabs::Browser::Firefox, h);
+        let put = |p: PathBuf| {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, b"x").unwrap();
+            p
+        };
+        // Under Windows the profiles come from %APPDATA%: not the test folder.
+        for root in roots.iter().filter(|r| r.starts_with(h)) {
+            let ok = put(root.join("abc.default/places.sqlite"));
+            assert!(firefox_history_allowed_in(&ok, h));
+            let deeper = put(root.join("abc.default/x/places.sqlite"));
+            assert!(!firefox_history_allowed_in(&deeper, h));
+            let other = put(root.join("abc.default/key4.db"));
+            assert!(!firefox_history_allowed_in(&other, h));
+            assert!(!browser_data_allowed_in(&ok, h), "edited, never deleted");
+        }
+        let elsewhere = put(h.join("places.sqlite"));
+        assert!(!firefox_history_allowed_in(&elsewhere, h));
+        assert!(!own_firefox_backup(h));
+    }
+
+    #[test]
+    fn only_the_users_temporary_folder() {
+        let ok = |s: &str| temp_root_allowed(Path::new(s));
+        assert_eq!(
+            ok("/private/var/folders/s0/abc/T"),
+            cfg!(target_os = "macos")
+        );
+        assert_eq!(ok("/tmp"), cfg!(all(unix, not(target_os = "macos"))));
+        for never in [
+            "/",
+            "/private/var/folders/s0/abc/C",
+            "/private/var/folders/s0/abc",
+            "/private/var/folders/s0/abc/T/x",
+            "/private/var/folders/s0/abc/T/../C",
+            "/Users/alice/T",
+            "/etc",
+        ] {
+            assert!(!ok(never), "{never}");
+        }
+        assert!(temp_item_kept(Path::new("/t/uBlock.CRX")));
+        assert!(temp_item_kept(Path::new("/t/Extensions")));
+        assert!(temp_item_kept(Path::new("/t/com.apple.mail")));
+        assert!(!temp_item_kept(Path::new("/t/build.o")));
     }
 
     #[test]

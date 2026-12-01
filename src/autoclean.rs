@@ -27,9 +27,12 @@ pub fn when() -> &'static str {
     crate::i18n::tr("chaque dimanche à midi (ou au réveil de l'ordinateur s'il dormait)")
 }
 
-/// The targets an automatic run empties: developer caches only.
+/// The targets an automatic run empties: developer caches only, plus old
+/// temporary files on Windows, which unlike macOS and Linux keeps them forever.
 pub fn targets(all: &[Target]) -> Vec<&Target> {
-    all.iter().filter(|t| t.group == Group::Developer).collect()
+    all.iter()
+        .filter(|t| t.group == Group::Developer || cfg!(windows) && t.group == Group::Temp)
+        .collect()
 }
 
 /// Outcome of a run.
@@ -93,13 +96,7 @@ pub fn run() -> Report {
     };
     for t in targets(&all) {
         report.failed += cleanup::empty(t).len();
-        let left: u64 = t
-            .paths
-            .iter()
-            .filter_map(|p| crate::fs::dir_size(p))
-            .map(|s| s.0)
-            .sum();
-        report.freed += t.size.saturating_sub(left);
+        report.freed += cleanup::freed(t);
     }
     if let Some(path) = report_path() {
         let written = path
@@ -482,9 +479,14 @@ mod tests {
             blocked: false,
             note: "",
         };
-        let all = [t(Group::Trash), t(Group::Browser), t(Group::Developer)];
+        let all = [
+            t(Group::Trash),
+            t(Group::Browser),
+            t(Group::Developer),
+            t(Group::Temp),
+        ];
         let picked = targets(&all);
-        assert_eq!(picked.len(), 1);
+        assert_eq!(picked.len(), if cfg!(windows) { 2 } else { 1 });
         assert_eq!(picked[0].group, Group::Developer);
     }
 

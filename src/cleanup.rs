@@ -1,9 +1,11 @@
-//! System cleanup: trash, browser caches and developer caches.
+//! System cleanup: trash, browser caches, developer caches and old temporary
+//! files.
 //!
 //! Unlike suggestions, these targets do not depend on the scanned folder:
 //! they are well-known locations of the current user. Emptying a target
 //! permanently deletes its *content* (the folders themselves are kept), so
-//! the UI always asks for confirmation first.
+//! the UI always asks for confirmation first. Temporary folders are the
+//! exception: only what [`crate::temp`] finds old and safe goes.
 
 use crate::i18n::tr;
 use std::fs;
@@ -18,14 +20,19 @@ pub enum Group {
     Trash,
     Browser,
     Developer,
+    Temp,
 }
 
 impl Group {
+    /// Every group, in display order.
+    pub const ALL: [Group; 4] = [Group::Trash, Group::Browser, Group::Developer, Group::Temp];
+
     pub fn label(self) -> &'static str {
         match self {
             Group::Trash => tr("Corbeille"),
             Group::Browser => tr("Caches des navigateurs"),
             Group::Developer => tr("Caches de développement"),
+            Group::Temp => tr("Fichiers temporaires"),
         }
     }
 }
@@ -165,12 +172,6 @@ fn candidates() -> Vec<Candidate> {
                 vec![l(&["Mozilla", "Firefox", "Profiles"])],
             ),
             developer(
-                tr("Fichiers temporaires"),
-                "temp",
-                vec![l(&["Temp"])],
-                tr("Dossier TEMP de l'utilisateur ; les fichiers en cours d'utilisation sont ignorés."),
-            ),
-            developer(
                 "pip",
                 "python",
                 vec![l(&["pip", "Cache"])],
@@ -229,7 +230,49 @@ fn candidates() -> Vec<Candidate> {
             tr("Archives .crate téléchargées, re-téléchargées au besoin."),
         ),
     ]);
+    out.push((
+        Group::Temp,
+        tr("Fichiers temporaires"),
+        "temp",
+        crate::temp::roots(),
+        tr(
+            "Fichiers temporaires inutilisés depuis plus d'une semaine. Les extensions et les fichiers des programmes ouverts ne sont pas touchés.",
+        ),
+    ));
     out
+}
+
+fn root_allowed(group: Group, root: &Path) -> bool {
+    match group {
+        Group::Temp => crate::safety::temp_root_allowed(root),
+        _ => crate::safety::cache_root_allowed(root),
+    }
+}
+
+/// Size and file count of what emptying `root` would delete. `None` when it
+/// cannot be read.
+fn measure(group: Group, root: &Path) -> Option<(u64, u64)> {
+    match group {
+        Group::Temp => {
+            let entries = crate::temp::removable(root, std::time::SystemTime::now())?;
+            Some((
+                entries.iter().map(|e| e.size).sum(),
+                entries.iter().map(|e| e.files).sum(),
+            ))
+        }
+        _ => crate::fs::dir_size(root),
+    }
+}
+
+/// Bytes freed since `target` was measured.
+pub fn freed(target: &Target) -> u64 {
+    let left: u64 = target
+        .paths
+        .iter()
+        .filter_map(|p| measure(target.group, p))
+        .map(|s| s.0)
+        .sum();
+    target.size.saturating_sub(left)
 }
 
 /// Find existing targets and measure them. Slow-ish: call off the UI thread.
@@ -238,14 +281,14 @@ pub fn discover() -> Vec<Target> {
     for (group, label, id, paths, note) in candidates() {
         let existing: Vec<PathBuf> = paths
             .into_iter()
-            .filter(|p| p.exists() && crate::safety::cache_root_allowed(p))
+            .filter(|p| p.exists() && root_allowed(group, p))
             .collect();
         if existing.is_empty() {
             continue;
         }
         let (mut size, mut files, mut blocked) = (0, 0, false);
         for p in &existing {
-            match crate::fs::dir_size(p) {
+            match measure(group, p) {
                 Some((s, f)) => {
                     size += s;
                     files += f;
@@ -296,6 +339,13 @@ pub fn empty(target: &Target) -> Vec<Error> {
             });
         }
         return failed;
+    }
+    if target.group == Group::Temp {
+        return target
+            .paths
+            .iter()
+            .flat_map(|root| crate::temp::empty(root))
+            .collect();
     }
     for root in &target.paths {
         if !crate::safety::cache_root_allowed(root) {

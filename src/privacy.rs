@@ -2,16 +2,22 @@
 //!
 //! Like the "Clear browsing data" dialog of each browser, but for all of them
 //! at once. Every kind is opt-in, and only whole files the browser recreates
-//! empty are deleted, never edited:
+//! empty are deleted, with one exception:
 //!
 //! - Chromium browsers (Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium):
-//!   `History`, `Cookies`, `Local Storage`, `Sessions`… of each profile;
+//!   `History`, `Cookies`, `IndexedDB`, `Sessions`… of each profile;
 //! - Firefox: cookies and site storage, saved sessions. Its history shares
-//!   `places.sqlite` with the bookmarks, so it is left to Firefox itself.
+//!   `places.sqlite` with the bookmarks: [`crate::firefox`] clears it inside
+//!   the database, after a copy, the only file ever edited.
 //!
 //! Passwords, bookmarks, extensions, settings and autofill (`Web Data`, which
 //! also holds the search engines) are never touched. Safari keeps its data
 //! behind macOS privacy protection: its own "Clear History" does it better.
+//!
+//! Extensions keep data next to that of sites. Where each origin has its own
+//! folder ([`origin_dirs`]), theirs stay. Databases that mix both in the same
+//! files (`Local Storage`, `Session Storage`, `Service Worker`, `WebStorage`,
+//! `webappsstore.sqlite`) cannot be sorted without editing: they are left.
 //!
 //! A browser must be closed: it holds these files open and would write them
 //! back. [`erase`] refuses the browsers given as running, and every path goes
@@ -47,7 +53,9 @@ impl Kind {
             Kind::History => {
                 tr("Pages visitées, suggestions de la barre d'adresse et sites les plus visités.")
             }
-            Kind::Cookies => tr("Vous déconnecte de tous les sites et oublie leurs préférences."),
+            Kind::Cookies => tr(
+                "Vous déconnecte des sites et oublie leurs préférences, sauf ce qui est rangé avec les données des extensions.",
+            ),
             Kind::Sessions => tr("Le navigateur ne rouvrira pas les onglets de la dernière fois."),
         }
     }
@@ -59,13 +67,9 @@ pub fn rel_paths(b: Browser, kind: Kind) -> &'static [&'static str] {
     match (b, kind) {
         (Browser::Safari, _) => &[],
         (Browser::Firefox, Kind::History) => &[],
-        (Browser::Firefox, Kind::Cookies) => &[
-            "cookies.sqlite",
-            "cookies.sqlite-wal",
-            "cookies.sqlite-shm",
-            "webappsstore.sqlite",
-            "storage/default",
-        ],
+        (Browser::Firefox, Kind::Cookies) => {
+            &["cookies.sqlite", "cookies.sqlite-wal", "cookies.sqlite-shm"]
+        }
         (Browser::Firefox, Kind::Sessions) => &["sessionstore.jsonlz4", "sessionstore-backups"],
         (_, Kind::History) => &[
             "History",
@@ -83,11 +87,6 @@ pub fn rel_paths(b: Browser, kind: Kind) -> &'static [&'static str] {
             "Cookies-journal",
             "Network/Cookies",
             "Network/Cookies-journal",
-            "Local Storage",
-            "Session Storage",
-            "IndexedDB",
-            "Service Worker",
-            "WebStorage",
         ],
         (_, Kind::Sessions) => &[
             "Sessions",
@@ -99,9 +98,63 @@ pub fn rel_paths(b: Browser, kind: Kind) -> &'static [&'static str] {
     }
 }
 
+/// Folders of a profile holding one entry per origin (site or extension):
+/// their entries go, except those of extensions.
+pub fn origin_dirs(b: Browser, kind: Kind) -> &'static [&'static str] {
+    match (b, kind) {
+        (Browser::Safari, _) => &[],
+        (Browser::Firefox, Kind::Cookies) => &["storage/default"],
+        (_, Kind::Cookies) => &["IndexedDB"],
+        _ => &[],
+    }
+}
+
+/// Does this entry of an [`origin_dirs`] folder belong to an extension?
+/// `moz-extension+++<uuid>` in Firefox, `chrome-extension_<id>_0.…` in every
+/// Chromium browser.
+pub fn extension_origin(name: &str) -> bool {
+    name.to_lowercase().contains("extension")
+}
+
+/// Entries to delete in `profile`: whole files, then those of each origin
+/// folder that do not belong to an extension.
+fn traces(b: Browser, kind: Kind, profile: &Path) -> Vec<PathBuf> {
+    if edited(b, kind) {
+        let places = profile.join(crate::firefox::PLACES);
+        return places.is_file().then_some(places).into_iter().collect();
+    }
+    let mut out: Vec<PathBuf> = rel_paths(b, kind)
+        .iter()
+        .map(|r| profile.join(r))
+        .filter(|p| p.symlink_metadata().is_ok())
+        .collect();
+    for dir in origin_dirs(b, kind) {
+        let dir = profile.join(dir);
+        // A linked folder leads outside the profile.
+        if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            continue;
+        }
+        let mut sites: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| !extension_origin(&e.file_name().to_string_lossy()))
+            .map(|e| e.path())
+            .collect();
+        sites.sort();
+        out.extend(sites);
+    }
+    out
+}
+
+/// Whether this kind is cleared inside a database rather than deleted.
+pub fn edited(b: Browser, kind: Kind) -> bool {
+    (b, kind) == (Browser::Firefox, Kind::History)
+}
+
 /// Whether this kind can be cleared for this browser at all.
 pub fn supported(b: Browser, kind: Kind) -> bool {
-    !rel_paths(b, kind).is_empty()
+    edited(b, kind) || !rel_paths(b, kind).is_empty()
 }
 
 /// Is `dir` a profile of `b`? Chromium profiles hold `Preferences`, Firefox
@@ -168,13 +221,17 @@ pub fn discover_in(home: &Path) -> Vec<Item> {
         for kind in Kind::ALL {
             let paths: Vec<PathBuf> = profiles
                 .iter()
-                .flat_map(|prof| rel_paths(b, kind).iter().map(move |r| prof.join(r)))
-                .filter(|p| p.symlink_metadata().is_ok())
+                .flat_map(|prof| traces(b, kind, prof))
                 .collect();
             if paths.is_empty() {
                 continue;
             }
-            let size = paths.iter().map(|p| size_of(p)).sum();
+            // An edited database keeps its size (and its bookmarks).
+            let size = if edited(b, kind) {
+                0
+            } else {
+                paths.iter().map(|p| size_of(p)).sum()
+            };
             out.push(Item {
                 browser: b,
                 kind,
@@ -217,6 +274,10 @@ pub fn erase(item: &Item, running: &[Browser]) -> Vec<Error> {
     }
     let mut failed = Vec::new();
     for p in &item.paths {
+        if edited(item.browser, item.kind) {
+            failed.extend(crate::firefox::clear(p).err());
+            continue;
+        }
         if !crate::safety::browser_data_allowed(p) {
             failed.push(Error::Protected { path: p.clone() });
             continue;
@@ -239,8 +300,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn firefox_history_and_safari_are_left_to_the_browser() {
-        assert!(!supported(Browser::Firefox, Kind::History));
+    fn firefox_history_is_edited_and_safari_left_to_the_browser() {
+        assert!(supported(Browser::Firefox, Kind::History));
+        assert!(rel_paths(Browser::Firefox, Kind::History).is_empty());
         assert!(supported(Browser::Firefox, Kind::Cookies));
         for k in Kind::ALL {
             assert!(!supported(Browser::Safari, k));
@@ -267,6 +329,44 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn extension_data_is_left_in_place() {
+        for (b, dir, site, ext) in [
+            (
+                Browser::Firefox,
+                "storage/default",
+                "https+++example.com",
+                "moz-extension+++1b2c^userContextId=4294967295",
+            ),
+            (
+                Browser::Chrome,
+                "IndexedDB",
+                "https_example.com_0.indexeddb.leveldb",
+                "chrome-extension_abcdef_0.indexeddb.leveldb",
+            ),
+        ] {
+            let profile = crate::util::test_dir();
+            let dir = profile.path().join(dir);
+            for name in [site, ext] {
+                std::fs::create_dir_all(dir.join(name)).unwrap();
+            }
+            for mixed in [
+                "Local Storage",
+                "Service Worker",
+                "Session Storage",
+                "WebStorage",
+            ] {
+                std::fs::create_dir(profile.path().join(mixed)).unwrap();
+            }
+            std::fs::write(profile.path().join("webappsstore.sqlite"), b"x").unwrap();
+            assert_eq!(
+                traces(b, Kind::Cookies, profile.path()),
+                [dir.join(site)],
+                "{b:?}"
+            );
         }
     }
 

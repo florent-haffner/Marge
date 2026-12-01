@@ -1,4 +1,4 @@
-//! Cleanup: trash, browser caches and developer caches.
+//! Cleanup: trash, browser caches, developer caches and temporary files.
 
 use crate::i18n::{tr, trf};
 use egui::{Align, Layout, Ui};
@@ -70,7 +70,7 @@ impl ReliefApp {
         };
         let busy = self.cleanup_busy;
         let mut ask = None;
-        for group in [Group::Trash, Group::Browser, Group::Developer] {
+        for group in Group::ALL {
             let items = in_group(&targets, group);
             if items.is_empty() {
                 continue;

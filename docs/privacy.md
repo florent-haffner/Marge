@@ -19,6 +19,11 @@ At launch, Relief sends an anonymous request to GitHub's public API
 - **To turn it off**: start Relief with `--no-update-check`, or set the environment variable
   `RELIEF_NO_UPDATE_CHECK=1`. It never runs during tests nor with `--screenshot`.
 
+## Firefox history
+
+Before clearing it, Relief copies Firefox's history, bookmarks and site icons to `firefox-backups` in its log
+folder, readable by the user only, and deletes the copy after 7 days, at launch. Nothing is sent anywhere.
+
 ## Automatic cleanup
 
 When turned on, it only writes a scheduling file (`~/Library/LaunchAgents/…` on macOS,
