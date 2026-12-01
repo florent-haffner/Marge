@@ -1,4 +1,4 @@
-# Formatage, clippy sans avertissement et tests sur les trois plateformes,
+# Formatage, clippy sans avertissement et tests sous Linux et Windows (macOS : `make check` sur un Mac),
 # lancés à la demande seulement (onglet Actions › CI › Run workflow, ou
 # `gh workflow run ci.yml`) : rien ne compile à chaque push. Les binaires ne
 # sont construits que par release.yml, au push d'un tag.
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-22.04, windows-latest]
+        os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

@@ -5,20 +5,23 @@
 1. Bump `version` in `Cargo.toml` and commit.
 2. Create and push the matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. The [`release.yml`](../.github/workflows/release.yml) workflow:
-   - checks that the tag matches the version and creates the tag's GitHub release;
-   - uploads to it, with their SHA-256 checksums: the universal `.dmg` for macOS, the AppImage and `.tar.gz` for
-     Linux (x86_64 and ARM64), the installer (`-setup.exe`) and the `.zip` for Windows.
+   - checks that the tag matches the version and creates the tag's GitHub release, as a draft;
+   - uploads to it, with their SHA-256 checksums: the AppImage and `.tar.gz` for Linux (x86_64 and ARM64), the
+     installer (`-setup.exe`) and the `.zip` for Windows.
 
    It can also be started by hand on an existing tag (« Run workflow »).
-4. Once the files are online, replace the old version with the new one in the links of the README's
+4. On a Mac, `make release-macos` builds the universal `.dmg` from the tag's own sources (into `dist/<tag>/`);
+   `make release-macos UPLOAD=1` also uploads it, then publishes the release if Linux and Windows are there. A macOS
+   runner minute counts ten times against the GitHub quota, hence the local build.
+5. Once the files are online, replace the old version with the new one in the links of the README's
    « Download » section, including the macOS terminal commands (file and volume names contain the version).
 
 As soon as the release is published, installed copies of Relief announce it at their next launch (see
 [Privacy](privacy.md)).
 
-The [`ci.yml`](../.github/workflows/ci.yml) workflow runs formatting, clippy and tests on all three platforms
-on demand only (Actions › CI › Run workflow, or `gh workflow run ci.yml`): nothing builds on every push. Binaries
-are only built by `release.yml`, when a version tag is pushed by hand; run the CI and wait for it to pass before
+The [`ci.yml`](../.github/workflows/ci.yml) workflow runs formatting, clippy and tests on Linux and Windows
+on demand only (Actions › CI › Run workflow, or `gh workflow run ci.yml`; macOS: `make check` on a Mac): nothing
+builds on every push. Binaries are only built by `release.yml`, when a version tag is pushed by hand; run the CI and wait for it to pass before
 tagging.
 
 ## Packages
