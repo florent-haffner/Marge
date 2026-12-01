@@ -1,5 +1,6 @@
 //! Smart cleanup, on the overview: Relief finds on its own what can go
-//! without risk (trash, browser and developer caches), shows the total, and
+//! without risk (trash, browser and developer caches,
+//! old temporary files), shows the total, and
 //! cleans only once the user has reviewed and allowed it.
 
 use crate::cleanup::{Group, Target};
@@ -55,7 +56,7 @@ pub(crate) fn proposed(targets: &[Target]) -> Vec<Target> {
 
 /// Size per group, in display order, empty groups left out.
 pub(crate) fn by_group(targets: &[Target]) -> Vec<(Group, u64)> {
-    [Group::Trash, Group::Browser, Group::Developer]
+    Group::ALL
         .into_iter()
         .map(|g| {
             (
@@ -113,7 +114,7 @@ pub(crate) fn wording(banner: &Banner) -> (String, String) {
     match banner {
         Banner::Searching => (
             tr("Recherche de ce qui peut être libéré…").into(),
-            tr("Corbeille, caches des navigateurs et des outils de développement.").into(),
+            tr("Corbeille, caches des navigateurs et des outils de développement, fichiers temporaires.").into(),
         ),
         Banner::Cleaning => (
             tr("Nettoyage en cours…").into(),
@@ -130,9 +131,9 @@ pub(crate) fn wording(banner: &Banner) -> (String, String) {
         Banner::Found { total, groups } => (
             trf("{} peuvent être libérés sans risque", &[&util::size(*total)]),
             if groups.iter().any(|(g, _)| *g == Group::Trash) {
-                tr("Des caches qui se reconstruisent seuls et la corbeille. Jamais vos documents ni vos photos.")
+                tr("Des caches qui se reconstruisent seuls, de vieux fichiers temporaires et la corbeille. Jamais vos documents ni vos photos.")
             } else {
-                tr("Des caches qui se reconstruisent seuls. Jamais vos documents ni vos photos.")
+                tr("Des caches qui se reconstruisent seuls et de vieux fichiers temporaires. Jamais vos documents ni vos photos.")
             }
             .into(),
         ),
@@ -174,10 +175,14 @@ mod tests {
             target(Group::Browser, 0, false),
             target(Group::Developer, 9, true),
             target(Group::Developer, 7, false),
+            target(Group::Temp, 3, false),
         ];
         let p = proposed(&all);
-        assert_eq!(p.len(), 2);
-        assert_eq!(by_group(&p), [(Group::Trash, 5), (Group::Developer, 7)]);
+        assert_eq!(p.len(), 3);
+        assert_eq!(
+            by_group(&p),
+            [(Group::Trash, 5), (Group::Developer, 7), (Group::Temp, 3)]
+        );
     }
 
     #[test]

@@ -237,6 +237,21 @@ fn close(b: Browser) -> Result<()> {
     }
 }
 
+/// Asks `b` to quit, as its own menu would, and waits until it has. It may
+/// refuse (a question on screen, a download): an error then, never a kill.
+pub fn quit(b: Browser) -> Result<()> {
+    close(b)?;
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        if !running().contains(&b) {
+            // The last files are released just after.
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            return Ok(());
+        }
+    }
+    Err(Error::BrowserOpen { browser: b.label() })
+}
+
 /// Saves the tabs of `b`, then closes its windows. Nothing is closed if the
 /// list could not be saved. Returns the file written.
 pub fn save_and_close(b: Browser, tabs: Vec<Tab>, dir: &Path, stamp: &str) -> Result<PathBuf> {

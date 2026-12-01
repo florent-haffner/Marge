@@ -99,9 +99,14 @@
 - [x] Historique, cookies et données de sites, onglets restaurés des navigateurs (`src/privacy.rs`) : opt-in
       par navigateur et par catégorie sur la vue d'ensemble, navigateur fermé obligatoire, fichiers entiers
       seulement (jamais mots de passe, favoris, extensions, remplissage automatique).
+- [x] Fichiers temporaires inutilisés depuis une semaine (`src/temp.rs`), sur les trois systèmes, sans toucher aux
+      extensions. À tester sur de vraies machines Linux et Windows.
+- [x] « Cookies et données de sites » épargne les données des extensions ; les bases qui mélangent sites et
+      extensions (`Local Storage`, `Service Worker`…) restent entières.
 - [ ] Garder les cookies de sites choisis (connexions) : demande d'éditer les bases SQLite (`rusqlite`).
-- [ ] Historique de Firefox (partagé avec les favoris dans `places.sqlite`) et données de Safari (protégées par
-      macOS) : aujourd'hui laissés au navigateur.
+- [x] Historique de Firefox et icônes des sites (`src/firefox.rs`, `rusqlite`) : copie préalable gardée 7 jours,
+      favoris comparés avant de valider ; Firefox est fermé au clic sur Nettoyer. À tester sur un vrai profil.
+- [ ] Données de Safari (protégées par macOS) : aujourd'hui laissées au navigateur.
 - [ ] Tester l'effacement des données des navigateurs sur de vraies machines (Chrome, Edge, Brave, Firefox sur
       les trois systèmes) : sur ce Mac, l'accès aux profils est refusé sans « Accès complet au disque ».
 - [ ] Corbeille Windows : afficher la taille (aujourd'hui seulement le nombre d'éléments).
@@ -251,14 +256,16 @@ Finder, Linear, Raycast, DaisyDisk). L'interface actuelle est fonctionnelle mais
       (`/Applications/Relief.app`, `~/.local` sous Linux), une seule icône dans le Dock ou le lanceur.
       Les autres copies sont supprimées (`dist/`, `target/`, corbeille) ou oubliées par le système
       (anciennes images disque, ancien nom Strata).
-- [ ] Signature stable en développement (certificat local) pour garder l'accès complet au disque d'une
-      version à l'autre : la signature ad hoc change à chaque compilation.
+- [x] Signature stable en développement (`make dev-certificate`, certificat auto-signé) pour garder l'accès complet
+      au disque d'une version à l'autre : la signature ad hoc change à chaque compilation, il fallait le
+      réaccorder à chaque `make install`.
+- [ ] Signature Developer ID des versions publiées : sans elle, une mise à jour perd sans doute ces autorisations.
 - [ ] Revue de design complète : grille d'espacement 4/8 px, contrastes AA vérifiés en clair et en sombre,
       densité des tableaux, comportement en très petite fenêtre.
 - [ ] Chiffres tabulaires pour aligner les tailles (egui n'active pas encore les variantes OpenType).
 - [ ] Barre de titre intégrée sous Windows.
 - [ ] Zoom animé de la treemap (agrandissement de la tuile cliquée) et retour arrière animé.
-- [ ] **Ce soir, avant la traduction — garder les réglages des extensions** au nettoyage des navigateurs
+- [x] **Ce soir, avant la traduction — garder les réglages des extensions** au nettoyage des navigateurs
       (`src/privacy.rs`, « Cookies et données de sites ») : les dossiers entiers effacés contiennent aussi les
       données des extensions (Chromium : origines `chrome-extension_*` dans `Local Storage`, `IndexedDB`,
       `Service Worker` ; Firefox : `moz-extension+++*` dans `storage/default`). N'effacer que les origines de

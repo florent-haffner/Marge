@@ -31,6 +31,8 @@ cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all �
 | `stats.rs`        | statistics of a subtree (breakdowns, weighted median age…)                        |
 | `suggest/`        | suggestions: shared filter, video (`ffprobe`), duplicates, heuristics             |
 | `cleanup.rs`      | trash and known caches (browsers, developer tools)                                |
+| `temp.rs`         | old temporary files that can go, extensions always kept                           |
+| `firefox.rs`      | Firefox history, cleared inside its database after a copy                         |
 | `autoclean.rs`    | weekly cleanup: `--auto-clean`, launchd agent, systemd timer, scheduled task      |
 | `apps/`           | installed applications: one module per platform, uninstallation                  |
 | `safety.rs`       | protected paths, checked before any deletion                                      |

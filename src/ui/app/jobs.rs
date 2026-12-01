@@ -299,13 +299,7 @@ impl ReliefApp {
             let (mut freed, mut failed) = (0, 0);
             for t in &targets {
                 failed += cleanup::empty(t).len();
-                let left: u64 = t
-                    .paths
-                    .iter()
-                    .filter_map(|p| crate::fs::dir_size(p))
-                    .map(|s| s.0)
-                    .sum();
-                freed += t.size.saturating_sub(left);
+                freed += cleanup::freed(t);
             }
             mb.send(Msg::SmartCleaned(freed, failed));
             mb.send(Msg::Cleanup(cleanup::discover()));
@@ -336,17 +330,25 @@ impl ReliefApp {
     }
 
     /// Clears the browser data the user allowed, then the chosen caches.
-    /// Browsers open at that moment are left alone.
+    /// `quit` is asked to close first, as the confirmation said; other browsers
+    /// open at that moment are left alone.
     pub(crate) fn run_privacy_clean(
         &mut self,
         items: Vec<crate::privacy::Item>,
         caches: Vec<Target>,
+        quit: Option<Browser>,
     ) {
         self.privacy_busy = true;
         self.cleanup_busy = true;
         self.mailbox.spawn("privacy-clean", move |mb| {
-            let running = tabs::running();
             let (mut freed, mut failed) = (0, Vec::new());
+            let mut running = tabs::running();
+            if let Some(b) = quit.filter(|b| running.contains(b)) {
+                match tabs::quit(b) {
+                    Ok(()) => running = tabs::running(),
+                    Err(e) => failed.push(e),
+                }
+            }
             for item in &items {
                 let errs = crate::privacy::erase(item, &running);
                 if errs.is_empty() {
@@ -365,13 +367,7 @@ impl ReliefApp {
                     continue;
                 }
                 failed.extend(cleanup::empty(t));
-                let left: u64 = t
-                    .paths
-                    .iter()
-                    .filter_map(|p| crate::fs::dir_size(p))
-                    .map(|s| s.0)
-                    .sum();
-                freed += t.size.saturating_sub(left);
+                freed += cleanup::freed(t);
             }
             mb.send(Msg::PrivacyCleared(freed, failed));
             mb.send(Msg::Privacy(
@@ -417,16 +413,10 @@ impl ReliefApp {
         self.cleanup_busy = true;
         self.mailbox.spawn("clean", move |mb| {
             let failed = cleanup::empty(&target);
-            let left: u64 = target
-                .paths
-                .iter()
-                .filter_map(|p| crate::fs::dir_size(p))
-                .map(|s| s.0)
-                .sum();
             mb.send(Msg::Cleaned {
                 label: target.label.clone(),
                 failed,
-                freed: target.size.saturating_sub(left),
+                freed: cleanup::freed(&target),
             });
             mb.send(Msg::Cleanup(cleanup::discover()));
         });

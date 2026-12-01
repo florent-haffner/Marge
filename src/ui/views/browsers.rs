@@ -31,6 +31,8 @@ pub struct BrowserPicks {
 pub struct PrivacyPlan {
     pub items: Vec<Item>,
     pub caches: Vec<Target>,
+    /// Open browser that Relief will close first, announced in the dialog.
+    pub quit: Option<Browser>,
 }
 
 impl PrivacyPlan {
@@ -95,6 +97,7 @@ pub(crate) fn plan(rows: &[Row<'_>], picks: &BrowserPicks) -> PrivacyPlan {
     let mut plan = PrivacyPlan {
         items: Vec::new(),
         caches: Vec::new(),
+        quit: None,
     };
     for r in rows {
         if let Some(c) = r.cache
@@ -113,15 +116,29 @@ pub(crate) fn plan(rows: &[Row<'_>], picks: &BrowserPicks) -> PrivacyPlan {
     plan
 }
 
+/// Browsers of the plan that are open.
+fn selected_open(plan: &PrivacyPlan, running: &[Browser]) -> Vec<Browser> {
+    running
+        .iter()
+        .copied()
+        .filter(|b| {
+            plan.items.iter().any(|i| i.browser == *b)
+                || plan.caches.iter().any(|c| cache_of(c, *b))
+        })
+        .collect()
+}
+
 /// A tickable pill: label and size. Returns `true` when clicked.
 fn toggle_pill(ui: &mut Ui, label: &str, size: u64, on: bool, risky: bool) -> bool {
     let p = palette(ui.ctx());
-    let value = util::size(size);
-    let galley = ui.painter().layout_no_wrap(
-        format!("{label} · {value}"),
-        font(12.0, Weight::Medium),
-        p.text,
-    );
+    // Firefox's history frees nothing: its database also holds the bookmarks.
+    let caption = match size {
+        0 => label.to_owned(),
+        _ => format!("{label} · {}", util::size(size)),
+    };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(caption.clone(), font(12.0, Weight::Medium), p.text);
     let (rect, resp) = ui.allocate_exact_size(galley.size() + vec2(36.0, 12.0), Sense::click());
     let t = ui.ctx().animate_bool_responsive(resp.id, on);
     let tint = if risky { p.warn } else { p.accent };
@@ -146,7 +163,7 @@ fn toggle_pill(ui: &mut Ui, label: &str, size: u64, on: bool, risky: bool) -> bo
     ui.painter().text(
         rect.left_center() + vec2(26.0, 0.0),
         Align2::LEFT_CENTER,
-        format!("{label} · {value}"),
+        caption,
         font(12.0, Weight::Medium),
         color,
     );
@@ -267,15 +284,12 @@ impl ReliefApp {
                 });
             }
             ui.add_space(14.0);
-            let plan = plan(&rows, &picks);
-            let selected_open: Vec<&str> = running
-                .iter()
-                .filter(|b| {
-                    plan.items.iter().any(|i| i.browser == **b)
-                        || plan.caches.iter().any(|c| cache_of(c, **b))
-                })
-                .map(|b| b.label())
-                .collect();
+            let mut plan = plan(&rows, &picks);
+            let mut open = selected_open(&plan, &running);
+            // Firefox is closed by Relief, the others by the user.
+            plan.quit = open.contains(&Browser::Firefox).then_some(Browser::Firefox);
+            open.retain(|b| *b != Browser::Firefox);
+            let selected_open: Vec<&str> = open.iter().map(|b| b.label()).collect();
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
@@ -294,6 +308,9 @@ impl ReliefApp {
                             ui,
                             trf("Fermez d'abord : {}.", &[&selected_open.join(", ")]),
                         );
+                    }
+                    if let Some(b) = plan.quit {
+                        caption(ui, trf("{} sera fermé avant le nettoyage.", &[&b.label()]));
                     }
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -342,6 +359,17 @@ impl ReliefApp {
             enabled: true,
         };
         let choice = widgets::confirm(ctx, &spec, |ui| {
+            if let Some(b) = plan.quit {
+                ui.label(
+                    text(
+                        trf("{}  {} va être fermé : terminez vos saisies et téléchargements, les fenêtres privées seront perdues.", &[&ph::WARNING, &b.label()]),
+                        12.5,
+                        Weight::Medium,
+                    )
+                    .color(p.warn),
+                );
+                ui.add_space(4.0);
+            }
             for c in &plan.caches {
                 ui.horizontal(|ui| {
                     ui.label(text(icons::cleanup(c.id), 15.0, Weight::Regular).color(p.accent));
@@ -370,10 +398,15 @@ impl ReliefApp {
                             Weight::Medium,
                         ));
                         caption(ui, i.kind.consequence());
+                        if crate::privacy::edited(i.browser, i.kind) {
+                            caption(ui, trf("Les icônes de ces sites partent aussi, vos favoris restent. Une copie de l'historique et des favoris est gardée {} jours dans le dossier de Relief, puis supprimée.", &[&crate::firefox::KEEP_DAYS]));
+                        }
                     });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(text(util::size(i.size), 13.0, Weight::Semibold));
-                    });
+                    if i.size > 0 {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.label(text(util::size(i.size), 13.0, Weight::Semibold));
+                        });
+                    }
                 });
             }
             ui.add_space(6.0);
@@ -390,7 +423,7 @@ impl ReliefApp {
             Choice::Confirm => {
                 if let Some(plan) = self.pending_privacy.take() {
                     self.browser_picks.data_on.clear();
-                    self.run_privacy_clean(plan.items, plan.caches);
+                    self.run_privacy_clean(plan.items, plan.caches, plan.quit);
                 }
             }
             Choice::Cancel => self.pending_privacy = None,
@@ -441,6 +474,17 @@ mod tests {
         let labels: Vec<_> = r.iter().map(|r| r.label.as_str()).collect();
         assert_eq!(labels, ["Google Chrome", "Firefox", "Navigateur X"]);
         assert!(r[0].cache.is_some() && r[0].data.len() == 1);
+    }
+
+    #[test]
+    fn only_open_browsers_of_the_plan_count() {
+        let targets = [cache("Firefox")];
+        let items = [item(Browser::Chrome, Kind::History)];
+        let r = rows(&targets, &items);
+        let p = plan(&r, &BrowserPicks::default());
+        let running = [Browser::Chrome, Browser::Firefox, Browser::Edge];
+        assert_eq!(selected_open(&p, &running), [Browser::Firefox]);
+        assert!(selected_open(&p, &[]).is_empty());
     }
 
     #[test]
