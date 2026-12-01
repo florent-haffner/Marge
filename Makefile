@@ -148,6 +148,11 @@ dmg: app-macos ## Image disque dist/Relief-<version>-macos-<arch>.dmg
 	@rm -rf $(DIST)/Relief.app
 	@echo "→ $(DMG)"
 
+# Fichiers macOS d'une release (TAG=v0.2.2, sinon la version de Cargo.toml), depuis les sources du tag.
+.PHONY: release-macos
+release-macos: ## macOS : construit le .dmg d'un tag, l'envoie et publie la release avec UPLOAD=1
+	scripts/release_macos.sh $(TAG) $(if $(UPLOAD),--upload)
+
 # Clé API App Store Connect : NOTARY_KEY (fichier .p8), NOTARY_KEY_ID, NOTARY_ISSUER.
 notarize: ## Notarise et agrafe l'image disque signée (SIGN_IDENTITY et NOTARY_* requis)
 	@test "$(SIGN_IDENTITY)" != "-" || { echo "SIGN_IDENTITY requis (Developer ID Application)"; exit 1; }
