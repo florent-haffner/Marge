@@ -93,6 +93,9 @@ if [ "$(uname)" = Darwin ]; then
   dest=${RELIEF_APP:-/Applications/Relief.app}
   quit_running
   mkdir -p "$dest"
+  icon=Contents/Resources/Relief.icns
+  new_icon=0
+  cmp -s "$src/$icon" "$dest/$icon" || new_icon=1
   # In place: the bundle folder is kept, its content replaced.
   rsync -a --delete "$src/" "$dest/"
   # Tell Launch Services the icon may have changed.
@@ -103,6 +106,12 @@ if [ "$(uname)" = Darwin ]; then
     "$repo"/*) rm -rf "$src" ;;
   esac
   forget_others "$dest"
+  # The Dock keeps a pinned icon's image in memory and only reads it again when
+  # it starts. Only when the icon changed, as it blinks for a moment.
+  if [ $new_icon -eq 1 ]; then
+    killall Dock 2>/dev/null || true
+    echo "  nouvelle icône : Dock relancé"
+  fi
   if [ $foreground -eq 1 ]; then
     exec "$dest/Contents/MacOS/Relief" "$@"
   else
