@@ -16,7 +16,7 @@ Analyseur d'espace disque multiplateforme (macOS, Linux, Windows) en Rust + egui
 - `target/` ne reste pas sur le disque : les tâches `make` le suppriment après une compilation réussie
   (`KEEP_TARGET=1` pour en enchaîner). Après un `cargo` direct, finir par `make clean-target`.
 - Toute suppression passe par `src/safety.rs` : jamais de fichier système ni de donnée d'application.
-- Code, commentaires et documentation (README, docs/, notes de release) en anglais ; TODO et interface en français.
+- Code, commentaires et documentation (README, docs/, TODO, notes de release) en anglais ; interface en français.
 - Interface : on vouvoie l'utilisateur (« vos documents », « Choisissez… »), jamais de tutoiement ; formes de
   politesse aussi dans les traductions (« Sie », « Lei »).
 - Idées et demandes non traitées tout de suite : dans `TODO.md`.
