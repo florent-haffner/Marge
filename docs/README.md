@@ -30,4 +30,4 @@ done
 `--screenshot` waits until the scan, the suggestions and the cleanable caches are measured, then saves the
 window and quits; `--ask-clean` opens the one-click cleanup dialog.
 
-The roadmap is in [TODO.md](../TODO.md) (in French).
+The roadmap is in [TODO.md](../TODO.md).

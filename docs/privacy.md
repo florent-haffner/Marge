@@ -56,4 +56,6 @@ version and the system.
 ## External tools
 
 `ffprobe`, when installed, reads video metadata locally. The suggested `ffmpeg` scripts are never run by Relief:
-you read them and run them yourself.
+you read them and run them yourself. The one exception is batch optimisation (« Optimiser automatiquement… » in the
+videos card, `src/transcode.rs`), which you start yourself: Relief then runs `ffmpeg` on your computer, in a local
+temporary folder; nothing is sent anywhere.
