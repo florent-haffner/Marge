@@ -1,5 +1,5 @@
 #!/bin/sh
-# Create the self-signed certificate `make install` and `make run` sign Relief
+# Create the self-signed certificate `make install` and `make run` sign Marge
 # with on macOS. An ad hoc signature changes with every build, and macOS then
 # forgets the permissions granted (Full Disk Access, Automation); with this
 # one they stay. It is only good for this computer: never for a release.
@@ -43,4 +43,4 @@ CNF
   -name "$name" -out "$dir/id.p12" -passout "file:$dir/pass"
 security import "$dir/id.p12" -k "$keychain" -f pkcs12 -P "$(cat "$dir/pass")" \
   -x -T /usr/bin/codesign >/dev/null
-echo "« $name » créé dans le trousseau : réaccordez une dernière fois les autorisations de Relief"
+echo "« $name » créé dans le trousseau : réaccordez une dernière fois les autorisations de Marge"

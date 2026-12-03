@@ -14,10 +14,10 @@
 make check          # cargo fmt --check, clippy -D warnings, tests: before every commit
 make test
 make fmt
-make run DIR=…      # build, replace the installed Relief (one Dock / launcher icon), start it here
-make install        # optimized build in place of the installed Relief
+make run DIR=…      # build, replace the installed Marge (one Dock / launcher icon), start it here
+make install        # optimized build in place of the installed Marge
 make dev-certificate # macOS, once: local certificate, so that permissions survive rebuilds
-make app-macos      # dist/Relief.app
+make app-macos      # dist/Marge.app
 make clean          # removes target/ and dist/
 ```
 
@@ -37,9 +37,9 @@ make clean          # removes target/ and dist/
 They run in a few seconds, without a screen or graphics acceleration. Tests that need the network are ignored by
 default: `cargo test -- --ignored`. Two ignored tests touch the machine and are run by hand: `real_sessions`
 (counts the tabs read from the browsers' sessions) and `real_browsers` (lists the tabs of open browsers; with
-`RELIEF_TABS_CLOSE=1`, saves them and then closes them).
+`MARGE_TABS_CLOSE=1`, saves them and then closes them).
 
-`Relief --crash-test` crashes on purpose, to check the crash report: it shows up at the next launch.
+`Marge --crash-test` crashes on purpose, to check the crash report: it shows up at the next launch.
 
 ## Repository rules
 

@@ -1,11 +1,11 @@
-//! Smart cleanup, on the overview: Relief finds on its own what can go
+//! Smart cleanup, on the overview: Marge finds on its own what can go
 //! without risk (trash, browser and developer caches,
 //! old temporary files), shows the total, and
 //! cleans only once the user has reviewed and allowed it.
 
 use crate::cleanup::{Group, Target};
 use crate::i18n::{tr, trf};
-use crate::ui::app::ReliefApp;
+use crate::ui::app::MargeApp;
 use crate::util;
 
 /// The smart cleanup waiting for the user's go: each proposed target with
@@ -72,7 +72,7 @@ pub(crate) fn by_group(targets: &[Target]) -> Vec<(Group, u64)> {
         .collect()
 }
 
-impl ReliefApp {
+impl MargeApp {
     /// Opens the permission dialog with everything proposed ticked.
     pub fn ask_smart_clean(&mut self) {
         let Some(targets) = &self.cleanup else { return };

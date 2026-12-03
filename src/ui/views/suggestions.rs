@@ -8,7 +8,7 @@ use egui::{Align, CornerRadius, Layout, Margin, Sense, Ui, vec2};
 use crate::fs;
 use crate::model::{NodeId, Tree};
 use crate::suggest::{Action, Item, Kind, Severity, Suggestion};
-use crate::ui::app::ReliefApp;
+use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette, severity_color};
@@ -51,13 +51,13 @@ pub(crate) fn toggle_all(checked: &mut HashSet<NodeId>, items: &[Item]) {
 
 fn script_file_name() -> &'static str {
     if cfg!(windows) {
-        "relief-optimisation.ps1"
+        "marge-optimisation.ps1"
     } else {
-        "relief-optimisation.sh"
+        "marge-optimisation.sh"
     }
 }
 
-impl ReliefApp {
+impl MargeApp {
     pub fn suggestions_view(&mut self, ui: &mut Ui) {
         let Some(tree) = self.tree.clone() else {
             return;
@@ -284,7 +284,7 @@ fn card_buttons(ui: &mut Ui, s: &Suggestion, checked: &mut HashSet<NodeId>) -> O
         Action::Script => {
             if s.kind == Kind::CompressVideo
                 && primary_button(ui, &trf("{}  Optimiser automatiquement…", &[&ph::MAGIC_WAND]))
-                    .on_hover_text(tr("Relief encode les vidéos une à une et met chacune à la place de son original, gardé de côté."))
+                    .on_hover_text(tr("Marge encode les vidéos une à une et met chacune à la place de son original, gardé de côté."))
                     .clicked()
             {
                 action = Some(CardAction::Optimize(

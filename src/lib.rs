@@ -1,4 +1,4 @@
-//! Relief's core: everything except the user interface.
+//! Marge's core: everything except the user interface.
 //!
 //! - [`scan`] walks a folder in parallel into a [`model::Tree`];
 //! - [`stats`] summarizes a subtree, [`suggest`] proposes optimisations;
@@ -19,7 +19,7 @@
 //! - [`notices`] carries the licence notices of the dependencies;
 //! - [`error`] is the error type shared by all of them.
 //!
-//! The graphical interface lives in the `Relief` binary (`src/ui`).
+//! The graphical interface lives in the `Marge` binary (`src/ui`).
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Stroke, Ui, vec2};
 
-use super::ReliefApp;
+use super::MargeApp;
 use crate::apps::{App, Removal};
 use crate::tabs::Browser;
 use crate::ui::fonts::{Weight, icon as ph, text};
@@ -38,7 +38,7 @@ pub(crate) fn shortcuts() -> [(String, &'static str); 7] {
 /// Rows shown in a dialog listing many paths.
 const MAX_LISTED: usize = 200;
 
-impl ReliefApp {
+impl MargeApp {
     pub(super) fn trash_modal(&mut self, ctx: &egui::Context) {
         let (Some(pending), Some(tree)) = (&mut self.pending_trash, &self.tree) else {
             return;
@@ -200,8 +200,7 @@ impl ReliefApp {
             glyph: ph::SPARKLE,
             color: p.accent,
             title: trf("Nettoyer {} ?", &[&util::size(total)]),
-            subtitle: tr("Voici ce que Relief va faire. Décochez ce que vous voulez garder.")
-                .into(),
+            subtitle: tr("Voici ce que Marge va faire. Décochez ce que vous voulez garder.").into(),
             action: tr("Nettoyer"),
             enabled: any,
         };
@@ -307,7 +306,7 @@ impl ReliefApp {
             ui.add_space(8.0);
             ui.label(
                 text(
-                    trf("{}  La liste sera enregistrée dans Documents › Relief › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).", &[&ph::FLOPPY_DISK, &util::stamp(util::now())]),
+                    trf("{}  La liste sera enregistrée dans Documents › Marge › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).", &[&ph::FLOPPY_DISK, &util::stamp(util::now())]),
                     12.5,
                     Weight::Regular,
                 )
@@ -342,7 +341,7 @@ impl ReliefApp {
                 ui,
                 ph::BUG,
                 p.warn,
-                tr("Relief s'est fermé de façon inattendue"),
+                tr("Marge s'est fermée de façon inattendue"),
                 tr("Signaler le problème aide à le corriger. Rien n'est envoyé sans vous."),
             );
             ui.add_space(10.0);

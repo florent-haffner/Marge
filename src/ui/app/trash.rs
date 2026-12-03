@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::ReliefApp;
+use super::MargeApp;
 use crate::model::{NodeId, ROOT};
 use crate::util;
 use crate::{fs, safety};
@@ -39,7 +39,7 @@ fn unchanged_since_scan(path: &std::path::Path, node: &crate::model::Node) -> bo
             .is_ok_and(|md| crate::scan::unix_secs(md.modified()) == node.mtime)
 }
 
-impl ReliefApp {
+impl MargeApp {
     pub fn ask_trash(&mut self, nodes: Vec<NodeId>, label: impl Into<String>) {
         let Some(tree) = self.tree.clone() else {
             return;
@@ -52,7 +52,7 @@ impl ReliefApp {
             let why =
                 safety::protected(&tree.path(first)).unwrap_or_else(|| crate::i18n::tr("protégé"));
             self.toast(
-                trf("{} élément(s) protégé(s) exclu(s) ({}) : Relief ne touche jamais aux fichiers système ni aux données d'applications.", &[&refused.len(), &why]),
+                trf("{} élément(s) protégé(s) exclu(s) ({}) : Marge ne touche jamais aux fichiers système ni aux données d'applications.", &[&refused.len(), &why]),
                 false,
             );
         }
@@ -97,7 +97,7 @@ impl ReliefApp {
         outcome.failed.extend(
             changed
                 .into_iter()
-                .map(|p| relief::Error::ChangedSinceScan { path: p.clone() }),
+                .map(|p| marge::Error::ChangedSinceScan { path: p.clone() }),
         );
         let done: Vec<NodeId> = outcome
             .removed

@@ -1,4 +1,4 @@
-# Construit Relief dans la release GitHub du tag : AppImage et .tar.gz pour Linux (x86_64 et ARM64), .zip et
+# Construit Marge dans la release GitHub du tag : AppImage et .tar.gz pour Linux (x86_64 et ARM64), .zip et
 # installateur pour Windows, chacun avec son empreinte SHA-256. La release est un brouillon : le .dmg de macOS est
 # construit sur un Mac (une minute de runner macOS en compte dix), et l'envoyer la publie :
 # `make release-macos UPLOAD=1`.
@@ -24,7 +24,7 @@ env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
   CARGO_TERM_COLOR: always
   # Published builds: the in-app updater is on (local builds are « dev »).
-  RELIEF_RELEASE: "1"
+  MARGE_RELEASE: "1"
 
 jobs:
   # Vérifie le tag et crée la release une seule fois, avant que les jobs de
@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --verify-tag --title "Relief $TAG" --generate-notes \
+            gh release create "$TAG" --draft --verify-tag --title "Marge $TAG" --generate-notes \
               --notes-file .github/release-notes.md
           fi
 
@@ -101,7 +101,7 @@ jobs:
           make dist
           make appimage
           (cd dist && for f in *.tar.gz; do sha256sum "$f" > "$f.sha256"; done)
-          ./dist/Relief-*.AppImage --version
+          ./dist/Marge-*.AppImage --version
 
       - name: Dépôt dans la release
         env:
@@ -135,9 +135,9 @@ jobs:
         run: |
           cargo build --release
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
-          $name = "Relief-$version-windows-x86_64"
+          $name = "Marge-$version-windows-x86_64"
           New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
-          Copy-Item target/release/Relief.exe, README.md, LICENSE-MIT, LICENSE-APACHE, THIRD_PARTY_LICENSES.html "dist/$name/"
+          Copy-Item target/release/Marge.exe, README.md, LICENSE-MIT, LICENSE-APACHE, THIRD_PARTY_LICENSES.html "dist/$name/"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -Force
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
@@ -149,9 +149,9 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
-          & $iscc /Qp "/DAppVersion=$version" packaging\windows\relief.iss
+          & $iscc /Qp "/DAppVersion=$version" packaging\windows\marge.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $name = "Relief-$version-windows-x86_64-setup.exe"
+          $name = "Marge-$version-windows-x86_64-setup.exe"
           $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name" | Out-File -Encoding ascii "dist/$name.sha256"
 

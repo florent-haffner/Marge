@@ -3,7 +3,7 @@
 use crate::i18n::{tr, trf};
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Rect, Sense, Ui, vec2};
 
-use super::{ReliefApp, Section, TITLEBAR_INSET};
+use super::{MargeApp, Section, TITLEBAR_INSET};
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, list_row};
@@ -29,7 +29,7 @@ struct NavItem {
     collapsed: bool,
 }
 
-impl ReliefApp {
+impl MargeApp {
     pub(super) fn sidebar(&mut self, ui: &mut Ui, collapsed: bool) {
         ui.add_space(TITLEBAR_INSET + 16.0);
         let logo = self.logo(ui.ctx(), true).clone();
@@ -109,7 +109,7 @@ impl ReliefApp {
 
 /// Label of the new-version entry.
 pub(crate) fn update_label(release: &Release) -> String {
-    trf("Relief {} disponible", &[&release.version])
+    trf("Marge {} disponible", &[&release.version])
 }
 
 /// Opens the release page in the browser.
@@ -201,7 +201,7 @@ fn brand(ui: &mut Ui, logo: &egui::TextureHandle, collapsed: bool) {
         widgets::app_mark(ui.painter(), r, logo);
         if !collapsed {
             ui.add_space(2.0);
-            ui.label(text(tr("Relief"), 16.0, Weight::Bold).color(p.text));
+            ui.label(text(tr("Marge"), 16.0, Weight::Bold).color(p.text));
         }
     });
 }

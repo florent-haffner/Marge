@@ -8,7 +8,7 @@
 //! - Linux: Flatpak and Snap applications, desktop entries owned by the system
 //!   package manager, and AppImages.
 //!
-//! Relief only removes what it can attribute to the chosen application by
+//! Marge only removes what it can attribute to the chosen application by
 //! exact name or identifier: no fuzzy matching, and every path goes through
 //! [`crate::safety::uninstall_allowed`]. Files go to the trash.
 
@@ -126,7 +126,7 @@ pub fn discover() -> Vec<App> {
 }
 
 fn is_own(app: &App) -> bool {
-    app.id == "io.github.florent-haffner.relief" || app.name == "Relief"
+    app.id == "io.github.florent-haffner.marge" || app.name == "Marge"
 }
 
 /// Drop invisible formatting characters (some bundles start with U+200E).
@@ -399,8 +399,8 @@ mod tests {
     #[test]
     fn own_app_is_hidden() {
         assert!(is_own(&app(
-            "Relief",
-            "io.github.florent-haffner.relief",
+            "Marge",
+            "io.github.florent-haffner.marge",
             Source::MacBundle
         )));
     }

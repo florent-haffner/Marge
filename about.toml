@@ -1,4 +1,4 @@
-# Licences accepted for Relief's dependencies (cargo about). A dependency
+# Licences accepted for Marge's dependencies (cargo about). A dependency
 # under any other licence makes `make licenses` fail: decide, then add it here.
 accepted = [
     "Apache-2.0",
@@ -19,7 +19,7 @@ accepted = [
     # data licence; its only condition is shipping its text, done here.
     "CDLA-Permissive-2.0",
 ]
-# The three systems Relief ships for: dependencies of every one are listed.
+# The three systems Marge ships for: dependencies of every one are listed.
 targets = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",

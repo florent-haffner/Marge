@@ -3,7 +3,7 @@
 ## How sizes are counted
 
 - **Space actually used.** A sparse file (the `Docker.raw` virtual disk claims 1.8 TB for a few dozen GB
-  written) counts its allocated blocks: Relief keeps the smaller of the apparent size and the allocated blocks.
+  written) counts its allocated blocks: Marge keeps the smaller of the apparent size and the allocated blocks.
   When a file system (often a network one) reports no blocks at all, the apparent size is kept.
 - **Hard links counted once.** A file reachable through several paths is only counted the first time it is met.
 - **Symbolic links not followed**, so nothing is counted twice and the scan never leaves the folder.
@@ -58,20 +58,20 @@ is never touched: the re-encoded file is written next to it (`.hevc.mp4`), witho
 « Optimiser automatiquement… » in the video card (`src/transcode.rs`) handles the checked videos one by one, on
 this computer, even when they sit on a NAS:
 
-1. encoding into a local temporary folder (`relief-videos` in the system temporary folder), with the settings
+1. encoding into a local temporary folder (`marge-videos` in the system temporary folder), with the settings
    above, in software (x265) or, optionally, on the graphics chip (VideoToolbox on a Mac, NVENC or Quick Sync
    elsewhere; 10 to 20 times faster, files 20 to 40 % larger);
 2. verification: HEVC codec, same duration (± 1 s or 0.5 %), as many audio and subtitle tracks, and at least
    10 % smaller; otherwise the result is discarded and the original stays in place;
-3. copy next to the original under a hidden name (`.<name>.relief-part`), the original moved to
-   « Originaux remplacés (Relief) » at the root of the scanned folder (same tree, with a `.plexignore` so Plex
+3. copy next to the original under a hidden name (`.<name>.marge-part`), the original moved to
+   « Originaux remplacés (Marge) » at the root of the scanned folder (same tree, with a `.plexignore` so Plex
    does not index it), then the copy takes the original's name as `.mp4`: Plex finds the same episode again. If a
    step fails, the original goes back to its place;
 4. after 30 days, a Suggestions card offers to empty that folder, with confirmation: the deletion is final (a
    network share has no trash).
 
 The computer stays awake while encoding (`caffeinate` on a Mac). The queue is saved after each video: stopped,
-or interrupted by closing Relief, it is offered again at the next launch.
+or interrupted by closing Marge, it is offered again at the next launch.
 
 Duplicates are confirmed on their whole content: same size and same three 64 KiB samples only pick the
 candidates, then each candidate is read in full and its SHA-256 compared. Two VM images or video projects of the

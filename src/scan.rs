@@ -310,7 +310,7 @@ pub fn spawn(
     on_done: impl FnOnce(ScanOutcome) + Send + 'static,
 ) -> Result<()> {
     std::thread::Builder::new()
-        .name("relief-scan".into())
+        .name("marge-scan".into())
         .spawn(move || {
             let start = Instant::now();
             let result = scan(&root, &opts, progress.clone());

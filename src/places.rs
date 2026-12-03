@@ -29,21 +29,21 @@ pub fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// Relief's own log folder: `~/Library/Logs/Relief` on macOS,
-/// `%LOCALAPPDATA%\Relief` on Windows, `$XDG_STATE_HOME/relief` (by default
-/// `~/.local/state/relief`) on Linux.
+/// Marge's own log folder: `~/Library/Logs/Marge` on macOS,
+/// `%LOCALAPPDATA%\Marge` on Windows, `$XDG_STATE_HOME/marge` (by default
+/// `~/.local/state/marge`) on Linux.
 pub fn log_dir() -> Option<PathBuf> {
     let h = home()?;
     Some(if cfg!(target_os = "macos") {
-        h.join("Library/Logs/Relief")
+        h.join("Library/Logs/Marge")
     } else if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA")
             .map_or_else(|| h.join("AppData/Local"), PathBuf::from)
-            .join("Relief")
+            .join("Marge")
     } else {
         std::env::var_os("XDG_STATE_HOME")
             .map_or_else(|| h.join(".local/state"), PathBuf::from)
-            .join("relief")
+            .join("marge")
     })
 }
 

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::i18n::{tr, trf};
 
-/// Everything that can go wrong in Relief's core.
+/// Everything that can go wrong in Marge's core.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A safety rule refused to touch this path.

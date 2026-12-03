@@ -5,7 +5,7 @@ use crate::i18n::{Choice, Lang, tr, trf};
 use egui::{Align, Layout, Sense, ThemePreference, Ui, vec2};
 
 use crate::prefs::ThemeChoice;
-use crate::ui::app::{ReliefApp, UpdateJob};
+use crate::ui::app::{MargeApp, UpdateJob};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, caption, card, secondary_button};
@@ -68,7 +68,7 @@ fn row<R>(ui: &mut Ui, label: &str, hint: &str, control: impl FnOnce(&mut Ui) ->
     .inner
 }
 
-impl ReliefApp {
+impl MargeApp {
     pub fn settings_view(&mut self, ui: &mut Ui) {
         let mut changed = false;
         egui::ScrollArea::vertical()
@@ -146,7 +146,7 @@ impl ReliefApp {
                     let flipped = row(
                         ui,
                         tr("Rechercher les mises à jour au lancement"),
-                        tr("Relief demande à GitHub s'il existe une version plus récente. Rien d'autre n'est envoyé."),
+                        tr("Marge demande à GitHub s'il existe une version plus récente. Rien d'autre n'est envoyé."),
                         |ui| {
                             let label = tr("Rechercher les mises à jour au lancement");
                             widgets::switch(ui, &mut self.prefs.check_updates, label).changed()
@@ -161,21 +161,21 @@ impl ReliefApp {
                     let job = self.update_job.clone();
                     let (label, hint) = match (&release, &job) {
                         (Some(r), Some(UpdateJob::Ready(_))) => (
-                            trf("Relief {} est installé", &[&r.version]),
-                            tr("Redémarrez Relief pour l'utiliser.").to_owned(),
+                            trf("Marge {} est installée", &[&r.version]),
+                            tr("Redémarrez Marge pour l'utiliser.").to_owned(),
                         ),
                         (Some(r), _) => (
-                            trf("Relief {} est disponible", &[&r.version]),
+                            trf("Marge {} est disponible", &[&r.version]),
                             trf("{} · elle remplacera celle-ci, au même endroit", &[&version]),
                         ),
                         (None, _) if !crate::update::is_release_build() => (
                             tr("Version de développement").to_owned(),
                             match &self.published {
-                                Some(p) => trf("{} · compilée sur cette machine. Relief {} est publiée : récupérez-la avec git pull puis make run.", &[&crate::update::build_label(), &p.version]),
+                                Some(p) => trf("{} · compilée sur cette machine. Marge {} est publiée : récupérez-la avec git pull puis make run.", &[&crate::update::build_label(), &p.version]),
                                 None => trf("{} · compilée sur cette machine : elle se met à jour avec make run, pas depuis GitHub.", &[&crate::update::build_label()]),
                             },
                         ),
-                        (None, _) => (tr("Relief est à jour").to_owned(), version),
+                        (None, _) => (tr("Marge est à jour").to_owned(), version),
                     };
                     let mut action = None;
                     row(ui, &label, &hint, |ui| match (&release, &job) {
@@ -277,7 +277,7 @@ impl ReliefApp {
                 ui.add_space(12.0);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(text(tr("Relief"), 20.0, Weight::Bold).color(p.text));
+                    ui.label(text(tr("Marge"), 20.0, Weight::Bold).color(p.text));
                     caption(ui, trf("Version {}", &[&crate::update::build_label()]));
                     ui.add(
                         egui::Label::new(
@@ -301,7 +301,7 @@ impl ReliefApp {
                     let _ = open::that(crate::crash::bug_issue());
                 }
                 if secondary_button(ui, ph::SCROLL, tr("Licences des composants"))
-                    .on_hover_text(tr("Les licences des logiciels libres sur lesquels Relief est construit."))
+                    .on_hover_text(tr("Les licences des logiciels libres sur lesquels Marge est construite."))
                     .clicked()
                 {
                     match crate::notices::write() {

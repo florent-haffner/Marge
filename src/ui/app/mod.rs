@@ -197,7 +197,7 @@ pub enum Phase {
     Ready,
 }
 
-pub struct ReliefApp {
+pub struct MargeApp {
     pub view: View,
     pub phase: Phase,
     pub theme_pref: ThemePreference,
@@ -207,7 +207,7 @@ pub struct ReliefApp {
     volumes: HashMap<PathBuf, (Instant, Option<Space>)>,
     mailbox: Mailbox,
     rx: crossbeam_channel::Receiver<Msg>,
-    pub error: Option<relief::Error>,
+    pub error: Option<marge::Error>,
 
     pub tree: Option<Arc<Tree>>,
     pub scan_elapsed: Duration,
@@ -280,7 +280,7 @@ pub struct ReliefApp {
     /// Browser history, cookies and sessions: `None` until measured.
     pub privacy: Option<Vec<crate::privacy::Item>>,
     pub privacy_busy: bool,
-    /// Browsers whose data the system keeps from Relief (macOS).
+    /// Browsers whose data the system keeps from Marge (macOS).
     pub privacy_blocked: Vec<Browser>,
     /// What the user ticked in the browsers card.
     pub browser_picks: crate::ui::views::BrowserPicks,
@@ -304,7 +304,7 @@ pub struct ReliefApp {
     ready_since: Option<Instant>,
 }
 
-impl ReliefApp {
+impl MargeApp {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
         target: Option<PathBuf>,
@@ -337,12 +337,12 @@ impl ReliefApp {
                 logo_texture(&format!("{name}-dark"), size, IconStyle::Dark),
             ]
         };
-        let logo = pair("relief-logo", 256);
+        let logo = pair("marge-logo", 256);
         // Shown at 26 points: 64 px is sharp on Retina screens and uses the
         // icon's simplified small-size drawing.
-        let logo_small = pair("relief-logo-small", 64);
+        let logo_small = pair("marge-logo-small", 64);
         let (mailbox, rx) = Mailbox::new(&cc.egui_ctx);
-        let mut app = ReliefApp {
+        let mut app = MargeApp {
             view: view.unwrap_or(View::Overview),
             phase: Phase::Home,
             theme_pref,
@@ -568,7 +568,7 @@ impl ReliefApp {
         }
     }
 
-    /// The Relief mark in the current theme's style (`small`: the simplified
+    /// The Marge mark in the current theme's style (`small`: the simplified
     /// drawing, for sizes under 32 points).
     pub(crate) fn logo(&self, ctx: &egui::Context, small: bool) -> &egui::TextureHandle {
         let i = usize::from(IconStyle::of(ctx.theme()) == IconStyle::Dark);
@@ -594,7 +594,7 @@ impl ReliefApp {
     }
 }
 
-impl eframe::App for ReliefApp {
+impl eframe::App for MargeApp {
     /// A running encode would go on without the window: it is stopped, and
     /// the batch resumes at next launch.
     fn on_exit(&mut self) {

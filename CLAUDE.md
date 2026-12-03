@@ -1,4 +1,4 @@
-# Relief
+# Marge
 
 Analyseur d'espace disque multiplateforme (macOS, Linux, Windows) en Rust + egui. Voir `README.md` pour l'usage et
 `TODO.md` pour la suite.

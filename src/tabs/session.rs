@@ -103,7 +103,7 @@ pub fn read(b: Browser, home: &Path) -> Result<Vec<Tab>> {
         return Err(Error::Browser(if cfg!(target_os = "macos") {
             trf(
                 "macOS refuse l'accès au dossier de {} : Réglages Système › Confidentialité et \
-                 sécurité › Accès complet au disque, puis cochez Relief",
+                 sécurité › Accès complet au disque, puis cochez Marge",
                 &[&b.label()],
             )
         } else {

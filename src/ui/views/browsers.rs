@@ -10,7 +10,7 @@ use egui::{Align, Align2, CornerRadius, Layout, Rect, Sense, Stroke, StrokeKind,
 use crate::cleanup::{Group, Target};
 use crate::privacy::{Item, Kind};
 use crate::tabs::Browser;
-use crate::ui::app::ReliefApp;
+use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
@@ -31,7 +31,7 @@ pub struct BrowserPicks {
 pub struct PrivacyPlan {
     pub items: Vec<Item>,
     pub caches: Vec<Target>,
-    /// Open browser that Relief will close first, announced in the dialog.
+    /// Open browser that Marge will close first, announced in the dialog.
     pub quit: Option<Browser>,
 }
 
@@ -57,7 +57,7 @@ fn cache_of(t: &Target, b: Browser) -> bool {
     t.group == Group::Browser && t.label.starts_with(b.label())
 }
 
-/// Rows in a stable order: browsers known to Relief first, then caches of
+/// Rows in a stable order: browsers known to Marge first, then caches of
 /// browsers it does not otherwise handle.
 pub(crate) fn rows<'a>(targets: &'a [Target], items: &'a [Item]) -> Vec<Row<'a>> {
     let mut out: Vec<Row<'a>> = Vec::new();
@@ -171,7 +171,7 @@ fn toggle_pill(ui: &mut Ui, label: &str, size: u64, on: bool, risky: bool) -> bo
     resp.clicked()
 }
 
-impl ReliefApp {
+impl MargeApp {
     pub(crate) fn browsers_card(&mut self, ui: &mut Ui) {
         let p = palette(ui.ctx());
         let targets = self.cleanup.clone().unwrap_or_default();
@@ -286,7 +286,7 @@ impl ReliefApp {
             ui.add_space(14.0);
             let mut plan = plan(&rows, &picks);
             let mut open = selected_open(&plan, &running);
-            // Firefox is closed by Relief, the others by the user.
+            // Firefox is closed by Marge, the others by the user.
             plan.quit = open.contains(&Browser::Firefox).then_some(Browser::Firefox);
             open.retain(|b| *b != Browser::Firefox);
             let selected_open: Vec<&str> = open.iter().map(|b| b.label()).collect();
@@ -399,7 +399,7 @@ impl ReliefApp {
                         ));
                         caption(ui, i.kind.consequence());
                         if crate::privacy::edited(i.browser, i.kind) {
-                            caption(ui, trf("Les icônes de ces sites partent aussi, vos favoris restent. Une copie de l'historique et des favoris est gardée {} jours dans le dossier de Relief, puis supprimée.", &[&crate::firefox::KEEP_DAYS]));
+                            caption(ui, trf("Les icônes de ces sites partent aussi, vos favoris restent. Une copie de l'historique et des favoris est gardée {} jours dans le dossier de Marge, puis supprimée.", &[&crate::firefox::KEEP_DAYS]));
                         }
                     });
                     if i.size > 0 {

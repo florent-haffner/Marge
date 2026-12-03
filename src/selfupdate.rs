@@ -10,12 +10,12 @@
 //! 2. downloads it with its `.sha256` next to it and refuses it unless the
 //!    SHA-256 matches;
 //! 3. replaces the installed copy where it is ([`target`]), so that there is
-//!    still only one Relief, with the same place in the Dock or the launcher:
-//!    - macOS: the content of the running `Relief.app` (`/Applications` when
+//!    still only one Marge, with the same place in the Dock or the launcher:
+//!    - macOS: the content of the running `Marge.app` (`/Applications` when
 //!      run outside a bundle) is replaced by the one of the disk image;
 //!    - Linux: the AppImage or the binary is written next to the old one, then
 //!      renamed over it (a running program keeps its old file until it quits);
-//!    - Windows: the running `Relief.exe` is renamed `Relief.exe.old` (Windows
+//!    - Windows: the running `Marge.exe` is renamed `Marge.exe.old` (Windows
 //!      allows that, not overwriting it), the new one takes its name, and the
 //!      old one is deleted at the next launch ([`clean_previous`]);
 //! 4. [`relaunch`] starts the new version once this one has quit.
@@ -34,7 +34,7 @@ use crate::{Error, Result};
 /// The whole download must not hang forever on a dead connection.
 const TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
-/// How this copy of Relief is installed, hence which file replaces it.
+/// How this copy of Marge is installed, hence which file replaces it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     MacBundle,
@@ -60,10 +60,10 @@ impl Kind {
 /// Name of the file published for `kind` and this processor.
 pub fn asset(version: Version, kind: Kind, arch: &str) -> String {
     match kind {
-        Kind::MacBundle => format!("Relief-{version}-macos-universal.dmg"),
-        Kind::AppImage => format!("Relief-{version}-linux-{arch}.AppImage"),
-        Kind::LinuxBinary => format!("Relief-{version}-{arch}-unknown-linux-gnu.tar.gz"),
-        Kind::WindowsExe => format!("Relief-{version}-windows-x86_64.zip"),
+        Kind::MacBundle => format!("Marge-{version}-macos-universal.dmg"),
+        Kind::AppImage => format!("Marge-{version}-linux-{arch}.AppImage"),
+        Kind::LinuxBinary => format!("Marge-{version}-{arch}-unknown-linux-gnu.tar.gz"),
+        Kind::WindowsExe => format!("Marge-{version}-windows-x86_64.zip"),
     }
 }
 
@@ -83,15 +83,15 @@ pub fn published(version: Version) -> bool {
 
 /// What gets replaced: the running bundle, AppImage or executable.
 pub fn target(kind: Kind) -> Result<PathBuf> {
-    let exe = std::env::current_exe().map_err(|e| Error::io(Path::new("Relief"), e))?;
+    let exe = std::env::current_exe().map_err(|e| Error::io(Path::new("Marge"), e))?;
     Ok(match kind {
-        // …/Relief.app/Contents/MacOS/Relief → …/Relief.app
+        // …/Marge.app/Contents/MacOS/Marge → …/Marge.app
         Kind::MacBundle => exe
             .ancestors()
             .nth(3)
             .filter(|b| b.extension().is_some_and(|e| e == "app"))
             .map_or_else(
-                || PathBuf::from("/Applications/Relief.app"),
+                || PathBuf::from("/Applications/Marge.app"),
                 Path::to_path_buf,
             ),
         Kind::AppImage => std::env::var_os("APPIMAGE").map_or(exe, PathBuf::from),
@@ -126,7 +126,7 @@ pub fn sha256_of(file: &Path) -> Result<String> {
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
-        .user_agent(format!("Relief/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Marge/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
 }
@@ -167,9 +167,9 @@ fn fetch_text(url: &str) -> Result<String> {
         .map_err(net)
 }
 
-/// Where the download goes: Relief's own folder in the temporary directory.
+/// Where the download goes: Marge's own folder in the temporary directory.
 pub fn work_dir(version: Version) -> PathBuf {
-    std::env::temp_dir().join(format!("relief-update-{version}"))
+    std::env::temp_dir().join(format!("marge-update-{version}"))
 }
 
 /// Downloads the file for this system and checks its SHA-256. Returns it.
@@ -234,7 +234,7 @@ pub fn install(file: &Path, kind: Kind, target: &Path) -> Result<PathBuf> {
                 .map_err(|e| Error::io(target, e))
                 .and_then(|()| {
                     // In place: the bundle folder stays, its content changes.
-                    let mut src = mount.join("Relief.app").into_os_string();
+                    let mut src = mount.join("Marge.app").into_os_string();
                     src.push("/");
                     let mut dst = target.as_os_str().to_owned();
                     dst.push("/");
@@ -275,9 +275,9 @@ pub fn install(file: &Path, kind: Kind, target: &Path) -> Result<PathBuf> {
                 .arg("-C")
                 .arg(&unpacked))?;
             let exe = if kind == Kind::WindowsExe {
-                "Relief.exe"
+                "Marge.exe"
             } else {
-                "Relief"
+                "Marge"
             };
             let new = find(&unpacked, exe).ok_or_else(|| {
                 Error::Update(trf("{} introuvable dans l'archive téléchargée", &[&exe]))
@@ -303,7 +303,7 @@ pub fn install(file: &Path, kind: Kind, target: &Path) -> Result<PathBuf> {
 }
 
 /// Windows: the version shown in "Installed apps" follows an update made by
-/// Relief itself (the installer, `packaging/windows/relief.iss`, wrote it
+/// Marge itself (the installer, `packaging/windows/marge.iss`, wrote it
 /// once under its fixed AppId). Nothing happens without that entry (a copy
 /// unzipped by hand).
 pub fn record_installed_version(version: Version) {
@@ -321,7 +321,7 @@ pub fn record_installed_version(version: Version) {
     let _ = version;
 }
 
-/// `name` somewhere under `dir` (archives hold a `Relief-<version>-…` folder).
+/// `name` somewhere under `dir` (archives hold a `Marge-<version>-…` folder).
 fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let p = e.path();
@@ -364,10 +364,9 @@ pub fn clean_previous() {
     }
     if let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) {
         for e in rd.flatten() {
-            if e.file_name()
-                .to_string_lossy()
-                .starts_with("relief-update-")
-            {
+            // `relief-update-…`: left by Marge's former name.
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with("marge-update-") || name.starts_with("relief-update-") {
                 let _ = std::fs::remove_dir_all(e.path());
             }
         }
@@ -412,19 +411,19 @@ mod tests {
         let v = Version(0, 3, 1);
         assert_eq!(
             asset(v, Kind::MacBundle, "aarch64"),
-            "Relief-0.3.1-macos-universal.dmg"
+            "Marge-0.3.1-macos-universal.dmg"
         );
         assert_eq!(
             asset(v, Kind::AppImage, "x86_64"),
-            "Relief-0.3.1-linux-x86_64.AppImage"
+            "Marge-0.3.1-linux-x86_64.AppImage"
         );
         assert_eq!(
             asset(v, Kind::LinuxBinary, "aarch64"),
-            "Relief-0.3.1-aarch64-unknown-linux-gnu.tar.gz"
+            "Marge-0.3.1-aarch64-unknown-linux-gnu.tar.gz"
         );
         assert_eq!(
             asset(v, Kind::WindowsExe, "x86_64"),
-            "Relief-0.3.1-windows-x86_64.zip"
+            "Marge-0.3.1-windows-x86_64.zip"
         );
         assert_eq!(
             asset_url(v, "x.dmg"),
@@ -435,7 +434,7 @@ mod tests {
     #[test]
     fn sha256_files_and_hashes() {
         let h = "a".repeat(64);
-        assert_eq!(parse_sha256(&format!("{h}  Relief.dmg\n")), Some(h.clone()));
+        assert_eq!(parse_sha256(&format!("{h}  Marge.dmg\n")), Some(h.clone()));
         assert_eq!(parse_sha256(&h.to_uppercase()), Some(h));
         assert_eq!(parse_sha256("pas une empreinte"), None);
         assert_eq!(parse_sha256(""), None);
@@ -452,38 +451,38 @@ mod tests {
     #[test]
     fn archives_are_searched_for_the_executable() {
         let dir = crate::util::test_dir();
-        let inner = dir.path().join("Relief-0.3.1-x86_64-unknown-linux-gnu");
+        let inner = dir.path().join("Marge-0.3.1-x86_64-unknown-linux-gnu");
         std::fs::create_dir_all(&inner).unwrap();
         std::fs::write(inner.join("README.md"), b"").unwrap();
-        std::fs::write(inner.join("Relief"), b"").unwrap();
-        assert_eq!(find(dir.path(), "Relief"), Some(inner.join("Relief")));
-        assert_eq!(find(dir.path(), "Relief.exe"), None);
+        std::fs::write(inner.join("Marge"), b"").unwrap();
+        assert_eq!(find(dir.path(), "Marge"), Some(inner.join("Marge")));
+        assert_eq!(find(dir.path(), "Marge.exe"), None);
     }
 
     /// Puts a locally built disk image in place of a bundle in a temporary
-    /// folder: `RELIEF_TEST_DMG=dist/Relief-….dmg cargo test -- --ignored
+    /// folder: `MARGE_TEST_DMG=dist/Marge-….dmg cargo test -- --ignored
     /// selfupdate::tests::real_mac_install`.
     #[test]
     #[ignore = "needs a .dmg built by make dmg (macOS)"]
     fn real_mac_install() {
-        let dmg = PathBuf::from(std::env::var_os("RELIEF_TEST_DMG").expect("RELIEF_TEST_DMG"));
+        let dmg = PathBuf::from(std::env::var_os("MARGE_TEST_DMG").expect("MARGE_TEST_DMG"));
         let dir = crate::util::test_dir();
-        let target = dir.path().join("Relief.app");
+        let target = dir.path().join("Marge.app");
         std::fs::create_dir_all(target.join("Contents/MacOS")).unwrap();
         std::fs::write(target.join("Contents/MacOS/vieux"), b"ancienne version").unwrap();
         let work = dir.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
-        let file = work.join("Relief.dmg");
+        let file = work.join("Marge.dmg");
         std::fs::copy(&dmg, &file).unwrap();
         let launch = install(&file, Kind::MacBundle, &target).expect("installed");
         assert_eq!(launch, target);
-        assert!(target.join("Contents/MacOS/Relief").is_file());
+        assert!(target.join("Contents/MacOS/Marge").is_file());
         assert!(target.join("Contents/Info.plist").is_file());
         assert!(
             !target.join("Contents/MacOS/vieux").exists(),
             "old content gone"
         );
-        assert!(!work.join("mnt/Relief.app").exists(), "image detached");
+        assert!(!work.join("mnt/Marge.app").exists(), "image detached");
     }
 
     /// Downloads and checks the real Linux archive of the latest release:

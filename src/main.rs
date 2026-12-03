@@ -1,12 +1,12 @@
-//! Relief — a fast, cross-platform disk usage analyzer with smart suggestions.
+//! Marge — a fast, cross-platform disk usage analyzer with smart suggestions.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ui;
 
-// The core lives in the `relief` library; these imports let the UI refer to
+// The core lives in the `marge` library; these imports let the UI refer to
 // it as `crate::model`, `crate::scan`, …
-use relief::{
+use marge::{
     apps, autoclean, cleanup, crash, firefox, fs, i18n, model, notices, places, prefs, privacy,
     safety, scan, selfupdate, stats, suggest, tabs, transcode, update, util, volume,
 };
@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 use ui::app::View;
 
-const USAGE: &str = "Usage : Relief [DOSSIER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NOM] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]";
+const USAGE: &str = "Usage : Marge [DOSSIER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NOM] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]";
 
 fn main() -> eframe::Result {
     crash::install();
@@ -23,7 +23,7 @@ fn main() -> eframe::Result {
     if std::env::args().any(|a| a == autoclean::ARGUMENT) {
         let r = autoclean::run();
         println!(
-            "Relief : {} libérés, {} échec(s)",
+            "Marge : {} libérés, {} échec(s)",
             util::size(r.freed),
             r.failed
         );
@@ -47,7 +47,7 @@ fn main() -> eframe::Result {
                 return Ok(());
             }
             "-V" | "--version" => {
-                println!("Relief {}", update::build_label());
+                println!("Marge {}", update::build_label());
                 return Ok(());
             }
             "--view" => view = args.next().as_deref().and_then(View::parse),
@@ -65,13 +65,13 @@ fn main() -> eframe::Result {
                 panic!("plantage d'essai demandé par --crash-test");
             }
             "--export-iconset" | "--export-iconset-dark" => {
-                // Used by `make app-macos` to build Relief.icns with iconutil.
+                // Used by `make app-macos` to build Marge.icns with iconutil.
                 let style = if a == "--export-iconset-dark" {
                     ui::icons::IconStyle::Dark
                 } else {
                     ui::icons::IconStyle::Light
                 };
-                let dir = PathBuf::from(args.next().unwrap_or_else(|| "Relief.iconset".into()));
+                let dir = PathBuf::from(args.next().unwrap_or_else(|| "Marge.iconset".into()));
                 if let Err(e) = ui::icons::export_iconset(&dir, style) {
                     eprintln!("icônes impossibles à écrire : {e}");
                     std::process::exit(1);
@@ -91,8 +91,8 @@ fn main() -> eframe::Result {
     }
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Relief")
-        .with_app_id("relief")
+        .with_title("Marge")
+        .with_app_id("marge")
         .with_icon(ui::icons::window_icon(ui::icons::IconStyle::Light))
         .with_inner_size([1360.0, 860.0])
         .with_min_inner_size([860.0, 600.0]);
@@ -108,10 +108,10 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "Relief",
+        "Marge",
         options,
         Box::new(move |cc| {
-            let mut app = ui::ReliefApp::new(cc, target, view, theme, lang);
+            let mut app = ui::MargeApp::new(cc, target, view, theme, lang);
             // Screenshots must not depend on what GitHub answers.
             if check_update && app.prefs.check_updates && screenshot.is_none() {
                 app.check_for_update();
