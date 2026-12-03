@@ -123,17 +123,18 @@ anonymous request to check for updates: see [docs/privacy.md](docs/privacy.md).
 
 ## Download
 
-Latest version: **[0.1.0](https://github.com/florent-haffner/Marge/releases/tag/v0.1.0)**
+The links below always download the [latest version](https://github.com/florent-haffner/Marge/releases/latest)
 ([all versions](https://github.com/florent-haffner/Marge/releases)).
 
 | System                                  | File                                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |
-| macOS 11+ (Apple Silicon and Intel)     | [Marge-0.1.0-macos-universal.dmg](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-macos-universal.dmg) |
-| Windows (x86_64)                        | [Installer](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-windows-x86_64-setup.exe) · [portable .zip](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-windows-x86_64.zip) |
-| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
-| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS 11+ (Apple Silicon and Intel)     | [Marge-macos-universal.dmg](https://github.com/florent-haffner/Marge/releases/latest/download/Marge-macos-universal.dmg) |
+| Windows (x86_64)                        | [Installer](https://github.com/florent-haffner/Marge/releases/latest/download/Marge-windows-x86_64-setup.exe) · [portable .zip](https://github.com/florent-haffner/Marge/releases/latest/download/Marge-windows-x86_64.zip) |
+| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Marge/releases/latest/download/Marge-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Marge/releases/latest/download/Marge-x86_64-unknown-linux-gnu.tar.gz) |
+| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Marge/releases/latest/download/Marge-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Marge/releases/latest/download/Marge-aarch64-unknown-linux-gnu.tar.gz) |
 
-Every file comes with its SHA-256 checksum (`.sha256`, on the release page).
+Each file is also on the release page under its numbered name (`Marge-<version>-…`), with its SHA-256 checksum
+(`.sha256`).
 
 ### macOS
 
@@ -152,10 +153,10 @@ Marge › **Open** also works.
 Everything from the terminal (download, install, first launch):
 
 ```bash
-curl -LO https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-macos-universal.dmg
-hdiutil attach -nobrowse Marge-0.1.0-macos-universal.dmg
-ditto "/Volumes/Marge 0.1.0/Marge.app" /Applications/Marge.app
-hdiutil detach "/Volumes/Marge 0.1.0"
+curl -LO https://github.com/florent-haffner/Marge/releases/latest/download/Marge-macos-universal.dmg
+hdiutil attach -nobrowse -mountpoint /tmp/Marge Marge-macos-universal.dmg
+ditto /tmp/Marge/Marge.app /Applications/Marge.app
+hdiutil detach /tmp/Marge
 xattr -dr com.apple.quarantine /Applications/Marge.app
 open /Applications/Marge.app
 ```

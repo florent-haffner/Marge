@@ -1,5 +1,6 @@
 # Construit Marge dans la release GitHub du tag : AppImage et .tar.gz pour Linux (x86_64 et ARM64), .zip et
-# installateur pour Windows, chacun avec son empreinte SHA-256. La release est un brouillon : le .dmg de macOS est
+# installateur pour Windows, chacun avec son empreinte SHA-256, plus une copie sans numéro de version pour les liens
+# …/releases/latest/download/ du README. La release est un brouillon : le .dmg de macOS est
 # construit sur un Mac (une minute de runner macOS en compte dix), et l'envoyer la publie :
 # `make release-macos UPLOAD=1`.
 name: Release
@@ -102,6 +103,9 @@ jobs:
           make appimage
           (cd dist && for f in *.tar.gz; do sha256sum "$f" > "$f.sha256"; done)
           ./dist/Marge-*.AppImage --version
+          # Copies without the version number, for the README's …/releases/latest/download/ links.
+          VERSION=${TAG#v}
+          (cd dist && for f in Marge-$VERSION-*.AppImage Marge-$VERSION-*.tar.gz; do cp "$f" "${f/-$VERSION-/-}"; done)
 
       - name: Dépôt dans la release
         env:
@@ -154,6 +158,9 @@ jobs:
           $name = "Marge-$version-windows-x86_64-setup.exe"
           $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name" | Out-File -Encoding ascii "dist/$name.sha256"
+          # Copies without the version number, for the README's …/releases/latest/download/ links.
+          Copy-Item "dist/Marge-$version-windows-x86_64.zip" dist/Marge-windows-x86_64.zip
+          Copy-Item "dist/$name" dist/Marge-windows-x86_64-setup.exe
 
       - name: Dépôt dans la release
         env:

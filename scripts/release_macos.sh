@@ -55,6 +55,8 @@ ARCHS=$(lipo -archs "$MNT/Marge.app/Contents/MacOS/Marge")
   "$MNT/Marge.app/Contents/MacOS/Marge" --version; } || CHECK=1
 hdiutil detach -quiet "$MNT"
 [ $CHECK = 0 ] || { echo "✗ Invalid bundle" >&2; exit 1; }
+# Copy without the version number, for the README's …/releases/latest/download/ links.
+cp "$OUT/Marge-$VERSION-macos-universal.dmg" "$OUT/Marge-macos-universal.dmg"
 
 ls -l "$OUT"
 [ $UPLOAD = 1 ] || { echo "Built, nothing uploaded (--upload to publish)."; exit 0; }
