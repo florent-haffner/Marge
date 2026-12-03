@@ -11,9 +11,9 @@ use std::time::Duration;
 use crate::{Error, Result};
 
 /// Public page of the project.
-pub const REPOSITORY: &str = "https://github.com/florent-haffner/Relief";
+pub const REPOSITORY: &str = "https://github.com/florent-haffner/Marge";
 /// Latest published release (drafts and pre-releases excluded by GitHub).
-const LATEST_API: &str = "https://api.github.com/repos/florent-haffner/Relief/releases/latest";
+const LATEST_API: &str = "https://api.github.com/repos/florent-haffner/Marge/releases/latest";
 /// A slow or unreachable network must not keep a thread busy for long.
 const TIMEOUT: Duration = Duration::from_secs(10);
 

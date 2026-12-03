@@ -7,7 +7,7 @@ Analyseur d'espace disque multiplateforme (macOS, Linux, Windows) en Rust + egui
 
 - Règles communes (identité, commits, push, fusions, aucune mention de Claude) : `~/.claude/CLAUDE.md` ; le hook
   partagé les fait respecter, `--no-verify` interdit.
-- Branche principale : `master` ; remote `origin` = `git@github.com:florent-haffner/Relief.git` (SSH).
+- Branche principale : `master` ; remote `origin` = `git@github.com:florent-haffner/Marge.git` (SSH).
 - Messages de commit en français, à l'impératif, sans préfixe, avec un corps qui explique le pourquoi en listes `- `.
 
 ## Code

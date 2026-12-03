@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs (or updates) Marge for the current user on Linux, in one command:
 #
-#   curl -fsSL https://raw.githubusercontent.com/florent-haffner/Relief/master/scripts/install-linux.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/florent-haffner/Marge/master/scripts/install-linux.sh | sh
 #
 # - takes the most recent release that already has the file for this
 #   processor (x86_64 or aarch64): a release just published is still being
@@ -17,7 +17,7 @@
 # MARGE_VERSION=0.2.1 installs that version instead of the latest.
 set -eu
 
-REPO=florent-haffner/Relief
+REPO=florent-haffner/Marge
 BIN_DIR=$HOME/.local/bin
 SHARE=${XDG_DATA_HOME:-$HOME/.local/share}
 

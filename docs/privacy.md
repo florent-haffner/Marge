@@ -6,7 +6,7 @@ sent automatically.
 ## The only network request: updates
 
 At launch, Marge sends an anonymous request to GitHub's public API
-(`api.github.com/repos/florent-haffner/Relief/releases/latest`) to find out whether a newer version exists.
+(`api.github.com/repos/florent-haffner/Marge/releases/latest`) to find out whether a newer version exists.
 
 - **What goes out**: the machine's IP address (unavoidable for any connection) and a `User-Agent` header
   `Marge/<version>`. Nothing about the machine, the disk, the files or the user.
@@ -14,7 +14,7 @@ At launch, Marge sends an anonymous request to GitHub's public API
   not from an address supplied by the server.
 - **Offline**: nothing shows and nothing blocks; the check runs again at the next launch.
 - **Installing**: only when « Installer » is clicked, Marge downloads the release file for this system and its
-  `.sha256` from `github.com/florent-haffner/Relief/releases/download/v<version>/`, an address it builds from
+  `.sha256` from `github.com/florent-haffner/Marge/releases/download/v<version>/`, an address it builds from
   the version number. The file goes to the temporary folder and is deleted at the next launch.
 - **To turn it off**: start Marge with `--no-update-check`, or set the environment variable
   `MARGE_NO_UPDATE_CHECK=1`. It never runs during tests nor with `--screenshot`.
