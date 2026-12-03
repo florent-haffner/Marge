@@ -65,10 +65,11 @@ pub fn cleanup(id: &str) -> &'static str {
 }
 
 // ---------------------------------------------------------------------------
-// Application icon: the contour lines of a hill, as on a relief map. Relief
-// maps a disk the way a survey maps the land. Drawn in code so no binary
-// asset is needed, in the interface's palette: cream lines on a bordeaux
-// squircle (light), rosé lines on a warm near-black one (dark).
+// Application icon: three strata seen in isometric view, like the layers of
+// a disk. The two lower ones are solid; the top one floats away, only
+// outlined and lightly tinted: the space handed back. Drawn in code so no binary asset is needed, in the interface's
+// palette: cream layers on a bordeaux squircle (light), rosé layers on a warm
+// near-black one (dark).
 
 /// The two looks of the icon, following the system appearance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,76 +116,55 @@ fn sd_round_rect(px: f32, py: f32, hw: f32, hh: f32, r: f32) -> f32 {
     (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - r
 }
 
-/// Contour lines from the summit down, in icon units (0‥1 across the
-/// squircle): centre and level of each ring. Each lower ring drifts down and
-/// left, so the lines bunch up on the steep side, as on a real map.
-const CONTOURS: [(f32, f32, f32); 4] = [
-    (0.56, 0.44, 0.09),
-    (0.535, 0.475, 0.19),
-    (0.51, 0.505, 0.29),
-    (0.49, 0.53, 0.39),
-];
-/// Half the width of a contour line, and radius of the summit dot.
-const LINE: f32 = 0.016;
-const SUMMIT: f32 = 0.032;
+/// A layer seen in isometric view, in icon units (0‥1 across the squircle):
+/// a diamond top face centred at (`cx`, `cy`) and, below it, its edge.
+const HALF_WIDTH: f32 = 0.3;
+const HALF_DEPTH: f32 = 0.15;
+const THICKNESS: f32 = 0.06;
+const CX: f32 = 0.5;
+/// Centres of the bottom, middle and freed (top) layers. The freed one floats
+/// a little higher, apart from the stack.
+const LAYERS: [f32; 3] = [0.64, 0.5, 0.28];
+/// Ink strength of the top face and of the edge of the bottom and middle
+/// layers; the edge is darker, which gives the stack its volume.
+const FACES: [f32; 2] = [1.0, 0.82];
+const EDGES: [f32; 2] = [0.55, 0.45];
+/// The freed layer: a light tint inside its outline.
+const FREED_FILL: f32 = 0.16;
+const FREED_LINE: f32 = 0.75;
+/// Half the width of the freed layer's outline.
+const LINE: f32 = 0.013;
 
-/// Signed distance-like value to contour `i`: zero on the line.
-fn contour(u: f32, v: f32, i: usize) -> f32 {
-    let (cx, cy, level) = CONTOURS[i];
-    let (dx, dy) = (u - cx, v - cy);
-    let a = dy.atan2(dx);
-    let r = dx.hypot(dy / 0.86);
-    r * (1.0 + 0.06 * (3.0 * a + 0.6).sin() + 0.03 * (5.0 * a + 1.9).sin()) - level
+/// Distance-like value to a layer's top face: negative inside, zero on its
+/// outline (exact along the edges of the diamond).
+fn face(u: f32, v: f32, cy: f32) -> f32 {
+    let k = HALF_WIDTH * HALF_DEPTH / HALF_WIDTH.hypot(HALF_DEPTH);
+    ((u - CX).abs() / HALF_WIDTH + (v - cy).abs() / HALF_DEPTH - 1.0) * k
 }
 
-/// What is drawn at a given pixel size: small icons keep fewer, thicker lines
-/// (at full strength) so they stay readable in the menu bar and the Finder.
-struct Detail {
-    rings: &'static [usize],
-    line: f32,
-    fade: f32,
+/// Whether (u, v) is on the edge of a layer, just under its two front sides.
+fn edge(u: f32, v: f32, cy: f32) -> bool {
+    let du = (u - CX).abs();
+    let front = cy + HALF_DEPTH * (1.0 - du / HALF_WIDTH);
+    du <= HALF_WIDTH && v > front && v <= front + THICKNESS
 }
 
-fn detail(size: u32, body: f32) -> Detail {
-    // A line never gets thinner than `min_px` pixels.
-    let at_least = |min_px: f32| LINE.max(min_px / 2.0 / body);
-    match size {
-        0..=24 => Detail {
-            rings: &[2],
-            line: at_least(1.4),
-            fade: 0.0,
-        },
-        25..=48 => Detail {
-            rings: &[1, 3],
-            line: at_least(1.5),
-            fade: 0.0,
-        },
-        49..=96 => Detail {
-            rings: &[0, 2, 3],
-            line: at_least(1.5),
-            fade: 0.08,
-        },
-        _ => Detail {
-            rings: &[0, 1, 2, 3],
-            line: at_least(1.2),
-            fade: 0.16,
-        },
-    }
-}
-
-/// How much the point (u, v) is whitened: lines fade from the summit down.
-fn contour_ink(u: f32, v: f32, d: &Detail) -> f32 {
-    let (cx, cy, _) = CONTOURS[0];
-    let summit = SUMMIT.max(d.line * 1.2);
-    let mut ink: f32 = if (u - cx).hypot(v - cy) <= summit {
-        1.0
-    } else {
-        0.0
-    };
-    for (k, &i) in d.rings.iter().enumerate() {
-        if contour(u, v, i).abs() <= d.line {
-            ink = ink.max(1.0 - k as f32 * d.fade);
+/// How much the point (u, v) takes the ink colour: layers are painted from
+/// the bottom up, each covering the one beneath.
+fn strata_ink(u: f32, v: f32, line: f32) -> f32 {
+    let mut ink: f32 = 0.0;
+    for (k, &cy) in LAYERS[..2].iter().enumerate() {
+        if face(u, v, cy) <= 0.0 {
+            ink = FACES[k];
+        } else if edge(u, v, cy) {
+            ink = EDGES[k];
         }
+    }
+    let d = face(u, v, LAYERS[2]);
+    if d.abs() <= line {
+        ink = FREED_LINE;
+    } else if d < 0.0 {
+        ink = ink.max(FREED_FILL);
     }
     ink
 }
@@ -199,7 +179,9 @@ pub fn app_icon_rgba(size: u32, style: IconStyle) -> Vec<u8> {
     let half = (s - 2.0 * margin) / 2.0;
     let radius = half * 0.45;
     let c = s / 2.0;
-    let detail = detail(size, 2.0 * half);
+    // The outline never gets thinner than 1.2 pixels, so it stays visible in
+    // the menu bar and the Finder.
+    let line = LINE.max(0.6 / (2.0 * half));
 
     let mut out = vec![0u8; (size * size * 4) as usize];
     for y in 0..size {
@@ -217,7 +199,7 @@ pub fn app_icon_rgba(size: u32, style: IconStyle) -> Vec<u8> {
                     let v = (py - margin) / (2.0 * half);
                     // Diagonal gradient, lighter at the top-left.
                     let t = ((u + v) / 2.0).clamp(0.0, 1.0);
-                    let ink = contour_ink(u, v, &detail);
+                    let ink = strata_ink(u, v, line);
                     let col: [f32; 3] = std::array::from_fn(|k| {
                         lerp(lerp(top[k], bottom[k], t), ink_colour[k], ink)
                     });
