@@ -123,15 +123,15 @@ anonymous request to check for updates: see [docs/privacy.md](docs/privacy.md).
 
 ## Download
 
-Latest version: **[0.2.2](https://github.com/florent-haffner/Relief/releases/tag/v0.2.2)**
-([all versions](https://github.com/florent-haffner/Relief/releases)).
+Latest version: **[0.1.0](https://github.com/florent-haffner/Marge/releases/tag/v0.1.0)**
+([all versions](https://github.com/florent-haffner/Marge/releases)).
 
 | System                                  | File                                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |
-| macOS 11+ (Apple Silicon and Intel)     | [Marge-0.2.2-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-macos-universal.dmg) |
-| Windows (x86_64)                        | [Installer](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-windows-x86_64-setup.exe) · [portable .zip](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-windows-x86_64.zip) |
-| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-x86_64-unknown-linux-gnu.tar.gz) |
-| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS 11+ (Apple Silicon and Intel)     | [Marge-0.1.0-macos-universal.dmg](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-macos-universal.dmg) |
+| Windows (x86_64)                        | [Installer](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-windows-x86_64-setup.exe) · [portable .zip](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-windows-x86_64.zip) |
+| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
+| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
 
 Every file comes with its SHA-256 checksum (`.sha256`, on the release page).
 
@@ -152,10 +152,10 @@ Marge › **Open** also works.
 Everything from the terminal (download, install, first launch):
 
 ```bash
-curl -LO https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-macos-universal.dmg
-hdiutil attach -nobrowse Marge-0.2.2-macos-universal.dmg
-ditto "/Volumes/Marge 0.2.2/Marge.app" /Applications/Marge.app
-hdiutil detach "/Volumes/Marge 0.2.2"
+curl -LO https://github.com/florent-haffner/Marge/releases/download/v0.1.0/Marge-0.1.0-macos-universal.dmg
+hdiutil attach -nobrowse Marge-0.1.0-macos-universal.dmg
+ditto "/Volumes/Marge 0.1.0/Marge.app" /Applications/Marge.app
+hdiutil detach "/Volumes/Marge 0.1.0"
 xattr -dr com.apple.quarantine /Applications/Marge.app
 open /Applications/Marge.app
 ```
@@ -166,7 +166,7 @@ Copy this line into a terminal: it installs the latest version for your user (no
 the applications menu. Run it again to update; afterwards Marge also updates itself from « Réglages ».
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/florent-haffner/Relief/master/scripts/install-linux.sh | sh
+curl -fsSL https://raw.githubusercontent.com/florent-haffner/Marge/master/scripts/install-linux.sh | sh
 ```
 
 It picks the newest release already built for your processor (x86_64 or ARM64; just after a new tag, the

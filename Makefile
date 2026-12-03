@@ -183,7 +183,7 @@ dmg: app-macos ## Image disque dist/Marge-<version>-macos-<arch>.dmg
 	@echo "→ $(DMG)"
 	$(CLEAN)
 
-# Fichiers macOS d'une release (TAG=v0.2.2, sinon la version de Cargo.toml), depuis les sources du tag.
+# Fichiers macOS d'une release (TAG=v0.1.0, sinon la version de Cargo.toml), depuis les sources du tag.
 .PHONY: release-macos clean-target
 release-macos: ## macOS : construit le .dmg d'un tag, l'envoie et publie la release avec UPLOAD=1
 	scripts/release_macos.sh $(TAG) $(if $(UPLOAD),--upload)

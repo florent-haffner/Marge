@@ -295,7 +295,7 @@ impl MargeApp {
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
                 if secondary_button(ui, ph::GITHUB_LOGO, tr("Code source")).clicked() {
-                    let _ = open::that("https://github.com/florent-haffner/Relief");
+                    let _ = open::that("https://github.com/florent-haffner/Marge");
                 }
                 if secondary_button(ui, ph::BUG, tr("Signaler un bug…")).clicked() {
                     let _ = open::that(crate::crash::bug_issue());

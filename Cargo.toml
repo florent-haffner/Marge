@@ -1,9 +1,9 @@
 [package]
 name = "marge"
-version = "0.2.2"
+version = "0.1.0"
 edition = "2024"
 description = "Analyseur d'espace disque rapide et multiplateforme, avec suggestions d'optimisation"
-repository = "https://github.com/florent-haffner/Relief"
+repository = "https://github.com/florent-haffner/Marge"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 
