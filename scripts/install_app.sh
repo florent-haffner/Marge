@@ -16,8 +16,8 @@
 #
 # Then every other copy goes, so that only the installed one can be opened:
 # macOS: the build's own bundle, copies left in this repository (dist/, target/)
-#   or in the trash are deleted; the former Relief.app next to the installed
-#   Marge.app goes to the trash first. Every Launch Services record of Marge
+#   or in the trash are deleted, and so is the former Relief.app next to the
+#   installed Marge.app. Every Launch Services record of Marge
 #   (or of Strata and Relief, its former names) pointing elsewhere is forgotten
 #   when the bundle no longer exists, and only reported when it does (a copy
 #   you put there).
@@ -67,18 +67,17 @@ known_bundles() {
 }
 
 # The bundle installed under the former name Relief, next to `dest`: quit,
-# then moved to the trash (where `forget_others` finishes it), so that the
-# Finder and Spotlight only offer Marge.
+# then deleted like the other copies of our own build, so that the Finder and
+# Spotlight only offer Marge.
 retire_relief() {
   old=$(dirname "$1")/Relief.app
   [ -d "$old" ] || return 0
   osascript -e 'if application id "io.github.florent-haffner.relief" is running then tell application id "io.github.florent-haffner.relief" to quit' \
     >/dev/null 2>&1 || true
   pkill -x Relief 2>/dev/null || true
-  trashed=$HOME/.Trash/Relief.app
-  [ -e "$trashed" ] && trashed=$HOME/.Trash/Relief-$(date +%s).app
-  mv "$old" "$trashed"
-  echo "  ancienne Relief mise à la corbeille : $old"
+  rm -rf "$old"
+  "$LSREGISTER" -u "$old" 2>/dev/null || true
+  echo "  ancienne Relief supprimée : $old"
 }
 
 # Keep `dest` only: delete our own leftovers, forget vanished ones.
