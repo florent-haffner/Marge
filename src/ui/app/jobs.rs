@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 
-use super::{Phase, ReliefApp, UpdateJob};
+use super::{MargeApp, Phase, UpdateJob};
 use crate::apps::{self, App, Leftover};
 use crate::autoclean;
 use crate::cleanup::{self, Target};
@@ -29,7 +29,7 @@ pub(super) enum Msg {
     Cleanup(Vec<Target>),
     Cleaned {
         label: String,
-        failed: Vec<relief::Error>,
+        failed: Vec<marge::Error>,
         freed: u64,
     },
     Apps(Vec<App>),
@@ -45,9 +45,9 @@ pub(super) enum Msg {
     /// Browsers open right now.
     Browsers(Vec<Browser>),
     /// Tabs of a browser, read before asking to close them.
-    TabsListed(Browser, Result<Vec<Tab>, relief::Error>),
+    TabsListed(Browser, Result<Vec<Tab>, marge::Error>),
     /// Tabs saved then closed: how many, and the file holding the list.
-    TabsClosed(Browser, Result<(usize, PathBuf), relief::Error>),
+    TabsClosed(Browser, Result<(usize, PathBuf), marge::Error>),
     /// Outcome of a smart cleanup: bytes freed, files left in place.
     SmartCleaned(u64, usize),
     /// Status of the weekly cleanup, with the message to show if it changed.
@@ -59,11 +59,11 @@ pub(super) enum Msg {
     /// Originals folders, measured.
     Quarantines(Vec<crate::transcode::Quarantine>),
     /// Originals deleted for good, with what could not be.
-    Purged(crate::transcode::Quarantine, Vec<relief::Error>),
+    Purged(crate::transcode::Quarantine, Vec<marge::Error>),
     /// Browser history, cookies and sessions found on disk.
     Privacy(Vec<crate::privacy::Item>, Vec<Browser>),
     /// Browser data cleared: bytes freed, what could not be removed.
-    PrivacyCleared(u64, Vec<relief::Error>),
+    PrivacyCleared(u64, Vec<marge::Error>),
 }
 
 /// Sending half of the job channel. Every message wakes the UI up.
@@ -92,7 +92,7 @@ impl Mailbox {
         crate::crash::note(name);
         let mailbox = self.clone();
         let spawned = std::thread::Builder::new()
-            .name(format!("relief-{name}"))
+            .name(format!("marge-{name}"))
             .spawn(move || job(&mailbox));
         if let Err(e) = spawned {
             eprintln!("tâche « {name} » impossible à lancer : {e}");
@@ -100,7 +100,7 @@ impl Mailbox {
     }
 }
 
-impl ReliefApp {
+impl MargeApp {
     // -- starting jobs ---------------------------------------------------------
 
     pub fn start_scan(&mut self, target: PathBuf) {
@@ -226,7 +226,7 @@ impl ReliefApp {
         });
     }
 
-    /// Points an existing weekly schedule at this copy of Relief (after an
+    /// Points an existing weekly schedule at this copy of Marge (after an
     /// update or a move), silently.
     pub fn repair_autoclean(&mut self) {
         self.mailbox.spawn("autoclean-repair", |_| {
@@ -246,7 +246,7 @@ impl ReliefApp {
         self.mailbox.spawn("autoclean-set", move |mb| {
             let result = if on {
                 autoclean::current_exe()
-                    .ok_or(relief::Error::NoHome)
+                    .ok_or(marge::Error::NoHome)
                     .and_then(|exe| autoclean::enable(&exe))
             } else {
                 autoclean::disable()
@@ -358,7 +358,7 @@ impl ReliefApp {
             }
             for t in &caches {
                 if running.iter().any(|b| t.label.starts_with(b.label())) {
-                    failed.push(relief::Error::BrowserOpen {
+                    failed.push(marge::Error::BrowserOpen {
                         browser: running
                             .iter()
                             .find(|b| t.label.starts_with(b.label()))
@@ -402,7 +402,7 @@ impl ReliefApp {
         self.mailbox.spawn("tabs-close", move |mb| {
             let n = list.len();
             let result = tabs::save_dir()
-                .ok_or(relief::Error::NoHome)
+                .ok_or(marge::Error::NoHome)
                 .and_then(|dir| tabs::save_and_close(b, list, &dir, &util::stamp(util::now())))
                 .map(|path| (n, path));
             mb.send(Msg::TabsClosed(b, result));
@@ -490,7 +490,7 @@ impl ReliefApp {
                 Msg::Browsers(list) => self.browsers = list,
                 Msg::UpdateChecked(None) => {
                     self.toast(
-                        trf("Relief {} est à jour", &[&env!("CARGO_PKG_VERSION")]),
+                        trf("Marge {} est à jour", &[&env!("CARGO_PKG_VERSION")]),
                         true,
                     );
                 }
@@ -592,7 +592,7 @@ impl ReliefApp {
                     self.published = Some(release);
                 }
                 Msg::Update(release) => {
-                    self.toast(trf("Relief {} est disponible", &[&release.version]), true);
+                    self.toast(trf("Marge {} est disponible", &[&release.version]), true);
                     self.update = Some(release);
                 }
             }
@@ -628,7 +628,7 @@ impl ReliefApp {
         }
     }
 
-    fn on_cleaned(&mut self, label: &str, failed: &[relief::Error], freed: u64) {
+    fn on_cleaned(&mut self, label: &str, failed: &[marge::Error], freed: u64) {
         match failed.first() {
             None => self.toast(
                 trf("{} vidé · {} libérés", &[&label, &util::size(freed)]),

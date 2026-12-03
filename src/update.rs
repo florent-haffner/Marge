@@ -1,9 +1,9 @@
-//! Looks for a newer release of Relief on GitHub.
+//! Looks for a newer release of Marge on GitHub.
 //!
 //! One anonymous request to the public GitHub API, nothing else: no
 //! identifier, no data about the machine or the disk, only a user agent
-//! naming Relief and its version. Disabled with `--no-update-check` or the
-//! `RELIEF_NO_UPDATE_CHECK` environment variable.
+//! naming Marge and its version. Disabled with `--no-update-check` or the
+//! `MARGE_NO_UPDATE_CHECK` environment variable.
 
 use std::fmt;
 use std::time::Duration;
@@ -50,12 +50,12 @@ impl fmt::Display for Version {
 /// Whether this binary was built by the release workflow. A local build
 /// (`dev`) is the newest code there is: it is never offered an update.
 pub fn is_release_build() -> bool {
-    env!("RELIEF_CHANNEL") == "release"
+    env!("MARGE_CHANNEL") == "release"
 }
 
 /// Commit a local build was made from (empty for releases or without git).
 pub fn commit() -> &'static str {
-    env!("RELIEF_COMMIT")
+    env!("MARGE_COMMIT")
 }
 
 /// "0.2.1", or "0.2.1 · dev 28056ff" for a local build.
@@ -98,10 +98,10 @@ pub fn newer(release: Option<Release>, current: Version) -> Option<Release> {
     release.filter(|r| r.version > current)
 }
 
-/// Whether the user turned the check off (`RELIEF_NO_UPDATE_CHECK` set to
+/// Whether the user turned the check off (`MARGE_NO_UPDATE_CHECK` set to
 /// anything but empty or `0`).
 pub fn disabled_by_env() -> bool {
-    std::env::var_os("RELIEF_NO_UPDATE_CHECK").is_some_and(|v| !v.is_empty() && v != "0")
+    std::env::var_os("MARGE_NO_UPDATE_CHECK").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
 /// Asks GitHub for the latest release; `Some` only when it is newer than this
@@ -109,7 +109,7 @@ pub fn disabled_by_env() -> bool {
 pub fn check() -> Result<Option<Release>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
-        .user_agent(format!("Relief/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Marge/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let response = agent

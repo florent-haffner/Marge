@@ -1,6 +1,6 @@
 //! Weekly automatic cleanup of the caches that rebuild themselves.
 //!
-//! The system scheduler runs `Relief --auto-clean` once a week, in the
+//! The system scheduler runs `Marge --auto-clean` once a week, in the
 //! background: a launchd agent on macOS (a missed run happens at wake-up), a
 //! systemd user timer on Linux, a scheduled task on Windows. Only the
 //! developer caches of [`cleanup`](crate::cleanup) are emptied: never the
@@ -18,10 +18,13 @@ use crate::{Error, Result, safety};
 /// Argument the scheduler passes to run a cleanup without a window.
 pub const ARGUMENT: &str = "--auto-clean";
 /// Stable name of the scheduled job (launchd label, systemd unit stem, task).
-pub const JOB: &str = "io.github.florent-haffner.relief.auto-clean";
-/// Name of the job before the application was renamed from Strata to Relief:
-/// removed (and replaced by [`JOB`]) when found.
-pub const LEGACY_JOB: &str = "io.github.florent-haffner.strata.auto-clean";
+pub const JOB: &str = "io.github.florent-haffner.marge.auto-clean";
+/// Names of the job under the application's former names (Strata, then
+/// Relief): removed (and replaced by [`JOB`]) when found.
+pub const LEGACY_JOBS: [&str; 2] = [
+    "io.github.florent-haffner.strata.auto-clean",
+    "io.github.florent-haffner.relief.auto-clean",
+];
 /// When it runs, in words, for the interface.
 pub fn when() -> &'static str {
     crate::i18n::tr("chaque dimanche à midi (ou au réveil de l'ordinateur s'il dormait)")
@@ -120,7 +123,7 @@ pub fn disable() -> Result<()> {
     scheduler::uninstall()
 }
 
-/// When the weekly run is scheduled for another copy of Relief (moved,
+/// When the weekly run is scheduled for another copy of Marge (moved,
 /// updated, rebuilt elsewhere), points it at `exe` again.
 pub fn repair(exe: &Path) -> Result<()> {
     if scheduler::remove_legacy()? {
@@ -144,7 +147,7 @@ fn last_report() -> Option<Report> {
     Report::decode(&std::fs::read_to_string(report_path()?).ok()?)
 }
 
-/// Where each run records its outcome: Relief's own folder, per platform.
+/// Where each run records its outcome: Marge's own folder, per platform.
 fn report_path() -> Option<PathBuf> {
     Some(crate::places::log_dir()?.join("auto-clean.txt"))
 }
@@ -169,7 +172,7 @@ fn command(program: &str, args: &[&str]) -> Result<()> {
     }
 }
 
-/// Writes one of Relief's own schedule files.
+/// Writes one of Marge's own schedule files.
 #[cfg_attr(windows, allow(dead_code))]
 fn write_own(path: &Path, content: &str) -> Result<()> {
     if !safety::own_schedule_file(path) {
@@ -183,7 +186,7 @@ fn write_own(path: &Path, content: &str) -> Result<()> {
     std::fs::write(path, content).map_err(|e| Error::io(path, e))
 }
 
-/// Deletes one of Relief's own schedule files, and nothing else.
+/// Deletes one of Marge's own schedule files, and nothing else.
 #[cfg_attr(windows, allow(dead_code))]
 fn remove_own(path: &Path) -> Result<()> {
     if !safety::own_schedule_file(path) {
@@ -297,12 +300,16 @@ mod scheduler {
         remove(JOB)
     }
 
-    /// Removes the agent installed under the former name, if any.
+    /// Removes the agents installed under the former names, if any.
     pub(super) fn remove_legacy() -> Result<bool> {
-        if !plist_of(LEGACY_JOB).is_some_and(|p| p.exists()) {
-            return Ok(false);
+        let mut found = false;
+        for job in LEGACY_JOBS {
+            if plist_of(job).is_some_and(|p| p.exists()) {
+                remove(job)?;
+                found = true;
+            }
         }
-        remove(LEGACY_JOB).map(|()| true)
+        Ok(found)
     }
 }
 
@@ -338,12 +345,16 @@ mod scheduler {
         Ok(())
     }
 
-    /// Removes the timer installed under the former name, if any.
+    /// Removes the timers installed under the former names, if any.
     pub(super) fn remove_legacy() -> Result<bool> {
-        if !unit_of(LEGACY_JOB, "timer").is_some_and(|p| p.exists()) {
-            return Ok(false);
+        let mut found = false;
+        for job in LEGACY_JOBS {
+            if unit_of(job, "timer").is_some_and(|p| p.exists()) {
+                remove(job)?;
+                found = true;
+            }
         }
-        remove(LEGACY_JOB).map(|()| true)
+        Ok(found)
     }
 
     pub(super) fn service(exe: &Path) -> String {
@@ -352,12 +363,12 @@ mod scheduler {
             .replace('\\', "\\\\")
             .replace('"', "\\\"");
         format!(
-            "[Unit]\nDescription=Relief : nettoyage automatique des caches\n\n\
+            "[Unit]\nDescription=Marge : nettoyage automatique des caches\n\n\
              [Service]\nType=oneshot\nExecStart=\"{exe}\" {ARGUMENT}\nNice=10\nIOSchedulingClass=idle\n"
         )
     }
 
-    const TIMER: &str = "[Unit]\nDescription=Relief : nettoyage hebdomadaire des caches\n\n\
+    const TIMER: &str = "[Unit]\nDescription=Marge : nettoyage hebdomadaire des caches\n\n\
          [Timer]\nOnCalendar=Sun 12:00\nPersistent=true\nRandomizedDelaySec=15min\n\n\
          [Install]\nWantedBy=timers.target\n";
 
@@ -391,16 +402,23 @@ mod scheduler {
 mod scheduler {
     use super::*;
 
-    const TASK: &str = "Relief\\Nettoyage automatique";
-    /// The task before the application was renamed from Strata to Relief.
-    const LEGACY_TASK: &str = "Strata\\Nettoyage automatique";
+    const TASK: &str = "Marge\\Nettoyage automatique";
+    /// The task under the application's former names (Strata, then Relief).
+    const LEGACY_TASKS: [&str; 2] = [
+        "Strata\\Nettoyage automatique",
+        "Relief\\Nettoyage automatique",
+    ];
 
-    /// Removes the task created under the former name, if any.
+    /// Removes the tasks created under the former names, if any.
     pub(super) fn remove_legacy() -> Result<bool> {
-        if schtasks(&["/Query", "/TN", LEGACY_TASK]).is_err() {
-            return Ok(false);
+        let mut found = false;
+        for task in LEGACY_TASKS {
+            if schtasks(&["/Query", "/TN", task]).is_ok() {
+                remove(task)?;
+                found = true;
+            }
         }
-        remove(LEGACY_TASK).map(|()| true)
+        Ok(found)
     }
 
     fn remove(task: &str) -> Result<()> {
@@ -494,10 +512,10 @@ mod tests {
     #[test]
     fn launchd_agent_runs_this_executable_weekly() {
         let p = scheduler::plist(Path::new(
-            "/Applications/Relief & co.app/Contents/MacOS/Relief",
+            "/Applications/Marge & co.app/Contents/MacOS/Marge",
         ));
         assert!(
-            p.contains("<string>/Applications/Relief &amp; co.app/Contents/MacOS/Relief</string>")
+            p.contains("<string>/Applications/Marge &amp; co.app/Contents/MacOS/Marge</string>")
         );
         assert!(p.contains(&format!("<string>{ARGUMENT}</string>")));
         assert!(p.contains(&format!("<string>{JOB}</string>")));
@@ -514,9 +532,9 @@ mod tests {
     #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn systemd_service_quotes_the_executable() {
-        let s = scheduler::service(Path::new("/opt/my apps/Relief.AppImage"));
+        let s = scheduler::service(Path::new("/opt/my apps/Marge.AppImage"));
         assert!(s.contains(&format!(
-            "ExecStart=\"/opt/my apps/Relief.AppImage\" {ARGUMENT}"
+            "ExecStart=\"/opt/my apps/Marge.AppImage\" {ARGUMENT}"
         )));
     }
 }

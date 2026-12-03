@@ -6,7 +6,7 @@ use egui::{Align, Layout, Ui};
 use crate::autoclean::{self, Status};
 use crate::cleanup::{Group, Target};
 use crate::fs;
-use crate::ui::app::ReliefApp;
+use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, palette};
@@ -35,7 +35,7 @@ pub(crate) fn in_group(targets: &[Target], group: Group) -> Vec<&Target> {
     targets.iter().filter(|t| t.group == group).collect()
 }
 
-impl ReliefApp {
+impl MargeApp {
     /// The weekly cleanup card, with its actions applied (Settings).
     pub(crate) fn autoclean_section(&mut self, ui: &mut Ui) {
         let Some(targets) = self.cleanup.clone() else {
@@ -122,9 +122,9 @@ fn autoclean_card(
         });
         ui.add_space(8.0);
         let intro = if status.enabled {
-            tr("Relief vide en arrière-plan ces caches, qui se reconstruisent seuls :")
+            tr("Marge vide en arrière-plan ces caches, qui se reconstruisent seuls :")
         } else {
-            tr("Si vous l'activez, Relief videra en arrière-plan ces caches, qui se reconstruisent seuls :")
+            tr("Si vous l'activez, Marge videra en arrière-plan ces caches, qui se reconstruisent seuls :")
         };
         ui.label(text(intro, 13.0, Weight::Regular));
         ui.add_space(2.0);
@@ -236,7 +236,7 @@ fn target_buttons(ui: &mut Ui, t: &Target, busy: bool) -> bool {
     ui.horizontal(|ui| {
         if t.blocked && cfg!(target_os = "macos") {
             let allow = secondary_button(ui, ph::LOCK, tr("Autoriser l'accès…")).on_hover_text(
-                tr("Réglages Système › Confidentialité › Accès complet au disque : ajoutez Relief, puis actualisez."),
+                tr("Réglages Système › Confidentialité › Accès complet au disque : ajoutez Marge, puis actualisez."),
             );
             if allow.clicked() {
                 fs::open(std::path::Path::new(FULL_DISK_ACCESS));

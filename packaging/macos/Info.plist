@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key>
-  <string>Relief</string>
+  <string>Marge</string>
   <key>CFBundleDisplayName</key>
-  <string>Relief</string>
+  <string>Marge</string>
   <key>CFBundleIdentifier</key>
-  <string>io.github.florent-haffner.relief</string>
+  <string>io.github.florent-haffner.marge</string>
   <key>CFBundleExecutable</key>
-  <string>Relief</string>
+  <string>Marge</string>
   <key>CFBundleIconFile</key>
-  <string>Relief</string>
+  <string>Marge</string>
   <key>CFBundleIconName</key>
   <string>AppIcon</string>
   <key>CFBundlePackageType</key>

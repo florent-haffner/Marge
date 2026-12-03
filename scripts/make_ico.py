@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Pack the PNGs written by `Relief --export-iconset DIR` into a Windows .ico.
+"""Pack the PNGs written by `Marge --export-iconset DIR` into a Windows .ico.
 
-    python3 scripts/make_ico.py DIR packaging/windows/Relief.ico
+    python3 scripts/make_ico.py DIR packaging/windows/Marge.ico
 
 Each image is stored as PNG, which Windows reads since Vista. Used by `make icons`.
 """

@@ -1,10 +1,10 @@
 //! User preferences, kept between launches in a small JSON file:
-//! `~/Library/Application Support/Relief/settings.json` on macOS,
-//! `%APPDATA%\Relief\settings.json` on Windows and
-//! `$XDG_CONFIG_HOME/relief/settings.json` (by default `~/.config/relief`) on Linux.
+//! `~/Library/Application Support/Marge/settings.json` on macOS,
+//! `%APPDATA%\Marge\settings.json` on Windows and
+//! `$XDG_CONFIG_HOME/marge/settings.json` (by default `~/.config/marge`) on Linux.
 //!
 //! A missing or unreadable file gives the defaults; an unknown key is ignored,
-//! so older and newer versions of Relief can share the file.
+//! so older and newer versions of Marge can share the file.
 
 use std::path::{Path, PathBuf};
 
@@ -120,7 +120,24 @@ impl Prefs {
 
     /// The user's preferences, or the defaults.
     pub fn load() -> Prefs {
-        file().map_or_else(Prefs::default, |f| Prefs::load_from(&f))
+        let Some(f) = file() else {
+            return Prefs::default();
+        };
+        Prefs::load_or_adopt(&f, legacy_file().as_deref())
+    }
+
+    /// Reads `file`; when it does not exist yet, takes over the preferences
+    /// saved under the former name (`legacy`) and writes them to `file`. The
+    /// old file is left as it is.
+    fn load_or_adopt(file: &Path, legacy: Option<&Path>) -> Prefs {
+        if !file.exists()
+            && let Some(old) = legacy.filter(|l| l.is_file())
+        {
+            let prefs = Prefs::load_from(old);
+            let _ = prefs.save_to(file);
+            return prefs;
+        }
+        Prefs::load_from(file)
     }
 
     /// Saves silently: a preference that cannot be written only lasts until
@@ -134,17 +151,27 @@ impl Prefs {
 
 /// Where the preferences live.
 pub fn file() -> Option<PathBuf> {
+    file_for("Marge", "marge")
+}
+
+/// Where Marge kept them under its former name, Relief.
+fn legacy_file() -> Option<PathBuf> {
+    file_for("Relief", "relief")
+}
+
+/// `settings.json` in the folder named `name` (`linux_name` on Linux).
+fn file_for(name: &str, linux_name: &str) -> Option<PathBuf> {
     let h = crate::places::home()?;
     let dir = if cfg!(target_os = "macos") {
-        h.join("Library/Application Support/Relief")
+        h.join("Library/Application Support").join(name)
     } else if cfg!(windows) {
         std::env::var_os("APPDATA")
             .map_or_else(|| h.join("AppData/Roaming"), PathBuf::from)
-            .join("Relief")
+            .join(name)
     } else {
         std::env::var_os("XDG_CONFIG_HOME")
             .map_or_else(|| h.join(".config"), PathBuf::from)
-            .join("relief")
+            .join(linux_name)
     };
     Some(dir.join("settings.json"))
 }
@@ -152,6 +179,26 @@ pub fn file() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_saved_under_the_former_name_are_taken_over() {
+        let dir = crate::util::test_dir();
+        let old = dir.path().join("Relief/settings.json");
+        let new = dir.path().join("Marge/settings.json");
+        let prefs = Prefs {
+            check_updates: !Prefs::default().check_updates,
+            ..Prefs::default()
+        };
+        prefs.save_to(&old).unwrap();
+
+        assert_eq!(Prefs::load_or_adopt(&new, Some(&old)), prefs);
+        assert_eq!(Prefs::load_from(&new), prefs, "written under the new name");
+        assert!(old.exists(), "the old file is left alone");
+
+        // Once the new file exists, it wins.
+        Prefs::default().save_to(&new).unwrap();
+        assert_eq!(Prefs::load_or_adopt(&new, Some(&old)), Prefs::default());
+    }
 
     #[test]
     fn round_trip_and_defaults() {

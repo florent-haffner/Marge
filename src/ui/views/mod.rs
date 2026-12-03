@@ -1,4 +1,4 @@
-//! The main views, one module each, as `impl ReliefApp` blocks.
+//! The main views, one module each, as `impl MargeApp` blocks.
 //!
 //! Sub-parts of a view are plain functions that return what the user asked
 //! for (a [`Nav`] request, a selection…) instead of mutating captured state:
@@ -21,7 +21,7 @@ pub use smart::SmartPlan;
 
 use crate::i18n::trf;
 use crate::model::NodeId;
-use crate::ui::app::{ReliefApp, View};
+use crate::ui::app::{MargeApp, View};
 
 /// A request to go to another view, raised by a click.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,7 +34,7 @@ pub enum Nav {
     Suggestions,
 }
 
-impl ReliefApp {
+impl MargeApp {
     /// Apply a navigation request.
     pub fn navigate(&mut self, nav: Nav) {
         match nav {

@@ -1,4 +1,4 @@
-//! Safety rules: Relief never deletes or moves system files.
+//! Safety rules: Marge never deletes or moves system files.
 //!
 //! Every destructive action (trash from the explorer, the file table or a
 //! suggestion, cache cleanup) goes through [`protected`]. Only user data and
@@ -311,7 +311,7 @@ pub fn temp_item_kept(path: &Path) -> bool {
         || ["lock", ".pid"].iter().any(|s| name.ends_with(s))
 }
 
-/// Is this one of the scheduler files Relief itself writes for its weekly
+/// Is this one of the scheduler files Marge itself writes for its weekly
 /// cleanup (launchd agent, systemd units)? Only those may be replaced or
 /// removed when the user turns the automatic cleanup on or off.
 pub fn own_schedule_file(path: &Path) -> bool {
@@ -322,8 +322,8 @@ fn own_schedule_file_in(path: &Path, home: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
-    let ours = [crate::autoclean::JOB, crate::autoclean::LEGACY_JOB]
-        .into_iter()
+    let ours = std::iter::once(crate::autoclean::JOB)
+        .chain(crate::autoclean::LEGACY_JOBS)
         .flat_map(|job| ["plist", "service", "timer"].map(|ext| format!("{job}.{ext}")));
     let dir_ok = path.parent().is_some_and(|d| {
         d == home.join("Library/LaunchAgents") || d.ends_with("systemd/user") && d.starts_with(home)
@@ -355,26 +355,28 @@ const APP_DATA_BASES: &[&str] = &[
     "AppData/Local",
 ];
 
-/// Is this one of Relief's own state files (in its log folder)?
+/// Is this one of Marge's own state files (in its log folder)?
 pub fn own_state_file(path: &Path) -> bool {
     crate::places::log_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
 }
 
-/// Is this a video Relief is encoding in its temporary folder?
+/// Is this a video Marge is encoding in its temporary folder?
 pub fn own_video_temp(path: &Path) -> bool {
     path.parent() == Some(crate::transcode::temp_dir().as_path())
 }
 
 /// Is this the hidden copy of an optimised video, before it takes the
-/// original's name?
+/// original's name? `.relief-part` copies were left by Marge's former name.
 pub fn own_video_part(path: &Path) -> bool {
     path.file_name()
         .map(|n| n.to_string_lossy())
-        .is_some_and(|n| n.starts_with('.') && n.ends_with(".relief-part"))
+        .is_some_and(|n| {
+            n.starts_with('.') && (n.ends_with(".marge-part") || n.ends_with(".relief-part"))
+        })
 }
 
 /// May the originals kept in this folder be deleted? Only a folder named as
-/// Relief names them, outside protected places.
+/// Marge names them, outside protected places.
 pub fn quarantine_purge_allowed(path: &Path) -> bool {
     path.file_name() == Some(std::ffi::OsStr::new(crate::transcode::QUARANTINE))
         && protected(path).is_none()
@@ -460,14 +462,14 @@ fn firefox_history_allowed_in(path: &Path, home: &Path) -> bool {
             .any(|root| path.parent().and_then(Path::parent) == Some(root.as_path()))
 }
 
-/// Is this one of the copies Relief makes before clearing Firefox's history?
+/// Is this one of the copies Marge makes before clearing Firefox's history?
 pub fn own_firefox_backup(path: &Path) -> bool {
     let path = normalize(path);
     path.symlink_metadata().is_ok_and(|m| m.is_dir())
         && crate::firefox::backup_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
 }
 
-/// May an update replace this? Only Relief itself: a `Relief.app` bundle,
+/// May an update replace this? Only Marge itself: a `Marge.app` bundle,
 /// an AppImage, or the running executable, by its own name.
 pub fn update_target_allowed(path: &Path, kind: crate::selfupdate::Kind) -> bool {
     use crate::selfupdate::Kind;
@@ -478,11 +480,11 @@ pub fn update_target_allowed(path: &Path, kind: crate::selfupdate::Kind) -> bool
         .unwrap_or_default();
     let running = std::env::current_exe().ok().map(|e| normalize(&e));
     match kind {
-        Kind::MacBundle => name == "Relief.app",
+        Kind::MacBundle => name == "Marge.app",
         Kind::AppImage => name.to_lowercase().ends_with(".appimage") && path.is_file(),
-        Kind::LinuxBinary => name == "Relief" && running.as_deref() == Some(path.as_path()),
+        Kind::LinuxBinary => name == "Marge" && running.as_deref() == Some(path.as_path()),
         Kind::WindowsExe => {
-            name.eq_ignore_ascii_case("Relief.exe") && running.as_deref() == Some(path.as_path())
+            name.eq_ignore_ascii_case("Marge.exe") && running.as_deref() == Some(path.as_path())
         }
     }
 }
@@ -538,15 +540,15 @@ mod tests {
     }
 
     #[test]
-    fn updates_only_replace_relief_itself() {
+    fn updates_only_replace_marge_itself() {
         use crate::selfupdate::Kind;
         let ok = |p: &str, k| update_target_allowed(Path::new(p), k);
-        assert!(ok("/Applications/Relief.app", Kind::MacBundle));
+        assert!(ok("/Applications/Marge.app", Kind::MacBundle));
         assert!(!ok("/Applications/Safari.app", Kind::MacBundle));
         assert!(!ok("/Applications", Kind::MacBundle));
         // Not the running executable.
-        assert!(!ok("/usr/bin/Relief", Kind::LinuxBinary));
-        assert!(!ok("C:\\Windows\\Relief.exe", Kind::WindowsExe));
+        assert!(!ok("/usr/bin/Marge", Kind::LinuxBinary));
+        assert!(!ok("C:\\Windows\\Marge.exe", Kind::WindowsExe));
         assert!(!ok(
             "/home/alice/Applications/ailleurs.AppImage",
             Kind::AppImage
@@ -587,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn only_relief_schedule_files_are_its_own() {
+    fn only_marge_schedule_files_are_its_own() {
         let h = Path::new("/Users/alice");
         let job = crate::autoclean::JOB;
         let own = |s: String| own_schedule_file_in(Path::new(&s), h);
@@ -600,10 +602,11 @@ mod tests {
         assert!(!own(
             "/Users/alice/Library/LaunchAgents/com.other.plist".into()
         ));
-        assert!(own(format!(
-            "/Users/alice/Library/LaunchAgents/{}.plist",
-            crate::autoclean::LEGACY_JOB
-        )));
+        for legacy in crate::autoclean::LEGACY_JOBS {
+            assert!(own(format!(
+                "/Users/alice/Library/LaunchAgents/{legacy}.plist"
+            )));
+        }
         assert!(!own(format!("/Library/LaunchAgents/{job}.plist")));
         assert!(!own(format!("/Users/alice/Documents/{job}.plist")));
     }
@@ -721,7 +724,7 @@ mod tests {
     }
 
     #[test]
-    fn only_relief_video_files_are_its_own() {
+    fn only_marge_video_files_are_its_own() {
         let q = crate::transcode::QUARANTINE;
         assert!(quarantine_purge_allowed(
             &Path::new("/Volumes/NAS/Séries").join(q)
@@ -730,6 +733,7 @@ mod tests {
         assert!(!quarantine_purge_allowed(
             &Path::new("/").join(q).join("..")
         ));
+        assert!(own_video_part(Path::new("/v/.ep.mp4.marge-part")));
         assert!(own_video_part(Path::new("/v/.ep.mp4.relief-part")));
         assert!(!own_video_part(Path::new("/v/ep.mp4")));
         assert!(own_video_temp(

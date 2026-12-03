@@ -4,7 +4,7 @@
 //! and site icons in `favicons.sqlite`: they are edited, never deleted.
 //! [`clear`] works only if every step succeeds, in this order:
 //!
-//! 1. both databases are copied to Relief's folder, and the copies checked;
+//! 1. both databases are copied to Marge's folder, and the copies checked;
 //! 2. visits go, then pages that are not bookmarked, in one exclusive
 //!    transaction (refused while Firefox holds the file);
 //! 3. the bookmarks are compared with what they were before: any difference,
@@ -28,7 +28,7 @@ const FAVICONS: &str = "favicons.sqlite";
 /// How long the copies made before clearing are kept.
 pub const KEEP_DAYS: u64 = 7;
 
-/// Where the copies go: a folder of Relief's own.
+/// Where the copies go: a folder of Marge's own.
 pub fn backup_dir() -> Option<PathBuf> {
     Some(crate::places::log_dir()?.join("firefox-backups"))
 }
@@ -444,14 +444,14 @@ mod tests {
         assert_eq!(ids(&places, "moz_places"), [1, 2, 3]);
     }
 
-    /// `RELIEF_FIREFOX_PROFILE=<throwaway profile> cargo test real_schema -- --ignored`
+    /// `MARGE_FIREFOX_PROFILE=<throwaway profile> cargo test real_schema -- --ignored`
     #[test]
     #[ignore = "needs a throwaway profile made by Firefox"]
     fn real_schema() {
-        let dir = PathBuf::from(std::env::var_os("RELIEF_FIREFOX_PROFILE").unwrap());
+        let dir = PathBuf::from(std::env::var_os("MARGE_FIREFOX_PROFILE").unwrap());
         let places = dir.join(PLACES);
         let before = bookmarks(&Connection::open(&places).unwrap()).unwrap();
-        clear_into(&places, &dir.join("relief-backups")).unwrap();
+        clear_into(&places, &dir.join("marge-backups")).unwrap();
         let after = bookmarks(&Connection::open(&places).unwrap()).unwrap();
         assert_eq!(after, before);
         assert_eq!(count(&places, "SELECT count(*) FROM moz_historyvisits"), 0);

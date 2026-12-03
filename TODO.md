@@ -19,13 +19,18 @@ Interface labels are quoted in French, the source language of the translations, 
 ## Distribution
 
 - [x] Rename Strata to **Relief** (26 November 2026): "Strata" was already taken (`strata` crate, lgse/strata file
-      manager, STRATA trademarks for software). Descriptor: « Relief — Analyse et nettoyage du disque » / "Disk
-      Space & Cleanup". Code, binary, identifier `io.github.…relief`, update URL and docs renamed; the old
-      `…strata.auto-clean` scheduled task is removed and replaced at launch. Folders created under the old name
-      (`~/Documents/Strata`, logs, « Originaux remplacés (Strata) ») are not carried over.
-- [ ] Trademarks and domains for Relief: check INPI and EUIPO (US trademark RELIEF 90252354 abandoned);
-      `relief.app` and `getrelief.app` taken, **`relief.dev` and `reliefdisk.app` free** (checked on
-      26 November 2026). No "Relief" disk analysis app; the App Store is occupied by debt and well-being apps.
+      manager, STRATA trademarks for software). Code, binary, identifier `io.github.…relief`, update URL and docs
+      renamed; the old `…strata.auto-clean` scheduled task is removed and replaced at launch. Folders created under
+      the old name (`~/Documents/Strata`, logs, « Originaux remplacés (Strata) ») are not carried over.
+- [x] Rename Relief to **Marge** (3 December 2026), with a new icon (isometric strata): "Relief" did not say what
+      the app is for; « Marge » is the free-space reserve a disk needs. Descriptor: « Marge — Analyse et nettoyage
+      du disque » / "Disk Space & Cleanup". Code, binary, identifier `io.github.…marge`, packages and docs
+      renamed; the `…relief.auto-clean` scheduled task is removed and replaced at launch, and `settings.json` is
+      moved from the Relief folder. Relief 0.2.x cannot update itself to Marge (it looks for `Relief-*` assets):
+      install Marge once by hand. The GitHub repository is renamed the same evening.
+- [ ] Trademarks and domains for Marge: check INPI and EUIPO. The only `marge` crate is a 2019 GitLab CLI
+      (checked on 3 December 2026). For Relief: US trademark RELIEF 90252354 abandoned, `relief.app` and
+      `getrelief.app` taken, `relief.dev` and `reliefdisk.app` free (26 November 2026).
 - [x] macOS release: universal `.dmg` (Apple Silicon + Intel), built on the Mac from the tag's sources and uploaded
       with `make release-macos UPLOAD=1` (`scripts/release_macos.sh`); macOS runner minutes are no longer used.
 - [x] Linux release (AppImage and `.tar.gz`, x86_64 and ARM64) and Windows release (installer and `.zip`) in the same
@@ -41,7 +46,7 @@ Interface labels are quoted in French, the source language of the translations, 
       embedded in the executable (« À propos › Licences des composants », about › component licences); the CI checks
       that they follow Cargo.lock. One more licence than expected: CDLA-Permissive-2.0 (root certificates of
       webpki-roots), permissive.
-- [x] Windows installer (Inno Setup, `packaging/windows/relief.iss`): no administrator rights, Start menu,
+- [x] Windows installer (Inno Setup, `packaging/windows/marge.iss`): no administrator rights, Start menu,
       uninstallation, a new version replaces the old one; built by the release.
 - [ ] Test the Windows installer on a real machine (installation, update on top, built-in update that shows in
       "Installed apps", uninstallation).
@@ -51,7 +56,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [x] Update check at launch (GitHub API, announced in the sidebar and in « À propos »).
 - [x] Updates: persistent setting to turn it off (Settings, `settings.json`).
 - [x] Updates: one-click download + installation (`src/selfupdate.rs`): the platform's file, SHA-256 checksum
-      verified, replacement in place (`Relief.app`, AppImage or binary, `Relief.exe`), then restart. Tested on
+      verified, replacement in place (`Marge.app`, AppImage or binary, `Marge.exe`), then restart. Tested on
       macOS (local disk image); Linux and Windows to be tested on real machines.
 - [ ] Incomplete v0.2.0 release: the CI failed on macOS and Windows (tests), only the Linux files were published.
       To be republished (v0.2.1) so that macOS and Windows get their file and can update.
@@ -68,16 +73,16 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Ask for the necessary permissions at first launch, with a welcome screen that explains why: full disk access
       on macOS (trash, Safari caches, `~/Library`), access to network and removable volumes; without blocking if
       the user refuses (partial scan flagged).
-- [ ] `make reset-first-run`: simulate a first use by erasing everything Relief has put on the system — TCC
+- [ ] `make reset-first-run`: simulate a first use by erasing everything Marge has put on the system — TCC
       permissions on macOS (`tccutil reset All <bundle id>`), the application's preferences and caches, first-launch
       marker — with a confirmation before erasing.
 
 ## Command line and AI agents
 
-- [ ] Headless mode with JSON output: `relief scan FOLDER --json` (size, volume space, heaviest folders and
-      extensions), `relief suggest FOLDER --json`, `relief caches --json`. A stable, versioned format, usable by
-      scripts and AI agents; the foundation of `relief clean` (see Cleanup).
-- [ ] MCP server (`relief mcp`, `rmcp` crate, stdio transport) on top of the JSON mode, so that coding agents measure
+- [ ] Headless mode with JSON output: `marge scan FOLDER --json` (size, volume space, heaviest folders and
+      extensions), `marge suggest FOLDER --json`, `marge caches --json`. A stable, versioned format, usable by
+      scripts and AI agents; the foundation of `marge clean` (see Cleanup).
+- [ ] MCP server (`marge mcp`, `rmcp` crate, stdio transport) on top of the JSON mode, so that coding agents measure
       the disk instead of running `du` and proposing `rm -rf`:
   - read tools: `scan` (returns a session identifier, the scan staying in memory), `summary`, `top_dirs`,
     `suggestions`, `cleanable_caches`, `disk_space`, `list_apps`;
@@ -87,7 +92,7 @@ Interface labels are quoted in French, the source language of the translations, 
 
 ## Cleanup
 
-- [x] Weekly automatic cleanup of development caches (`Relief --auto-clean`, launchd agent, user systemd timer,
+- [x] Weekly automatic cleanup of development caches (`Marge --auto-clean`, launchd agent, user systemd timer,
       Windows scheduled task), enabled with a button in Cleanup, recalled in Suggestions.
 - [ ] Test the real activation on the three systems (launchctl, systemctl --user, schtasks): only the file format is
       checked by the tests.
@@ -114,7 +119,7 @@ Interface labels are quoted in French, the source language of the translations, 
 
 - [x] macOS: « Ranger les onglets » (put away the tabs) in Cleanup (`src/tabs/`) for Safari, Chrome, Edge, Brave,
       Arc, Vivaldi, Opera and Chromium, through AppleScript: list read, saved as a dated HTML bookmarks file in
-      `~/Documents/Relief`, confirmation, then windows closed. Nothing is closed if saving fails.
+      `~/Documents/Marge`, confirmation, then windows closed. Nothing is closed if saving fails.
 - [x] Firefox (all platforms): list read from `sessionstore-backups/recovery.jsonlz4` (LZ4 decoded without a
       dependency), then Firefox quits (AppleScript `quit` on Mac).
 - [x] Windows: Chromium sessions (`User Data\<profile>\Sessions\Session_*`, SNSS format replayed, open profiles read
@@ -159,7 +164,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [x] **Batch optimisation** (series, a Plex library on a NAS): « Optimiser automatiquement… » (optimise
       automatically) in the videos card (`src/transcode.rs`, `src/ui/app/videos.rs`). Encoding on the computer in a
       local temporary folder, verification (duration, tracks, ≥ 10 % gain), hidden copy then replacement under the
-      same name as `.mp4`, originals moved to « Originaux remplacés (Relief) » (replaced originals) with a
+      same name as `.mp4`, originals moved to « Originaux remplacés (Marge) » (replaced originals) with a
       `.plexignore`, emptying offered after 30 days with confirmation. Software by default, hardware as an option
       (VideoToolbox tested; NVENC and Quick Sync not tested). Progress in Suggestions and the sidebar, stop after
       the current video or right away, resumed at the next launch, computer kept awake (macOS). Video suggestion
@@ -173,17 +178,17 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Estimate the total duration before starting (speed measured over the first seconds).
 - [ ] Keep the computer awake on Windows and Linux too (`SetThreadExecutionState`, `systemd-inhibit`).
 - [ ] Pause without losing the current encode (today « Arrêter maintenant », stop now, restarts it).
-- [ ] **Ship ffmpeg and ffprobe with Relief**, so nothing else has to be installed: two executables next to Relief
-      (no linked libraries: Relief stays MIT / Apache-2.0, and an ffmpeg crash does not take it down), the system's
+- [ ] **Ship ffmpeg and ffprobe with Marge**, so nothing else has to be installed: two executables next to Marge
+      (no linked libraries: Marge stays MIT / Apache-2.0, and an ffmpeg crash does not take it down), the system's
       ones as a fallback. Next to the code (`video::tool`, which would look there first):
   - Version: GPL with `libx265` (software encoding kept; licence and exact source code to provide) or LGPL without
     it (hardware encoders only, and AMD's `hevc_amf` is not handled). HEVC patents to look into.
-  - Size to measure: Relief is 15 MB, a full ffmpeg much more, twice in the universal `.dmg`; a build reduced to the
+  - Size to measure: Marge is 15 MB, a full ffmpeg much more, twice in the universal `.dmg`; a build reduced to the
     useful formats to study.
   - CI: version and SHA-256 pinned for the five targets, macOS signing and notarization, licence notices attached,
     tracking of ffmpeg vulnerabilities.
   - Another lead: an « Installer ffmpeg » button in Settings (verified download, light package).
-- [x] `docs/privacy.md` now says that Relief runs `ffmpeg` itself for batch optimisation (`src/transcode.rs`).
+- [x] `docs/privacy.md` now says that Marge runs `ffmpeg` itself for batch optimisation (`src/transcode.rs`).
 
 ## Files
 
@@ -213,11 +218,11 @@ Interface labels are quoted in French, the source language of the translations, 
 
 - [x] Local crash report (`src/crash.rs`): a `panic` hook writes version, system, message, place in the code, thread,
       last task and call stack into `<logs folder>/crashes`, without sending anything.
-- [x] At the next launch: « Relief s'est fermé de façon inattendue » (Relief quit unexpectedly), report shown with the
+- [x] At the next launch: « Marge s'est fermée de façon inattendue » (Marge quit unexpectedly), report shown with the
       home folder and user name masked, then « Signaler sur GitHub… » (prefilled issue, truncated if too long),
       « Copier le rapport » or « Ignorer »; offered only once.
 - [x] « Signaler un bug… » (report a bug) in « À propos »: an issue with a template (what happens, what should happen,
-      steps) and the system version. `Relief --crash-test` to check it all.
+      steps) and the system version. `Marge --crash-test` to check it all.
 - [ ] Readable call stack in published versions: today symbols are stripped (`strip`), only the place in the code is
       useful. Publish the symbols separately (`.dSYM`, `.pdb`) or keep light tables.
 - [ ] Also mask the file names an error message might contain (today only the home folder and the user name are).
@@ -247,7 +252,7 @@ DaisyDisk). The current interface is functional but not yet at that level.
 - [x] Icon in the interface's colours: cream lines on bordeaux (light), rosé on warm black (dark); the Dock follows
       the system appearance (`Assets.car`), the window follows the theme.
 - [x] `make run` / `make install`: the new version quits the old one and takes its place
-      (`/Applications/Relief.app`, `~/.local` on Linux), a single icon in the Dock or launcher. The other copies are
+      (`/Applications/Marge.app`, `~/.local` on Linux), a single icon in the Dock or launcher. The other copies are
       deleted (`dist/`, `target/`, trash) or forgotten by the system (old disk images, old Strata name).
 - [x] Stable signature in development (`make dev-certificate`, self-signed certificate) to keep full disk access from
       one version to the next: the ad hoc signature changes with each build, it had to be granted again after each

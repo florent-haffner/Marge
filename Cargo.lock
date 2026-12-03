@@ -2073,6 +2073,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "marge"
+version = "0.2.2"
+dependencies = [
+ "chrono",
+ "crossbeam-channel",
+ "eframe",
+ "egui",
+ "egui-pop-phosphor",
+ "egui_extras",
+ "egui_kittest",
+ "fs4",
+ "open",
+ "plist",
+ "png",
+ "rayon",
+ "rfd",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "sys-locale",
+ "tempfile",
+ "thiserror 2.0.21",
+ "trash",
+ "ureq",
+ "winreg",
+ "winresource",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3127,35 +3156,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd"
 dependencies = [
  "bitflags 2.13.2",
-]
-
-[[package]]
-name = "relief"
-version = "0.2.2"
-dependencies = [
- "chrono",
- "crossbeam-channel",
- "eframe",
- "egui",
- "egui-pop-phosphor",
- "egui_extras",
- "egui_kittest",
- "fs4",
- "open",
- "plist",
- "png",
- "rayon",
- "rfd",
- "rusqlite",
- "serde_json",
- "sha2",
- "sys-locale",
- "tempfile",
- "thiserror 2.0.21",
- "trash",
- "ureq",
- "winreg",
- "winresource",
 ]
 
 [[package]]

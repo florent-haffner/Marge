@@ -1,10 +1,10 @@
-# Relief documentation
+# Marge documentation
 
-The [README](../README.md) introduces Relief, how to install it and how to use it. These pages go further:
+The [README](../README.md) introduces Marge, how to install it and how to use it. These pages go further:
 
 | Page                                       | For             | Contents                                                              |
 |--------------------------------------------|-----------------|-----------------------------------------------------------------------|
-| [Safeguards](safeguards.md)                | users           | what Relief will never touch, and how that is guaranteed              |
+| [Safeguards](safeguards.md)                | users           | what Marge will never touch, and how that is guaranteed              |
 | [Measurements and suggestions](measurements.md) | users      | how sizes are counted, where suggestions come from                    |
 | [Privacy](privacy.md)                      | users           | what leaves the machine (almost nothing)                              |
 | [Architecture](architecture.md)            | contributors    | library and interface, modules, data flow, code rules                 |
@@ -19,10 +19,10 @@ machine's own disk and caches. To regenerate them after `make release`:
 python3 scripts/make_demo.py target/demo
 for t in light dark; do
   for v in overview explorer files suggestions; do
-    target/release/Relief "$PWD/target/demo" --view $v --theme $t --lang fr --no-update-check \
+    target/release/Marge "$PWD/target/demo" --view $v --theme $t --lang fr --no-update-check \
       --screenshot docs/screenshots/$v-$t.png
   done
-  target/release/Relief "$PWD/target/demo" --view overview --ask-clean --theme $t --lang fr --no-update-check \
+  target/release/Marge "$PWD/target/demo" --view overview --ask-clean --theme $t --lang fr --no-update-check \
     --screenshot docs/screenshots/cleanup-$t.png
 done
 ```

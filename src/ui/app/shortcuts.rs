@@ -2,9 +2,9 @@
 
 use egui::{Key, KeyboardShortcut, Modifiers};
 
-use super::{Phase, ReliefApp, Section, View};
+use super::{MargeApp, Phase, Section, View};
 
-impl ReliefApp {
+impl MargeApp {
     // -- keyboard ------------------------------------------------------------
 
     pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {

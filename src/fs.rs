@@ -149,7 +149,7 @@ impl TrashOutcome {
 
 /// Move each path to the system trash, if `allowed` accepts it.
 ///
-/// This is the only place where Relief moves user files to the trash: every
+/// This is the only place where Marge moves user files to the trash: every
 /// caller passes the safety rule that applies to it.
 pub fn trash_all<'a>(
     paths: impl IntoIterator<Item = &'a Path>,

@@ -63,18 +63,18 @@ pub fn osascript(script: &str) -> Result<String> {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
     let err = String::from_utf8_lossy(&out.stderr);
-    // -1743: the user has not allowed Relief to control this browser.
+    // -1743: the user has not allowed Marge to control this browser.
     // -1712: the permission request was left unanswered.
     if err.contains("-1712") {
         return Err(Error::Browser(
-            tr("macOS attend votre réponse à sa demande « Relief souhaite contrôler… » : acceptez-la, \
+            tr("macOS attend votre réponse à sa demande « Marge souhaite contrôler… » : acceptez-la, \
              puis recommencez")
                 .into(),
         ));
     }
     Err(Error::Browser(if err.contains("-1743") {
         tr("autorisation refusée : Réglages Système › Confidentialité et sécurité › Automatisation, \
-         puis cochez ce navigateur sous Relief")
+         puis cochez ce navigateur sous Marge")
             .into()
     } else {
         err.trim().to_owned()

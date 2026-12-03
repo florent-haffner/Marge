@@ -7,7 +7,7 @@ use egui_extras::{Column, TableBuilder, TableRow};
 use crate::fs;
 use crate::model::{Category, Node, NodeId, Tree};
 use crate::stats::DAY;
-use crate::ui::app::ReliefApp;
+use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, category_color, palette};
@@ -118,7 +118,7 @@ enum TableAction {
     Trash(NodeId),
 }
 
-impl ReliefApp {
+impl MargeApp {
     /// Filtered files, cached until the filter or the focus changes.
     fn filtered_files(&mut self, tree: &Tree) -> Vec<NodeId> {
         if let Some((f, focus, v)) = &self.files_cache

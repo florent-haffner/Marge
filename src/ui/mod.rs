@@ -6,7 +6,7 @@ pub mod theme;
 pub mod views;
 pub mod widgets;
 
-pub use app::ReliefApp;
+pub use app::MargeApp;
 
 // Shortcut labels: macOS signs on a Mac; key names elsewhere, where the
 // shortcuts use Ctrl and those signs are missing from most fonts.

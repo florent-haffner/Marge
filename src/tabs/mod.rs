@@ -20,7 +20,7 @@ use std::process::Command;
 
 use crate::{Error, Result};
 
-/// A browser whose tabs Relief can read and close.
+/// A browser whose tabs Marge can read and close.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Browser {
     Safari,
@@ -72,7 +72,7 @@ impl Browser {
         }
     }
 
-    /// Whether Relief handles this browser on the current system.
+    /// Whether Marge handles this browser on the current system.
     pub fn on_this_system(self) -> bool {
         match self {
             Browser::Safari | Browser::Arc => cfg!(target_os = "macos"),
@@ -190,14 +190,14 @@ pub fn bookmarks_html(saved: &[(Browser, Vec<Tab>)], title: &str) -> String {
     html
 }
 
-/// Where the saved lists go: `~/Documents/Relief`.
+/// Where the saved lists go: `~/Documents/Marge`.
 pub fn save_dir() -> Option<PathBuf> {
-    Some(crate::places::home()?.join("Documents").join("Relief"))
+    Some(crate::places::home()?.join("Documents").join("Marge"))
 }
 
 /// Writes the bookmarks file in `dir`, never over an existing file.
 pub fn save(saved: &[(Browser, Vec<Tab>)], dir: &Path, stamp: &str) -> Result<PathBuf> {
-    let title = trf("Onglets fermés par Relief le {}", &[&stamp]);
+    let title = trf("Onglets fermés par Marge le {}", &[&stamp]);
     let html = bookmarks_html(saved, &title);
     crate::fs::write_new(dir, &trf("Onglets {}", &[&stamp]), "html", &html)
 }
@@ -313,7 +313,7 @@ mod tests {
 #[test]
 #[ignore = "closes this machine's browser windows"]
 fn real_browsers() {
-    let dir = std::env::var_os("RELIEF_TABS_DIR")
+    let dir = std::env::var_os("MARGE_TABS_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
     let open = running();
@@ -322,7 +322,7 @@ fn real_browsers() {
         match list(b) {
             Ok(tabs) => {
                 println!("{}: {} onglet(s)", b.label(), tabs.len());
-                if std::env::var_os("RELIEF_TABS_CLOSE").is_some() && !tabs.is_empty() {
+                if std::env::var_os("MARGE_TABS_CLOSE").is_some() && !tabs.is_empty() {
                     let closed = save_and_close(b, tabs, &dir, "essai");
                     println!(
                         "  fermeture : {:?}",

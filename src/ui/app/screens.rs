@@ -6,14 +6,14 @@ use std::time::Duration;
 
 use egui::{Margin, Sense, Ui, vec2};
 
-use super::{Phase, ReliefApp};
+use super::{MargeApp, Phase};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, caption, card, secondary_button};
 use crate::util;
 
-impl ReliefApp {
+impl MargeApp {
     // -- screens -------------------------------------------------------------
 
     /// Analysis without a scan: where to look.
@@ -29,7 +29,7 @@ impl ReliefApp {
                 ui.label(text(tr("Que voulez-vous analyser ?"), 30.0, Weight::Bold).color(p.text));
                 ui.label(
                     text(
-                        tr("Relief dresse la carte de l'emplacement choisi : ce qui prend de la place, les fichiers oubliés, et ce qui peut partir."),
+                        tr("Marge dresse la carte de l'emplacement choisi : ce qui prend de la place, les fichiers oubliés, et ce qui peut partir."),
                         14.0,
                         Weight::Regular,
                     )

@@ -596,7 +596,7 @@ mod tests {
 
     #[test]
     fn tools_are_found_outside_the_path() {
-        // Relief opened from the Finder: almost nothing in PATH.
+        // Marge opened from the Finder: almost nothing in PATH.
         let found = tool("ffprobe");
         if found.is_absolute() {
             assert!(found.is_file());
@@ -605,11 +605,11 @@ mod tests {
             assert!(found.is_absolute(), "{found:?}");
         }
         assert_eq!(
-            tool("pas-un-outil-relief"),
+            tool("pas-un-outil-marge"),
             Path::new(if cfg!(windows) {
-                "pas-un-outil-relief.exe"
+                "pas-un-outil-marge.exe"
             } else {
-                "pas-un-outil-relief"
+                "pas-un-outil-marge"
             })
         );
     }

@@ -7,7 +7,7 @@ use egui::{Align, Layout, Margin, Ui, vec2};
 
 use crate::cleanup::Group;
 use crate::places;
-use crate::ui::app::{ReliefApp, View};
+use crate::ui::app::{MargeApp, View};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{
@@ -17,7 +17,7 @@ use crate::util;
 
 use super::smart::{Banner, proposed, wording};
 
-/// Above this share of the disk in use, Relief suggests looking for space.
+/// Above this share of the disk in use, Marge suggests looking for space.
 const NEARLY_FULL: f32 = 0.85;
 /// A trash worth mentioning.
 const BIG_TRASH: u64 = 500 << 20;
@@ -41,8 +41,8 @@ pub(crate) enum AdviceAction {
     OpenSettings,
 }
 
-impl ReliefApp {
-    /// What Relief recommends right now, most useful first.
+impl MargeApp {
+    /// What Marge recommends right now, most useful first.
     pub(crate) fn advice(&mut self) -> Vec<Advice> {
         let mut out = Vec::new();
         let home_space = places::home().and_then(|h| self.volume(&h));
@@ -79,7 +79,7 @@ impl ReliefApp {
             out.push(Advice {
                 glyph: ph::CALENDAR_CHECK,
                 title: tr("Les caches reviennent toujours").into(),
-                body: tr("Activez le nettoyage automatique : chaque semaine, Relief vide les caches de développement, sans toucher à vos fichiers.").into(),
+                body: tr("Activez le nettoyage automatique : chaque semaine, Marge vide les caches de développement, sans toucher à vos fichiers.").into(),
                 button: tr("Activer"),
                 action: AdviceAction::EnableAutoclean,
             });
@@ -97,7 +97,7 @@ impl ReliefApp {
         if let Some(r) = &self.update {
             out.push(Advice {
                 glyph: ph::ARROW_CIRCLE_UP,
-                title: trf("Relief {} est disponible", &[&r.version]),
+                title: trf("Marge {} est disponible", &[&r.version]),
                 body: tr("Corrections et nouveautés : la mise à jour se télécharge depuis GitHub.")
                     .into(),
                 button: tr("Voir"),
@@ -382,7 +382,7 @@ fn advice_card(ui: &mut Ui, advice: &[Advice]) -> Option<AdviceAction> {
                     ui.label(text(tr("Tout est en ordre"), 14.0, Weight::Semibold));
                     caption(
                         ui,
-                        tr("Rien à faire pour l'instant : Relief vous le dira ici."),
+                        tr("Rien à faire pour l'instant : Marge vous le dira ici."),
                     );
                 });
             });

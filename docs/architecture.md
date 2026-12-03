@@ -2,8 +2,8 @@
 
 The repository holds two targets:
 
-- the **`relief`** library (`src/lib.rs`): the whole core, with no interface and no graphics dependency;
-- the **`Relief`** executable (`src/main.rs`, `src/ui/`): the egui interface, which calls the library.
+- the **`marge`** library (`src/lib.rs`): the whole core, with no interface and no graphics dependency;
+- the **`Marge`** executable (`src/main.rs`, `src/ui/`): the egui interface, which calls the library.
 
 This split lets the core be tested on its own and other front ends be added (JSON command line, MCP server: see
 the TODO) without touching the interface.
@@ -46,7 +46,7 @@ cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all �
 | `privacy.rs`      | browser history, cookies and site data, restored tabs: found per profile, cleared on demand |
 | `prefs.rs`        | preferences kept between launches (`settings.json`)                               |
 | `util.rs`         | formatting of sizes, numbers, ages and dates; path canonicalisation               |
-| `error.rs`        | shared error type (`relief::Error`), messages in French                           |
+| `error.rs`        | shared error type (`marge::Error`), messages in French                           |
 
 ## Interface
 

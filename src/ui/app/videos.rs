@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use egui::{Align, Layout, Ui};
 
-use super::ReliefApp;
+use super::MargeApp;
 use super::jobs::Msg;
 use crate::model::NodeId;
 use crate::suggest::video::Encoder;
@@ -152,14 +152,14 @@ fn notify(title: &str, body: &str) {
         std::process::Command::new("osascript")
             .arg("-e")
             .arg(format!(
-                "display notification \"{}\" with title \"Relief\" subtitle \"{}\" sound name \"Glass\"",
+                "display notification \"{}\" with title \"Marge\" subtitle \"{}\" sound name \"Glass\"",
                 quote(body),
                 quote(title)
             ))
             .spawn()
     } else if cfg!(target_os = "linux") {
         std::process::Command::new("notify-send")
-            .args(["--app-name=Relief", title, body])
+            .args(["--app-name=Marge", title, body])
             .spawn()
     } else {
         return;
@@ -189,7 +189,7 @@ enum BannerAction {
     Purge(Quarantine),
 }
 
-impl ReliefApp {
+impl MargeApp {
     /// Opens the confirmation for the videos of a suggestion.
     pub(crate) fn ask_batch(&mut self, items: Vec<(NodeId, u64)>) {
         let Some(tree) = self.tree.clone() else {
@@ -197,7 +197,7 @@ impl ReliefApp {
         };
         if !self.ffprobe {
             self.toast(
-                tr("ffmpeg est introuvable : installez-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relancez Relief."),
+                tr("ffmpeg est introuvable : installez-le (brew install ffmpeg, winget install ffmpeg, apt install ffmpeg) puis relancez Marge."),
                 false,
             );
             return;
@@ -426,7 +426,7 @@ impl ReliefApp {
             let kept = pending.root.join(transcode::QUARANTINE);
             for line in [
                 trf("{}  Chaque vidéo est encodée sur cet ordinateur, vérifiée (même durée, toutes les pistes, au moins 10 % plus petite), puis prend la place de l'original sous le même nom en .mp4 : Plex retrouve l'épisode.", &[&ph::CHECK_CIRCLE]),
-                trf("{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Relief proposera de le vider dans {} jours.", &[&ph::ARCHIVE, &kept.display(), &transcode::KEEP_DAYS]),
+                trf("{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Marge proposera de le vider dans {} jours.", &[&ph::ARCHIVE, &kept.display(), &transcode::KEEP_DAYS]),
                 trf("{}  Compte souvent plusieurs heures. L'ordinateur reste éveillé ; vous pouvez arrêter à tout moment et reprendre au prochain lancement.", &[&ph::CLOCK]),
             ] {
                 ui.label(text(line, 12.5, Weight::Regular).color(p.muted));
@@ -506,7 +506,7 @@ impl ReliefApp {
             if !r.done.is_empty() {
                 ui.label(
                     text(
-                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Relief proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &util::date(util::now() + transcode::KEEP_DAYS * 86_400)]),
+                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Marge proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &util::date(util::now() + transcode::KEEP_DAYS * 86_400)]),
                         12.5,
                         Weight::Regular,
                     )

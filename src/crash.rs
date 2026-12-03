@@ -1,7 +1,7 @@
 //! Crash reports, kept on this machine and never sent on their own.
 //!
 //! [`install`] adds a panic hook that writes a short report (version, system,
-//! message, place in the code, last task started, backtrace) to Relief's log
+//! message, place in the code, last task started, backtrace) to Marge's log
 //! folder. At next launch the interface offers to report it: the user sees the
 //! report, with their home folder and user name masked, and sends it
 //! themselves through a prefilled GitHub issue, or copies it. There is no
@@ -23,7 +23,7 @@ pub fn note(task: &str) {
     }
 }
 
-/// Where reports go: `crashes` in Relief's log folder.
+/// Where reports go: `crashes` in Marge's log folder.
 pub fn dir() -> Option<PathBuf> {
     Some(crate::places::log_dir()?.join("crashes"))
 }
@@ -64,7 +64,7 @@ pub fn install() {
 /// The backtrace, unless it names nothing: release builds are stripped of
 /// their symbols, and the place in the code is then the useful part.
 fn readable(backtrace: &str) -> String {
-    if backtrace.contains("relief::") {
+    if backtrace.contains("marge::") {
         backtrace.to_owned()
     } else {
         "indisponible dans cette version (l'emplacement ci-dessus suffit le plus souvent)".into()
@@ -84,7 +84,7 @@ pub struct Crash<'a> {
 /// Version and system, the first lines of every report.
 pub fn system() -> String {
     format!(
-        "Relief {} · {} {}",
+        "Marge {} · {} {}",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH
@@ -227,7 +227,7 @@ pub fn issue_url(title: &str, body: &str) -> String {
 /// Issue body for a crash report.
 pub fn crash_issue(report: &Report) -> String {
     issue_url(
-        "Plantage de Relief",
+        "Plantage de Marge",
         &format!(
             "**Ce que je faisais :**\n\n\n**Rapport :**\n```\n{}\n```\n",
             report.text.trim_end()
@@ -256,7 +256,7 @@ mod tests {
             location: "src/ui/views/files.rs:42",
             thread: "main",
             last_task: "",
-            backtrace: "  0: relief::main\n     at /Users/alice/relief/src/main.rs:12\n",
+            backtrace: "  0: marge::main\n     at /Users/alice/marge/src/main.rs:12\n",
             at: "2026-11-26 21h00",
         })
     }
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn reports_name_the_error_and_the_place() {
         let text = sample();
-        assert!(text.starts_with("Relief "));
+        assert!(text.starts_with("Marge "));
         assert!(text.contains("Erreur : index out of bounds"));
         assert!(text.contains("Emplacement : src/ui/views/files.rs:42"));
         assert!(text.contains("Dernière tâche : aucune"));
@@ -273,16 +273,16 @@ mod tests {
     #[test]
     fn stripped_backtraces_are_left_out() {
         assert!(readable("   0: __mh_execute_header\n").starts_with("indisponible"));
-        assert!(readable("   0: relief::main\n").contains("relief::main"));
+        assert!(readable("   0: marge::main\n").contains("marge::main"));
     }
 
     #[test]
     fn home_and_user_name_are_masked() {
-        let text = "at /Users/alice/relief/src/main.rs\nalice a cliqué\nC:/Users/bob/x";
+        let text = "at /Users/alice/marge/src/main.rs\nalice a cliqué\nC:/Users/bob/x";
         let out = anonymize(text, Path::new("/Users/alice"));
         assert_eq!(
             out,
-            "at ~/relief/src/main.rs\n<utilisateur> a cliqué\nC:/Users/bob/x"
+            "at ~/marge/src/main.rs\n<utilisateur> a cliqué\nC:/Users/bob/x"
         );
         let win = anonymize(
             r"C:\Users\bob\AppData and C:/Users/bob/x",

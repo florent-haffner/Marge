@@ -1,6 +1,6 @@
-# Relief
+# Marge
 
-**Where did your disk space go?** Relief is a fast storage analyzer for macOS, Linux and Windows, written in
+**Where did your disk space go?** Marge is a fast storage analyzer for macOS, Linux and Windows, written in
 Rust. It maps a folder, a disk or a mounted network share, turns it into readable statistics and suggests
 concrete savings: videos to re-encode with ffmpeg, duplicates, forgotten large files, caches that rebuild
 themselves…
@@ -66,7 +66,7 @@ system uses another one); « Réglages » lets you pick another. This documentat
   what can be freed safely (trash, browser and developer caches, old temporary files). One click opens the list of what will be
   emptied, all checked; nothing goes without that approval, and you can ask for it to be repeated every week.
 - **Browser tabs**: « Ranger les onglets » saves the list of open tabs from Safari, Chrome, Firefox, Edge, Brave,
-  Arc, Vivaldi, Opera or Chromium to a bookmarks file you can import again (`~/Documents/Relief`), then closes
+  Arc, Vivaldi, Opera or Chromium to a bookmarks file you can import again (`~/Documents/Marge`), then closes
   their windows after confirmation. On a Mac the list comes from the browser (AppleScript); on Windows and Linux,
   and for Firefox everywhere, from the session file the browser keeps up to date. Windows are closed the way
   their close button does (`WM_CLOSE`, `wmctrl`), never by force.
@@ -88,20 +88,20 @@ system uses another one); « Réglages » lets you pick another. This documentat
   « glass » cards over a soft ambient glow, drawn the same way on macOS, Linux and Windows (no system blur).
   System font, vector icons, collapsible sidebar, integrated title bar on macOS. Nothing is scanned at launch;
   the picker at the top of Analysis switches locations at any time.
-- **Settings**, kept between launches (`settings.json` in Relief's configuration folder): theme (system, light,
+- **Settings**, kept between launches (`settings.json` in Marge's configuration folder): theme (system, light,
   dark), update check at launch, analysis options (hidden files are skipped by default, except regenerable caches
   such as `.venv`, `.gradle` or `.next`), weekly cleanup, and About (version, links, shortcuts).
-- **Updates**: at launch, Relief asks GitHub whether a newer version exists and, if so, says so discreetly at
+- **Updates**: at launch, Marge asks GitHub whether a newer version exists and, if so, says so discreetly at
   the bottom of the sidebar and in « Réglages ». « Installer » there downloads the file published for this
   system (`.dmg` on macOS, the AppImage or `.tar.gz` on Linux, whichever is running, `.zip` on Windows),
   refuses it unless its SHA-256 matches the published one, and puts it in place of the running copy, where it
-  is: still one Relief, same place in the Dock or launcher; « Redémarrer » then opens the new version. A release is
+  is: still one Marge, same place in the Dock or launcher; « Redémarrer » then opens the new version. A release is
   only announced once its file for this system is built. A build made from source (`make run`) says « dev » and
-  its commit (`Relief --version`) and is never offered an update: it follows the repository. A single
+  its commit (`Marge --version`) and is never offered an update: it follows the repository. A single
   anonymous request to check, with nothing about the machine or the disk; offline, nothing shows. Turn the check
-  off with `--no-update-check` or the environment variable `RELIEF_NO_UPDATE_CHECK=1`, or for good in
+  off with `--no-update-check` or the environment variable `MARGE_NO_UPDATE_CHECK=1`, or for good in
   « Réglages ».
-- **Crashes**: a report stays on the machine; at the next launch Relief shows it (home folder and user name
+- **Crashes**: a report stays on the machine; at the next launch Marge shows it (home folder and user name
   masked) and offers to report it through a prefilled GitHub issue, never sent without you. « Signaler un bug… »
   in « Réglages ».
 - **Shortcuts**: ⌘1 to ⌘4 for the sections, ⌘O pick a folder, ⌘R rescan, ⌘F filter files, ⌘B sidebar, ⌫ or ⌘↑
@@ -109,7 +109,7 @@ system uses another one); « Réglages » lets you pick another. This documentat
 
 ## Safeguards
 
-Relief never does anything silly to the system:
+Marge never does anything silly to the system:
 
 - **no system file** and **no application data** is ever touched, on any platform: only listed caches and
   old temporary files can be emptied, never extensions, and secrets (`.ssh`, `.gnupg`, `.aws`…) as well as the hidden items of the home folder are excluded;
@@ -118,7 +118,7 @@ Relief never does anything silly to the system:
   and the trash is final, and it says so beforehand;
 - conversions delete nothing, and cookies, passwords and histories are never touched.
 
-Details are in [docs/safeguards.md](docs/safeguards.md). Relief sends nothing over the network apart from one
+Details are in [docs/safeguards.md](docs/safeguards.md). Marge sends nothing over the network apart from one
 anonymous request to check for updates: see [docs/privacy.md](docs/privacy.md).
 
 ## Download
@@ -128,42 +128,42 @@ Latest version: **[0.2.2](https://github.com/florent-haffner/Relief/releases/tag
 
 | System                                  | File                                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |
-| macOS 11+ (Apple Silicon and Intel)     | [Relief-0.2.2-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-macos-universal.dmg) |
-| Windows (x86_64)                        | [Installer](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-windows-x86_64-setup.exe) · [portable .zip](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-windows-x86_64.zip) |
-| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-x86_64-unknown-linux-gnu.tar.gz) |
-| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS 11+ (Apple Silicon and Intel)     | [Marge-0.2.2-macos-universal.dmg](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-macos-universal.dmg) |
+| Windows (x86_64)                        | [Installer](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-windows-x86_64-setup.exe) · [portable .zip](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-windows-x86_64.zip) |
+| Linux x86_64                            | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-linux-x86_64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-x86_64-unknown-linux-gnu.tar.gz) |
+| Linux ARM64                             | [AppImage](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-linux-aarch64.AppImage) · [.tar.gz](https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-aarch64-unknown-linux-gnu.tar.gz) |
 
 Every file comes with its SHA-256 checksum (`.sha256`, on the release page).
 
 ### macOS
 
-Open the `.dmg` and drag Relief into Applications. The application is not notarized by Apple yet, so on first
-launch macOS shows « Élément « Relief » non ouvert » ("Relief" Not Opened). Click **Done** (not « Move to
+Open the `.dmg` and drag Marge into Applications. The application is not notarized by Apple yet, so on first
+launch macOS shows « Élément « Marge » non ouvert » ("Marge" Not Opened). Click **Done** (not « Move to
 Trash »), then remove the quarantine flag that macOS puts on downloaded files:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/Relief.app
+xattr -dr com.apple.quarantine /Applications/Marge.app
 ```
 
 Or, without a terminal: **System Settings › Privacy & Security**, Security section, **Open Anyway**, then
 confirm (the button stays for about an hour after the blocked launch). On macOS 14 and earlier, right-click
-Relief › **Open** also works.
+Marge › **Open** also works.
 
 Everything from the terminal (download, install, first launch):
 
 ```bash
-curl -LO https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Relief-0.2.2-macos-universal.dmg
-hdiutil attach -nobrowse Relief-0.2.2-macos-universal.dmg
-ditto "/Volumes/Relief 0.2.2/Relief.app" /Applications/Relief.app
-hdiutil detach "/Volumes/Relief 0.2.2"
-xattr -dr com.apple.quarantine /Applications/Relief.app
-open /Applications/Relief.app
+curl -LO https://github.com/florent-haffner/Relief/releases/download/v0.2.2/Marge-0.2.2-macos-universal.dmg
+hdiutil attach -nobrowse Marge-0.2.2-macos-universal.dmg
+ditto "/Volumes/Marge 0.2.2/Marge.app" /Applications/Marge.app
+hdiutil detach "/Volumes/Marge 0.2.2"
+xattr -dr com.apple.quarantine /Applications/Marge.app
+open /Applications/Marge.app
 ```
 
 ### Linux
 
 Copy this line into a terminal: it installs the latest version for your user (no root), with its entry in
-the applications menu. Run it again to update; afterwards Relief also updates itself from « Réglages ».
+the applications menu. Run it again to update; afterwards Marge also updates itself from « Réglages ».
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/florent-haffner/Relief/master/scripts/install-linux.sh | sh
@@ -171,21 +171,21 @@ curl -fsSL https://raw.githubusercontent.com/florent-haffner/Relief/master/scrip
 
 It picks the newest release already built for your processor (x86_64 or ARM64; just after a new tag, the
 previous one until the new one is ready), checks its SHA-256, puts the binary in
-`~/.local/bin/Relief` and adds `relief.desktop` and its icon to `~/.local/share`
+`~/.local/bin/Marge` and adds `marge.desktop` and its icon to `~/.local/share`
 ([read the script](scripts/install-linux.sh)). GTK 3 must be installed (it is on GNOME, KDE, Xfce… desktops).
 
-Or by hand: make the AppImage executable (`chmod +x Relief-*.AppImage`) and run it; the `.tar.gz` archive holds
+Or by hand: make the AppImage executable (`chmod +x Marge-*.AppImage`) and run it; the `.tar.gz` archive holds
 the bare binary.
 
 ### Windows
 
-Run the installer (`…-setup.exe`): it installs Relief for your user, without administrator rights, in
-`%LOCALAPPDATA%\Programs\Relief`, adds it to the Start menu (and, if you tick it, to the desktop), and lists it in
-« Installed apps » to uninstall it. A newer installer replaces the installed version; Relief also updates itself
-from « Réglages ». The installer and Relief are not signed yet: SmartScreen warns on first launch
+Run the installer (`…-setup.exe`): it installs Marge for your user, without administrator rights, in
+`%LOCALAPPDATA%\Programs\Marge`, adds it to the Start menu (and, if you tick it, to the desktop), and lists it in
+« Installed apps » to uninstall it. A newer installer replaces the installed version; Marge also updates itself
+from « Réglages ». The installer and Marge are not signed yet: SmartScreen warns on first launch
 (› **More info** › **Run anyway**).
 
-Portable: unzip the `.zip` and run `Relief.exe`.
+Portable: unzip the `.zip` and run `Marge.exe`.
 
 ## Building from source
 
@@ -208,20 +208,20 @@ On Linux, building also needs the GTK headers for the folder dialog (`sudo apt i
 ## Usage
 
 ```bash
-make run                     # build, put it in place of the installed Relief, start it here
+make run                     # build, put it in place of the installed Marge, start it here
 make run DIR=/Volumes/NAS    # same, scanning a folder straight away
-make install                 # optimized build in place of the installed Relief, then open it
-make release                 # optimized binary in target/release/Relief
-make app-macos               # dist/Relief.app bundle
+make install                 # optimized build in place of the installed Marge, then open it
+make release                 # optimized binary in target/release/Marge
+make app-macos               # dist/Marge.app bundle
 make dmg UNIVERSAL=1         # universal macOS disk image (Apple Silicon + Intel)
 make dist                    # archive of the binary for the current platform
 make appimage                # Linux: AppImage (needs appimagetool)
 make icons                   # regenerate the Windows and Linux icons from the drawn icon
 ```
 
-`make run` and `make install` keep a single application: the running Relief is asked to quit, then the new
-build replaces the content of `/Applications/Relief.app` (macOS) or `~/.local/bin/Relief` with its
-`relief.desktop` (Linux), so the Dock or launcher keeps one icon, where it was. Every other copy then goes:
+`make run` and `make install` keep a single application: the running Marge is asked to quit, then the new
+build replaces the content of `/Applications/Marge.app` (macOS) or `~/.local/bin/Marge` with its
+`marge.desktop` (Linux), so the Dock or launcher keeps one icon, where it was. Every other copy then goes:
 on macOS the build's bundle, copies in `dist/`, `target/` or the trash are deleted, and the system forgets the
 ones that no longer exist (old disk images, the former Strata); a copy you put elsewhere is only reported. On macOS each build is
 signed ad hoc, so permissions such as Full Disk Access have to be granted again after an update; run
@@ -232,7 +232,7 @@ The Makefile finds `cargo` even when rustup (installed by Homebrew) is not on th
 On the command line:
 
 ```text
-Relief [FOLDER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NAME] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]
+Marge [FOLDER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NAME] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]
 ```
 
 `--screenshot FILE.png` saves the window once the scan is done, then quits (used for the screenshots in this
@@ -251,14 +251,14 @@ What comes next is in [TODO.md](TODO.md) (in French).
 
 ## License
 
-Relief is distributed under either of the following licenses, at your option:
+Marge is distributed under either of the following licenses, at your option:
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE));
 - MIT license ([LICENSE-MIT](LICENSE-MIT)).
 
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Relief shall be
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Marge shall be
 dual licensed as above, without any additional terms or conditions.
 
-The licences of the projects Relief is built with are in [THIRD_PARTY_LICENSES.html](THIRD_PARTY_LICENSES.html),
+The licences of the projects Marge is built with are in [THIRD_PARTY_LICENSES.html](THIRD_PARTY_LICENSES.html),
 shipped with every package and shown from « À propos » (all MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, Boost, the
 CDLA-Permissive-2.0 of the root certificates, and the OFL and Ubuntu Font licences of the bundled fonts).

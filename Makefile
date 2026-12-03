@@ -1,4 +1,4 @@
-# Relief — tâches courantes. `make help` pour la liste.
+# Marge — tâches courantes. `make help` pour la liste.
 
 # rustup installé par Homebrew est « keg-only » : ni cargo ni rustc ne sont dans le PATH du shell.
 # On ajoute ses dossiers au PATH des commandes lancées, et on désigne cargo par son chemin absolu :
@@ -9,7 +9,7 @@ space := $(empty) $(empty)
 export PATH := $(subst $(space),:,$(RUST_BIN)):$(PATH)
 
 CARGO   ?= $(firstword $(wildcard $(addsuffix /cargo,$(RUST_BIN))) cargo)
-APP     := Relief
+APP     := Marge
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 TARGET  ?=
 DIR     ?=
@@ -42,15 +42,21 @@ else
   MAC_DEP  := release
   MAC_ARCH := $(shell uname -m)
 endif
-DMG := $(DIST)/Relief-$(VERSION)-macos-$(MAC_ARCH).dmg
+DMG := $(DIST)/Marge-$(VERSION)-macos-$(MAC_ARCH).dmg
 
 # Signature macOS : « - » (ad hoc) par défaut ; une identité « Developer ID Application: … » active le
 # runtime renforcé et l'horodatage, exigés par la notarisation.
 # `make install` et `make run` prennent le certificat local s'il existe (`make dev-certificate`) : signature
 # stable, donc autorisations gardées d'une compilation à l'autre. Jamais pour une image disque.
-DEV_IDENTITY := Relief Local Dev
+# Le certificat créé sous l'ancien nom (« Relief Local Dev ») sert encore tant qu'il n'y a pas le nouveau.
+DEV_IDENTITY := Marge Local Dev
 ifneq ($(filter install run run-release,$(MAKECMDGOALS)),)
   ifeq ($(shell uname),Darwin)
+    ifeq ($(shell security find-certificate -c "$(DEV_IDENTITY)" 2>/dev/null),)
+      ifneq ($(shell security find-certificate -c "Relief Local Dev" 2>/dev/null),)
+        DEV_IDENTITY := Relief Local Dev
+      endif
+    endif
     ifneq ($(shell security find-certificate -c "$(DEV_IDENTITY)" 2>/dev/null),)
       SIGN_IDENTITY ?= $(DEV_IDENTITY)
     endif
@@ -79,15 +85,15 @@ release: ## Compile en mode optimisé (TARGET=triplet pour une autre cible)
 UNAME := $(shell uname)
 ifeq ($(UNAME),Darwin)
 run: build ## Remplace l'app installée par cette version (une seule icône) et la lance ici (DIR=dossier)
-	@$(call bundle,target/debug/$(APP),target/debug/Relief.app)
-	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/debug/Relief.app --foreground $(DIR))
+	@$(call bundle,target/debug/$(APP),target/debug/Marge.app)
+	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/debug/Marge.app --foreground $(DIR))
 
 run-release: release ## Pareil, en version optimisée
-	@$(call bundle,target/release/$(APP),target/release/Relief.app)
-	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/release/Relief.app --foreground $(DIR))
+	@$(call bundle,target/release/$(APP),target/release/Marge.app)
+	@$(call RUN_THEN_CLEAN,scripts/install_app.sh target/release/Marge.app --foreground $(DIR))
 
 install: app-macos ## Installe la version optimisée à la place de l'app installée, puis l'ouvre
-	@scripts/install_app.sh $(DIST)/Relief.app
+	@scripts/install_app.sh $(DIST)/Marge.app
 	$(CLEAN)
 else ifeq ($(OS),Windows_NT)
 run:
@@ -158,22 +164,22 @@ define bundle
 	codesign --force --sign "$(SIGN_IDENTITY)" $(SIGN_FLAGS) $(2)
 endef
 
-app-macos: $(MAC_DEP) ## Paquet dist/Relief.app (UNIVERSAL=1 pour Apple Silicon + Intel)
+app-macos: $(MAC_DEP) ## Paquet dist/Marge.app (UNIVERSAL=1 pour Apple Silicon + Intel)
 	@mkdir -p $(DIST)
-	$(call bundle,$(MAC_BIN),$(DIST)/Relief.app)
-	@echo "→ $(DIST)/Relief.app (make install le met à la place de /Applications/Relief.app)"
+	$(call bundle,$(MAC_BIN),$(DIST)/Marge.app)
+	@echo "→ $(DIST)/Marge.app (make install le met à la place de /Applications/Marge.app)"
 	$(CLEAN)
 
-dmg: app-macos ## Image disque dist/Relief-<version>-macos-<arch>.dmg
+dmg: app-macos ## Image disque dist/Marge-<version>-macos-<arch>.dmg
 	@rm -rf $(DIST)/dmg $(DMG) && mkdir -p $(DIST)/dmg
-	cp -R $(DIST)/Relief.app $(DIST)/dmg/
+	cp -R $(DIST)/Marge.app $(DIST)/dmg/
 	ln -s /Applications $(DIST)/dmg/Applications
-	hdiutil create -volname "Relief $(VERSION)" -srcfolder $(DIST)/dmg -fs HFS+ -format UDZO -ov $(DMG)
+	hdiutil create -volname "Marge $(VERSION)" -srcfolder $(DIST)/dmg -fs HFS+ -format UDZO -ov $(DMG)
 	@rm -rf $(DIST)/dmg
 	@if [ "$(SIGN_IDENTITY)" != "-" ]; then codesign --force --sign "$(SIGN_IDENTITY)" --timestamp $(DMG); fi
 	cd $(DIST) && shasum -a 256 $(notdir $(DMG)) > $(notdir $(DMG)).sha256
-	@# The bundle now lives in the disk image: no second Relief left around.
-	@rm -rf $(DIST)/Relief.app
+	@# The bundle now lives in the disk image: no second Marge left around.
+	@rm -rf $(DIST)/Marge.app
 	@echo "→ $(DMG)"
 	$(CLEAN)
 
@@ -193,11 +199,11 @@ notarize: ## Notarise et agrafe l'image disque signée (SIGN_IDENTITY et NOTARY_
 	cd $(DIST) && shasum -a 256 $(notdir $(DMG)) > $(notdir $(DMG)).sha256
 
 # Linux : AppImage autonome, sauf GTK 3 et la glibc, pris sur le système. Il faut appimagetool dans le PATH.
-APPIMAGE := $(DIST)/Relief-$(VERSION)-linux-$(shell uname -m).AppImage
-appimage: release ## Linux : dist/Relief-<version>-linux-<arch>.AppImage (appimagetool requis)
+APPIMAGE := $(DIST)/Marge-$(VERSION)-linux-$(shell uname -m).AppImage
+appimage: release ## Linux : dist/Marge-<version>-linux-<arch>.AppImage (appimagetool requis)
 	@rm -rf $(DIST)/AppDir && mkdir -p $(DIST)/AppDir/usr/bin
 	cp target/$(if $(TARGET),$(TARGET)/)release/$(APP) $(DIST)/AppDir/usr/bin/
-	cp packaging/linux/relief.desktop packaging/linux/relief.png THIRD_PARTY_LICENSES.html $(DIST)/AppDir/
+	cp packaging/linux/marge.desktop packaging/linux/marge.png THIRD_PARTY_LICENSES.html $(DIST)/AppDir/
 	ln -s usr/bin/$(APP) $(DIST)/AppDir/AppRun
 	ARCH=$(shell uname -m) appimagetool $(DIST)/AppDir $(APPIMAGE)
 	@rm -rf $(DIST)/AppDir
@@ -215,7 +221,7 @@ dev-certificate: ## macOS : certificat local, pour garder les autorisations d'un
 
 icons: build ## Régénère l'icône Windows (.ico) et l'icône Linux depuis l'icône dessinée
 	@rm -rf $(DIST)/icons && ./target/debug/$(APP)$(EXE) --export-iconset $(DIST)/icons
-	python3 scripts/make_ico.py $(DIST)/icons packaging/windows/Relief.ico
-	cp $(DIST)/icons/icon_256x256.png packaging/linux/relief.png
+	python3 scripts/make_ico.py $(DIST)/icons packaging/windows/Marge.ico
+	cp $(DIST)/icons/icon_256x256.png packaging/linux/marge.png
 	@rm -rf $(DIST)/icons
 	$(CLEAN)

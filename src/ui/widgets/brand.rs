@@ -1,8 +1,8 @@
-//! The Relief mark, drawn from the same picture as the application icon.
+//! The Marge mark, drawn from the same picture as the application icon.
 
 use egui::{Color32, Rect};
 
-/// The Relief mark, from the same drawing as the application icon.
+/// The Marge mark, from the same drawing as the application icon.
 pub fn app_mark(painter: &egui::Painter, r: Rect, logo: &egui::TextureHandle) {
     // The icon keeps a 9 % margin; enlarge so the squircle fills `r`.
     let r = r.expand(r.width() * 0.11);

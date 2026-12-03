@@ -1,11 +1,11 @@
 # Safeguards
 
-Relief deletes files: it must be impossible to make it break the system or lose application data, whatever the
+Marge deletes files: it must be impossible to make it break the system or lose application data, whatever the
 button clicked.
 
 ## Provided as is
 
-Relief is free software under the MIT and Apache-2.0 licences, provided « as is », without warranty. Its
+Marge is free software under the MIT and Apache-2.0 licences, provided « as is », without warranty. Its
 safeguards are there so that a click never costs data: the trash rather than deletion (except for caches, old
 temporary files and the trash itself, said beforehand), a confirmation for everything, a whitelist of caches that may be emptied, video
 originals kept 30 days, duplicates verified byte for byte, and files modified since the scan left in place.
@@ -67,7 +67,7 @@ everything be thrown away in one move:
 
 - nothing is downloaded until « Installer » is clicked; the file must match the SHA-256 published with it,
   otherwise it is deleted and nothing changes;
-- only Relief itself can be replaced (`safety::update_target_allowed`): a `Relief.app` bundle, the running
+- only Marge itself can be replaced (`safety::update_target_allowed`): a `Marge.app` bundle, the running
   AppImage or the running executable; on Windows the running version is set aside and put back if the copy
   fails;
 - the new version starts only once the old one has quit (a video batch stops cleanly and resumes).
@@ -78,7 +78,7 @@ everything be thrown away in one move:
 - ticking cookies shows that it signs you out of every site, and the confirmation lists each item with what
   is lost;
 - nothing is cleared while the browser is open: the button stays greyed out, and the job checks again just
-  before deleting (`privacy::erase` refuses running browsers). Firefox alone is closed by Relief, once the
+  before deleting (`privacy::erase` refuses running browsers). Firefox alone is closed by Marge, once the
   confirmation has said so: asked to quit as its menu would, never killed; if it stays open, nothing of it is
   cleared;
 - only whole files and folders from a fixed list are deleted, inside a profile of a known browser
@@ -93,17 +93,17 @@ everything be thrown away in one move:
   checked; visits and pages that are not bookmarked go in one exclusive transaction, cancelled if a bookmark
   changed or the file is damaged; then the icons of those sites. The copies hold the history, so only the user
   can read them and they are deleted after 7 days, at launch. To restore: close Firefox, remove
-  `places.sqlite-wal` and `-shm` if present, and put both files back from `firefox-backups` in Relief's log
+  `places.sqlite-wal` and `-shm` if present, and put both files back from `firefox-backups` in Marge's log
   folder;
 - Safari's data is left to the browser.
 
 ## Browser tabs
 
 - the list of tabs is **always saved before** anything is closed, in a dated HTML bookmarks file
-  (`~/Documents/Relief/Onglets <date>.html`) that never overwrites an existing file;
+  (`~/Documents/Marge/Onglets <date>.html`) that never overwrites an existing file;
 - if saving fails, nothing is closed;
 - the dialog lists the tabs and says where the file will be before « Enregistrer et fermer » is clicked;
-- Relief only reads tabs when the user asks: macOS then shows its own permission request (« Automation »);
+- Marge only reads tabs when the user asks: macOS then shows its own permission request (« Automation »);
 - browser session files (Windows, Linux, Firefox) are **read, never modified**;
 - closing mimics the window's close button (AppleScript, `WM_CLOSE` through `taskkill` without `/F`,
   `wmctrl -c`, or `SIGTERM`, which Chromium treats as a normal exit): **never a forced kill**, the browser saves
@@ -113,11 +113,11 @@ everything be thrown away in one move:
 
 - a video only replaces its original after verification (same duration, every track, at least 10 % smaller);
   the final file only lands in the library once complete;
-- the original is never deleted at that point: it is **moved** to « Originaux remplacés (Relief) », and put
+- the original is never deleted at that point: it is **moved** to « Originaux remplacés (Marge) », and put
   back if a step fails;
 - only that folder can be emptied (`safety::quarantine_purge_allowed`), offered after 30 days, with a
   confirmation that says the deletion is final;
-- Relief only deletes its own working files: temporaries in `relief-videos`, hidden `.relief-part` copies, the
+- Marge only deletes its own working files: temporaries in `marge-videos`, hidden `.marge-part` copies, the
   queue in its log folder;
 - a file that already has the final name is never overwritten, and Dolby Vision is never re-encoded.
 
@@ -133,8 +133,8 @@ everything be thrown away in one move:
 
 ## How it is guaranteed
 
-- **A single gateway.** Moves to the trash all go through `relief::fs::trash_all`, which checks every path with
-  the `src/safety.rs` rule its caller passes. Final emptying of caches (`relief::cleanup::empty`) only accepts
+- **A single gateway.** Moves to the trash all go through `marge::fs::trash_all`, which checks every path with
+  the `src/safety.rs` rule its caller passes. Final emptying of caches (`marge::cleanup::empty`) only accepts
   cache folders recognised by `safety::cache_root_allowed`, and temporary ones by `safety::temp_root_allowed`. A deletion requested from the tree, the table, a
   suggestion or the cleanup is refused for a protected path, with a message saying so.
 - **The trash first.** Files go to the system trash, after a confirmation that lists the items. Only emptying

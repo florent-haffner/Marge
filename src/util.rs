@@ -120,13 +120,13 @@ pub(crate) fn strip_verbatim(p: std::path::PathBuf) -> std::path::PathBuf {
 }
 
 /// Temporary directory for tests, inside the project when it lies in the
-/// user's home (where Relief is allowed to delete), in the home otherwise
+/// user's home (where Marge is allowed to delete), in the home otherwise
 /// (a CI checkout on another drive).
 #[cfg(test)]
 pub fn test_dir() -> tempfile::TempDir {
     let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let base = match crate::places::home() {
-        Some(h) if !project.starts_with(&h) => h.join("relief-test-tmp"),
+        Some(h) if !project.starts_with(&h) => h.join("marge-test-tmp"),
         _ => project.join("target/test-tmp"),
     };
     std::fs::create_dir_all(&base).unwrap();

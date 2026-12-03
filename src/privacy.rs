@@ -248,7 +248,7 @@ pub fn discover() -> Vec<Item> {
 }
 
 /// Browsers whose profile folder exists but cannot be read: on macOS, until
-/// Relief has Full Disk Access.
+/// Marge has Full Disk Access.
 pub fn unreadable() -> Vec<Browser> {
     let Some(home) = places::home() else {
         return Vec::new();

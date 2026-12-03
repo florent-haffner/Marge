@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Build the macOS application icon from the two drawn styles.
 
-    python3 scripts/make_app_icon.py RELIEF_BINARY RESOURCES_DIR
+    python3 scripts/make_app_icon.py MARGE_BINARY RESOURCES_DIR
 
-Exports the light and dark iconsets with `Relief --export-iconset[-dark]`, then:
+Exports the light and dark iconsets with `Marge --export-iconset[-dark]`, then:
 - with Xcode's `actool`: an asset catalog (`Assets.car`, light and dark
-  appearances, so the Dock follows the system theme) plus `Relief.icns`;
-- without it: `Relief.icns` (light only) through `iconutil`.
+  appearances, so the Dock follows the system theme) plus `Marge.icns`;
+- without it: `Marge.icns` (light only) through `iconutil`.
 
 Info.plist names both (`CFBundleIconName` = AppIcon, `CFBundleIconFile` =
-Relief): macOS uses the catalog when present, the .icns otherwise.
+Marge): macOS uses the catalog when present, the .icns otherwise.
 """
 import json
 import shutil
@@ -58,8 +58,8 @@ with tempfile.TemporaryDirectory() as tmp:
             stdout=subprocess.DEVNULL,
         )
         shutil.copy(out / "Assets.car", resources / "Assets.car")
-        shutil.copy(out / "AppIcon.icns", resources / "Relief.icns")
+        shutil.copy(out / "AppIcon.icns", resources / "Marge.icns")
         print("icône claire et sombre (Assets.car)")
     else:
-        subprocess.run(["iconutil", "-c", "icns", "-o", resources / "Relief.icns", light], check=True)
+        subprocess.run(["iconutil", "-c", "icns", "-o", resources / "Marge.icns", light], check=True)
         print("icône claire seulement (actool introuvable)")

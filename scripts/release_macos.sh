@@ -44,15 +44,15 @@ VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
 make check
 # Same as the release workflow: the in-app updater is on.
-RELIEF_RELEASE=1 make dmg UNIVERSAL=1
+MARGE_RELEASE=1 make dmg UNIVERSAL=1
 cp dist/*.dmg dist/*.dmg.sha256 "$OUT/"
 MNT=$(mktemp -d)
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$MNT" "$OUT"/*.dmg
 CHECK=0
-ARCHS=$(lipo -archs "$MNT/Relief.app/Contents/MacOS/Relief")
+ARCHS=$(lipo -archs "$MNT/Marge.app/Contents/MacOS/Marge")
 { case $ARCHS in *x86_64*arm64* | *arm64*x86_64*) true ;; *) false ;; esac &&
-  codesign --verify --strict "$MNT/Relief.app" &&
-  "$MNT/Relief.app/Contents/MacOS/Relief" --version; } || CHECK=1
+  codesign --verify --strict "$MNT/Marge.app" &&
+  "$MNT/Marge.app/Contents/MacOS/Marge" --version; } || CHECK=1
 hdiutil detach -quiet "$MNT"
 [ $CHECK = 0 ] || { echo "✗ Invalid bundle" >&2; exit 1; }
 
