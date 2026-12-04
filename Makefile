@@ -48,15 +48,9 @@ DMG := $(DIST)/Marge-$(VERSION)-macos-$(MAC_ARCH).dmg
 # runtime renforcé et l'horodatage, exigés par la notarisation.
 # `make install` et `make run` prennent le certificat local s'il existe (`make dev-certificate`) : signature
 # stable, donc autorisations gardées d'une compilation à l'autre. Jamais pour une image disque.
-# Le certificat créé sous l'ancien nom (« Relief Local Dev ») sert encore tant qu'il n'y a pas le nouveau.
 DEV_IDENTITY := Marge Local Dev
 ifneq ($(filter install run run-release,$(MAKECMDGOALS)),)
   ifeq ($(shell uname),Darwin)
-    ifeq ($(shell security find-certificate -c "$(DEV_IDENTITY)" 2>/dev/null),)
-      ifneq ($(shell security find-certificate -c "Relief Local Dev" 2>/dev/null),)
-        DEV_IDENTITY := Relief Local Dev
-      endif
-    endif
     ifneq ($(shell security find-certificate -c "$(DEV_IDENTITY)" 2>/dev/null),)
       SIGN_IDENTITY ?= $(DEV_IDENTITY)
     endif
