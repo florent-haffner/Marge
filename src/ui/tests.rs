@@ -487,7 +487,7 @@ fn a_crash_report_is_shown_once_then_set_aside() {
 #[test]
 fn video_batch_is_confirmed_then_followed() {
     use marge::analysis::suggest::{Action, Item, Kind, Suggestion};
-    use marge::video::transcode::{Control, QUARANTINE, Quarantine, Queue};
+    use marge::video::{Control, QUARANTINE, Quarantine, Queue};
 
     let dir = sample_folder();
     let mut h = start(dir.path(), View::Suggestions);
@@ -550,13 +550,12 @@ fn video_batch_is_confirmed_then_followed() {
     assert!(h.state().batch.as_ref().is_some_and(|b| b.stopping));
 
     // The end is announced in a window that stays until closed.
+    h.state_mut().on_batch(marge::video::Event::Done(Err((
+        dir.path().join("Show - S01E02.mkv"),
+        "gain trop faible".into(),
+    ))));
     h.state_mut()
-        .on_batch(marge::video::transcode::Event::Done(Err((
-            dir.path().join("Show - S01E02.mkv"),
-            "gain trop faible".into(),
-        ))));
-    h.state_mut()
-        .on_batch(marge::video::transcode::Event::Finished(Vec::new()));
+        .on_batch(marge::video::Event::Finished(Vec::new()));
     h.run_steps(3);
     assert!(h.state().batch.is_none());
     h.get_by_label("Optimisation terminée");
@@ -571,7 +570,7 @@ fn video_batch_is_confirmed_then_followed() {
     // An interrupted batch, and originals kept for more than 30 days.
     h.state_mut().resume_batch = Some(Queue {
         root: dir.path().to_path_buf(),
-        encoder: marge::analysis::suggest::video::Encoder::Software,
+        encoder: marge::video::Encoder::Software,
         videos: vec![dir.path().join("film.mkv")],
     });
     h.state_mut().quarantines = vec![Quarantine {
@@ -631,7 +630,7 @@ fn real_video_batch() {
     h.run_steps(3);
     assert!(h.state().batch.is_some());
     wait_until(&mut h, "batch done", |app| app.batch.is_none());
-    let kept = dir.path().join(marge::video::transcode::QUARANTINE);
+    let kept = dir.path().join(marge::video::QUARANTINE);
     assert!(dir.path().join("Show - S01E01.mp4").exists());
     assert!(kept.join("Show - S01E01.mkv").exists());
     assert!(
@@ -654,5 +653,5 @@ fn real_video_batch() {
         .find(|q| q.path == kept)
         .cloned()
         .expect("kept");
-    assert!(marge::video::transcode::purge(&q).is_empty());
+    assert!(marge::video::purge(&q).is_empty());
 }

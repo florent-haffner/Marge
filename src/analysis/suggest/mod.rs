@@ -13,8 +13,6 @@ pub mod video;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
-pub use video::ffprobe_available;
-
 use crate::analysis::model::{NodeId, ROOT, Tree};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -163,7 +161,7 @@ fn proposable(tree: &Tree, kind: Kind, id: NodeId) -> bool {
     tree.node(id).size >= MIN_ITEM_SIZE
         && !in_hidden_folder(tree, id, include_self)
         && crate::safety::protected(&tree.path(id)).is_none()
-        && !crate::video::transcode::in_quarantine(&tree.path(id))
+        && !crate::video::in_quarantine(&tree.path(id))
 }
 
 /// Run every detector. `cancel` stops the expensive ones early.

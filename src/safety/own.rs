@@ -33,7 +33,7 @@ pub fn own_state_file(path: &Path) -> bool {
 
 /// Is this a video Marge is encoding in its temporary folder?
 pub fn own_video_temp(path: &Path) -> bool {
-    path.parent() == Some(crate::video::transcode::temp_dir().as_path())
+    path.parent() == Some(crate::video::temp_dir().as_path())
 }
 
 /// Is this the hidden copy of an optimised video, before it takes the
@@ -49,7 +49,7 @@ pub fn own_video_part(path: &Path) -> bool {
 /// May the originals kept in this folder be deleted? Only a folder named as
 /// Marge names them, outside protected places.
 pub fn quarantine_purge_allowed(path: &Path) -> bool {
-    path.file_name() == Some(std::ffi::OsStr::new(crate::video::transcode::QUARANTINE))
+    path.file_name() == Some(std::ffi::OsStr::new(crate::video::QUARANTINE))
         && protected(path).is_none()
 }
 
@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn only_marge_video_files_are_its_own() {
-        let q = crate::video::transcode::QUARANTINE;
+        let q = crate::video::QUARANTINE;
         assert!(quarantine_purge_allowed(
             &Path::new("/Volumes/NAS/Séries").join(q)
         ));
@@ -101,9 +101,7 @@ mod tests {
         assert!(own_video_part(Path::new("/v/.ep.mp4.marge-part")));
         assert!(own_video_part(Path::new("/v/.ep.mp4.relief-part")));
         assert!(!own_video_part(Path::new("/v/ep.mp4")));
-        assert!(own_video_temp(
-            &crate::video::transcode::temp_dir().join("1.ep.mp4")
-        ));
+        assert!(own_video_temp(&crate::video::temp_dir().join("1.ep.mp4")));
         assert!(!own_video_temp(Path::new("/v/ep.mp4")));
         assert!(!own_state_file(Path::new("/v/videos-en-attente.json")));
     }

@@ -10,14 +10,14 @@ use egui::{Align, Layout, Ui};
 use super::MargeApp;
 use super::jobs::Msg;
 use crate::model::NodeId;
-use crate::suggest::video::Encoder;
-use crate::transcode::{self, Control, Event, Quarantine, Queue};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{
     self, badge_heading, caption, card, icon_badge, primary_button, secondary_button,
 };
 use crate::util;
+use crate::video::Encoder;
+use crate::video::{self, Control, Event, Quarantine, Queue};
 
 /// A batch being encoded.
 pub struct Batch {
@@ -217,7 +217,7 @@ impl MargeApp {
         });
         if self.hw_encoder.is_none() {
             self.mailbox.spawn("hw-encoder", |mb| {
-                mb.send(Msg::Hardware(crate::suggest::video::hardware_encoder()))
+                mb.send(Msg::Hardware(crate::video::hardware_encoder()))
             });
         }
     }
@@ -248,12 +248,12 @@ impl MargeApp {
             meter: super::meter::Meter::default(),
         });
         self.resume_batch = None;
-        let store = transcode::queue_file();
+        let store = video::queue_file();
         if let Some(file) = &store {
-            transcode::save_queue(&queue, file);
+            video::save_queue(&queue, file);
         }
         self.mailbox.spawn("videos", move |mb| {
-            transcode::run(queue, store.as_deref(), &control, &mut |e| {
+            video::run(queue, store.as_deref(), &control, &mut |e| {
                 mb.send(Msg::Batch(e))
             });
         });
@@ -261,7 +261,7 @@ impl MargeApp {
 
     pub(crate) fn refresh_quarantines(&mut self) {
         self.mailbox.spawn("quarantines", |mb| {
-            mb.send(Msg::Quarantines(transcode::quarantines()))
+            mb.send(Msg::Quarantines(video::quarantines()))
         });
     }
 
@@ -307,8 +307,7 @@ impl MargeApp {
                     self.batch_report = Some(report);
                 }
                 if !rest.is_empty() {
-                    self.resume_batch =
-                        transcode::queue_file().and_then(|f| transcode::saved_queue(&f));
+                    self.resume_batch = video::queue_file().and_then(|f| video::saved_queue(&f));
                 }
                 self.refresh_quarantines();
             }
@@ -353,9 +352,9 @@ impl MargeApp {
             }
             Some(BannerAction::Forget) => {
                 if let Some(q) = self.resume_batch.take()
-                    && let Some(file) = transcode::queue_file()
+                    && let Some(file) = video::queue_file()
                 {
-                    transcode::save_queue(
+                    video::save_queue(
                         &Queue {
                             videos: Vec::new(),
                             ..q
@@ -423,10 +422,10 @@ impl MargeApp {
                 ui.radio_value(&mut pending.hardware, true, label);
             });
             ui.add_space(10.0);
-            let kept = pending.root.join(transcode::QUARANTINE);
+            let kept = pending.root.join(video::QUARANTINE);
             for line in [
                 trf("{}  Chaque vidéo est encodée sur cet ordinateur, vérifiée (même durée, toutes les pistes, au moins 10 % plus petite), puis prend la place de l'original sous le même nom en .mp4 : Plex retrouve l'épisode.", &[&ph::CHECK_CIRCLE]),
-                trf("{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Marge proposera de le vider dans {} jours.", &[&ph::ARCHIVE, &kept.display(), &transcode::KEEP_DAYS]),
+                trf("{}  Les originaux ne sont pas supprimés : ils vont dans « {} », que Plex ignore. Marge proposera de le vider dans {} jours.", &[&ph::ARCHIVE, &kept.display(), &video::KEEP_DAYS]),
                 trf("{}  Compte souvent plusieurs heures. L'ordinateur reste éveillé ; vous pouvez arrêter à tout moment et reprendre au prochain lancement.", &[&ph::CLOCK]),
             ] {
                 ui.label(text(line, 12.5, Weight::Regular).color(p.muted));
@@ -468,7 +467,7 @@ impl MargeApp {
         };
         let p = palette(ctx);
         let mut close = false;
-        let kept = r.root.join(transcode::QUARANTINE);
+        let kept = r.root.join(video::QUARANTINE);
         let resp = egui::Modal::new(egui::Id::unique("batch-report")).show(ctx, |ui| {
             ui.set_width(560.0);
             let (glyph, color) = if r.done.is_empty() {
@@ -506,7 +505,7 @@ impl MargeApp {
             if !r.done.is_empty() {
                 ui.label(
                     text(
-                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Marge proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &util::date(util::now() + transcode::KEEP_DAYS * 86_400)]),
+                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Marge proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &util::date(util::now() + video::KEEP_DAYS * 86_400)]),
                         12.5,
                         Weight::Regular,
                     )
@@ -573,7 +572,7 @@ impl MargeApp {
             widgets::Choice::Confirm => {
                 if let Some(q) = self.pending_purge.take() {
                     self.mailbox.spawn("purge", move |mb| {
-                        let failed = transcode::purge(&q);
+                        let failed = video::purge(&q);
                         mb.send(Msg::Purged(q, failed));
                     });
                 }
@@ -752,9 +751,9 @@ fn quarantine_card(ui: &mut Ui, q: &Quarantine, now: i64) -> Option<BannerAction
                 caption(
                     ui,
                     if due {
-                        trf("Les {} jours sont passés : vérifiez les vidéos optimisées dans Plex, puis libérez la place. {}", &[&transcode::KEEP_DAYS, &q.path.display()])
+                        trf("Les {} jours sont passés : vérifiez les vidéos optimisées dans Plex, puis libérez la place. {}", &[&video::KEEP_DAYS, &q.path.display()])
                     } else {
-                        trf("Gardés le temps de vérifier les vidéos optimisées ; vidage proposé le {}. {}", &[&util::date(q.since + transcode::KEEP_DAYS * 86_400), &q.path.display()])
+                        trf("Gardés le temps de vérifier les vidéos optimisées ; vidage proposé le {}. {}", &[&util::date(q.since + video::KEEP_DAYS * 86_400), &q.path.display()])
                     },
                 );
             });

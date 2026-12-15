@@ -40,7 +40,7 @@ use crate::places::{self, Place};
 use crate::prefs::ThemeChoice;
 use crate::scan::{Progress, ScanOptions};
 use crate::stats::Stats;
-use crate::suggest::{self, Suggestion};
+use crate::suggest::Suggestion;
 use crate::tabs::{Browser, Tab};
 use crate::update::Release;
 use crate::util;
@@ -252,12 +252,12 @@ pub struct MargeApp {
     pub batch: Option<videos::Batch>,
     pub pending_batch: Option<videos::PendingBatch>,
     pub batch_report: Option<videos::BatchReport>,
-    pub resume_batch: Option<crate::transcode::Queue>,
+    pub resume_batch: Option<crate::video::Queue>,
     /// Hardware HEVC encoder: `None` until looked for.
     pub hw_encoder: Option<Option<&'static str>>,
     /// Folders holding originals replaced by optimised videos.
-    pub quarantines: Vec<crate::transcode::Quarantine>,
-    pub pending_purge: Option<crate::transcode::Quarantine>,
+    pub quarantines: Vec<crate::video::Quarantine>,
+    pub pending_purge: Option<crate::video::Quarantine>,
     /// `--ask-clean`: open the smart cleanup dialog once caches are measured.
     pub ask_clean_on_start: bool,
     pub apps: Option<Vec<App>>,
@@ -366,7 +366,7 @@ impl MargeApp {
             analyzing: false,
             analysis_gen: 0,
             analysis_cancel: Arc::new(AtomicBool::new(false)),
-            ffprobe: suggest::ffprobe_available(),
+            ffprobe: crate::video::ffprobe_available(),
             open_suggestion: HashSet::new(),
             checked: HashMap::new(),
             filter: FileFilter::default(),

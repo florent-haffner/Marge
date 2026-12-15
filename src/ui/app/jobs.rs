@@ -53,13 +53,13 @@ pub(super) enum Msg {
     /// Status of the weekly cleanup, with the message to show if it changed.
     AutoClean(autoclean::Status, Option<(String, bool)>),
     /// News of the batch video optimisation.
-    Batch(crate::transcode::Event),
+    Batch(crate::video::Event),
     /// Hardware HEVC encoder found on this machine, if any.
     Hardware(Option<&'static str>),
     /// Originals folders, measured.
-    Quarantines(Vec<crate::transcode::Quarantine>),
+    Quarantines(Vec<crate::video::Quarantine>),
     /// Originals deleted for good, with what could not be.
-    Purged(crate::transcode::Quarantine, Vec<marge::Error>),
+    Purged(crate::video::Quarantine, Vec<marge::Error>),
     /// Browser history, cookies and sessions found on disk.
     Privacy(Vec<crate::privacy::Item>, Vec<Browser>),
     /// Browser data cleared: bytes freed, what could not be removed.
