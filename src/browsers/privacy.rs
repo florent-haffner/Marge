@@ -153,11 +153,6 @@ pub fn edited(b: Browser, kind: Kind) -> bool {
     (b, kind) == (Browser::Firefox, Kind::History)
 }
 
-/// Whether this kind can be cleared for this browser at all.
-pub fn supported(b: Browser, kind: Kind) -> bool {
-    edited(b, kind) || !rel_paths(b, kind).is_empty()
-}
-
 /// Is `dir` a profile of `b`? Chromium profiles hold `Preferences`, Firefox
 /// profiles `prefs.js`.
 fn is_profile(b: Browser, dir: &Path) -> bool {
@@ -299,6 +294,11 @@ pub fn erase(item: &Item, running: &[Browser]) -> Vec<Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether this kind can be cleared for this browser at all.
+    fn supported(b: Browser, kind: Kind) -> bool {
+        edited(b, kind) || !rel_paths(b, kind).is_empty()
+    }
 
     #[test]
     fn firefox_history_is_edited_and_safari_left_to_the_browser() {
