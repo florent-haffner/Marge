@@ -249,7 +249,7 @@ fn overview_settings_and_apps_open_without_a_scan() {
 
 #[test]
 fn a_newer_release_shows_in_the_sidebar_and_settings() {
-    use marge::update::{Release, Version};
+    use marge::release::update::{Release, Version};
 
     let dir = sample_folder();
     let mut h = start(dir.path(), View::Overview);
@@ -310,8 +310,8 @@ fn trashing_several_files_needs_the_list_checked() {
 }
 
 /// Fake caches, so that the cleanup card does not depend on this machine.
-fn fake_caches() -> Vec<marge::cleanup::Target> {
-    use marge::cleanup::{Group, Target};
+fn fake_caches() -> Vec<marge::cleaning::cleanup::Target> {
+    use marge::cleaning::cleanup::{Group, Target};
     let t = |group, label: &str, size| Target {
         group,
         label: label.into(),
@@ -337,7 +337,7 @@ fn cleanup_says_what_the_weekly_run_empties_before_enabling() {
         app.cleanup.is_some() && app.autoclean.is_some() && !app.cleanup_busy
     });
     h.state_mut().cleanup = Some(fake_caches());
-    h.state_mut().autoclean = Some(marge::autoclean::Status::default());
+    h.state_mut().autoclean = Some(marge::cleaning::autoclean::Status::default());
     h.run_steps(3);
 
     h.get_by_label("Nettoyage automatique");
@@ -348,7 +348,7 @@ fn cleanup_says_what_the_weekly_run_empties_before_enabling() {
     // Never clicked here: it would schedule a real job on this machine.
     h.get_by_label("Activer le nettoyage chaque semaine");
 
-    h.state_mut().autoclean = Some(marge::autoclean::Status {
+    h.state_mut().autoclean = Some(marge::cleaning::autoclean::Status {
         enabled: true,
         last: None,
     });
@@ -368,7 +368,7 @@ fn overview_advises_to_turn_the_weekly_cleanup_on() {
         app.cleanup.is_some() && !app.cleanup_busy && app.autoclean.is_some()
     });
     h.state_mut().cleanup = Some(fake_caches());
-    h.state_mut().autoclean = Some(marge::autoclean::Status::default());
+    h.state_mut().autoclean = Some(marge::cleaning::autoclean::Status::default());
     h.run_steps(3);
 
     h.get_by_label("Les caches reviennent toujours");
@@ -385,7 +385,7 @@ fn smart_cleanup_shows_the_total_then_asks_before_cleaning() {
         app.cleanup.is_some() && !app.cleanup_busy && app.autoclean.is_some()
     });
     h.state_mut().cleanup = Some(fake_caches());
-    h.state_mut().autoclean = Some(marge::autoclean::Status::default());
+    h.state_mut().autoclean = Some(marge::cleaning::autoclean::Status::default());
     h.run_steps(3);
 
     // 1 GB of Firefox cache + 2 GB of npm cache.
@@ -412,7 +412,7 @@ fn smart_cleanup_shows_the_total_then_asks_before_cleaning() {
 
 #[test]
 fn closing_tabs_shows_them_and_says_where_they_are_saved() {
-    use marge::tabs::{Browser, Tab};
+    use marge::browsers::tabs::{Browser, Tab};
 
     let dir = sample_folder();
     let missing = dir.path().join("n-existe-pas");
@@ -486,8 +486,8 @@ fn a_crash_report_is_shown_once_then_set_aside() {
 
 #[test]
 fn video_batch_is_confirmed_then_followed() {
-    use marge::suggest::{Action, Item, Kind, Suggestion};
-    use marge::transcode::{Control, QUARANTINE, Quarantine, Queue};
+    use marge::analysis::suggest::{Action, Item, Kind, Suggestion};
+    use marge::video::{Control, QUARANTINE, Quarantine, Queue};
 
     let dir = sample_folder();
     let mut h = start(dir.path(), View::Suggestions);
@@ -550,12 +550,12 @@ fn video_batch_is_confirmed_then_followed() {
     assert!(h.state().batch.as_ref().is_some_and(|b| b.stopping));
 
     // The end is announced in a window that stays until closed.
-    h.state_mut().on_batch(marge::transcode::Event::Done(Err((
+    h.state_mut().on_batch(marge::video::Event::Done(Err((
         dir.path().join("Show - S01E02.mkv"),
         "gain trop faible".into(),
     ))));
     h.state_mut()
-        .on_batch(marge::transcode::Event::Finished(Vec::new()));
+        .on_batch(marge::video::Event::Finished(Vec::new()));
     h.run_steps(3);
     assert!(h.state().batch.is_none());
     h.get_by_label("Optimisation terminée");
@@ -570,7 +570,7 @@ fn video_batch_is_confirmed_then_followed() {
     // An interrupted batch, and originals kept for more than 30 days.
     h.state_mut().resume_batch = Some(Queue {
         root: dir.path().to_path_buf(),
-        encoder: marge::suggest::video::Encoder::Software,
+        encoder: marge::video::Encoder::Software,
         videos: vec![dir.path().join("film.mkv")],
     });
     h.state_mut().quarantines = vec![Quarantine {
@@ -630,7 +630,7 @@ fn real_video_batch() {
     h.run_steps(3);
     assert!(h.state().batch.is_some());
     wait_until(&mut h, "batch done", |app| app.batch.is_none());
-    let kept = dir.path().join(marge::transcode::QUARANTINE);
+    let kept = dir.path().join(marge::video::QUARANTINE);
     assert!(dir.path().join("Show - S01E01.mp4").exists());
     assert!(kept.join("Show - S01E01.mkv").exists());
     assert!(
@@ -653,5 +653,5 @@ fn real_video_batch() {
         .find(|q| q.path == kept)
         .cloned()
         .expect("kept");
-    assert!(marge::transcode::purge(&q).is_empty());
+    assert!(marge::video::purge(&q).is_empty());
 }

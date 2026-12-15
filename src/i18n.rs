@@ -139,13 +139,6 @@ fn catalog(lang: Lang) -> Option<&'static Catalog> {
     }
 }
 
-/// `fr` in `lang` (French itself, or the text when no translation exists).
-pub fn tr_in(lang: Lang, fr: &str) -> &str {
-    catalog(lang)
-        .and_then(|c| c.get(fr))
-        .map_or(fr, String::as_str)
-}
-
 /// `fr` in the current language.
 pub fn tr(fr: &'static str) -> &'static str {
     match catalog(current()).and_then(|c| c.get(fr)) {
@@ -196,6 +189,13 @@ pub fn trf(fr: &'static str, args: &[&dyn std::fmt::Display]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `fr` in `lang` (French itself, or the text when no translation exists).
+    fn tr_in(lang: Lang, fr: &str) -> &str {
+        catalog(lang)
+            .and_then(|c| c.get(fr))
+            .map_or(fr, String::as_str)
+    }
 
     #[test]
     fn locales_map_to_languages() {

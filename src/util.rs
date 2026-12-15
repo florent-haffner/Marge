@@ -1,7 +1,7 @@
 //! Formatting of sizes, counts, ages and dates, and the current time.
 
+use crate::analysis::stats::{DAY, YEAR};
 use crate::i18n::{self, Lang, tr, trf};
-use crate::stats::{DAY, YEAR};
 
 /// Decimal size in the interface language: `88,8 Go`, `88.8 GB`, `88,8 GB`.
 pub fn size(bytes: u64) -> String {
@@ -125,7 +125,7 @@ pub(crate) fn strip_verbatim(p: std::path::PathBuf) -> std::path::PathBuf {
 #[cfg(test)]
 pub fn test_dir() -> tempfile::TempDir {
     let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let base = match crate::places::home() {
+    let base = match crate::system::places::home() {
         Some(h) if !project.starts_with(&h) => h.join("marge-test-tmp"),
         _ => project.join("target/test-tmp"),
     };

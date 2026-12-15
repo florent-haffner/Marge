@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use crate::Result;
-use crate::update::REPOSITORY;
+use crate::release::update::REPOSITORY;
 
 /// Last background task started, to give a report some context.
 static LAST_TASK: Mutex<String> = Mutex::new(String::new());
@@ -25,7 +25,7 @@ pub fn note(task: &str) {
 
 /// Where reports go: `crashes` in Marge's log folder.
 pub fn dir() -> Option<PathBuf> {
-    Some(crate::places::log_dir()?.join("crashes"))
+    Some(crate::system::places::log_dir()?.join("crashes"))
 }
 
 /// Writes a report on every panic, then lets the default hook print it.
@@ -110,7 +110,7 @@ pub fn compose(c: &Crash<'_>) -> String {
 
 /// Writes a report in `dir`, never over another one.
 pub fn write_in(dir: &Path, stamp: &str, text: &str) -> Result<PathBuf> {
-    crate::fs::write_new(dir, &format!("Plantage {stamp}"), "txt", text)
+    crate::system::fs::write_new(dir, &format!("Plantage {stamp}"), "txt", text)
 }
 
 /// A report not shown to the user yet.
@@ -125,7 +125,7 @@ const SEEN: &str = ".vu.txt";
 
 /// The newest report not answered yet, if any.
 pub fn pending() -> Option<Report> {
-    pending_in(&dir()?, &crate::places::home()?)
+    pending_in(&dir()?, &crate::system::places::home()?)
 }
 
 pub fn pending_in(dir: &Path, home: &Path) -> Option<Report> {

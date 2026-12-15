@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{App, Removal, Source, clean_name};
-use crate::fs::dir_size;
-use crate::places::home;
+use crate::system::fs::dir_size;
+use crate::system::places::home;
 
 pub(super) fn platform_discover() -> Vec<App> {
     let mut roots = vec![

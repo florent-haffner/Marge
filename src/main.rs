@@ -5,11 +5,13 @@
 mod ui;
 
 // The core lives in the `marge` library; these imports let the UI refer to
-// it as `crate::model`, `crate::scan`, …
-use marge::{
-    apps, autoclean, cleanup, crash, firefox, fs, i18n, model, notices, places, prefs, privacy,
-    safety, scan, selfupdate, stats, suggest, tabs, transcode, update, util, volume,
-};
+// its modules by their short name: `crate::model`, `crate::scan`, …
+use marge::analysis::{model, scan, stats, suggest};
+use marge::browsers::{firefox, privacy, tabs};
+use marge::cleaning::{autoclean, cleanup};
+use marge::release::{selfupdate, update};
+use marge::system::{fs, places, volume};
+use marge::{apps, crash, i18n, notices, prefs, safety, util, video};
 
 use std::path::PathBuf;
 
@@ -123,8 +125,8 @@ fn main() -> eframe::Result {
                 app.repair_autoclean();
                 app.crash = crash::pending();
                 // An interrupted batch is offered again; its leftovers go.
-                transcode::clean_temp();
-                app.resume_batch = transcode::queue_file().and_then(|f| transcode::saved_queue(&f));
+                video::clean_temp();
+                app.resume_batch = video::queue_file().and_then(|f| video::saved_queue(&f));
                 app.refresh_quarantines();
             }
             app.ask_clean_on_start = ask_clean;

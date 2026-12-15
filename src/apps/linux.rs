@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{App, Removal, Source};
-use crate::places::home;
+use crate::system::places::home;
 
 pub(super) fn platform_discover() -> Vec<App> {
     let mut out = Vec::new();

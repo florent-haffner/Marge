@@ -161,7 +161,7 @@ fn legacy_file() -> Option<PathBuf> {
 
 /// `settings.json` in the folder named `name` (`linux_name` on Linux).
 fn file_for(name: &str, linux_name: &str) -> Option<PathBuf> {
-    let h = crate::places::home()?;
+    let h = crate::system::places::home()?;
     let dir = if cfg!(target_os = "macos") {
         h.join("Library/Application Support").join(name)
     } else if cfg!(windows) {

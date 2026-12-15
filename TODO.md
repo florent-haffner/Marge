@@ -2,21 +2,33 @@
 
 Interface labels are quoted in French, the source language of the translations, with their English meaning.
 
-## Top priority
+## Requested
 
-- [ ] **Refactoring: duplicates and unused code**, without changing behaviour and with care (nothing is removed
-      without checking that it is really used nowhere: possible oversights, indirect uses, command-line options,
-      tests). To be done in an assisted session, not as an automatic task.
-  - Duplicates that appeared in recent days: interface views, update check (`update.rs`) and installation
-    (`selfupdate.rs`), browser cleanup (`privacy.rs`) and cache cleanup (`cleanup.rs`), installation scripts
-    (`install_app.sh`, `install-linux.sh`), lists of cache names, HTTP agents, calls to `lsregister`. Only factor
-    out what is really identical.
-  - Unused code: functions, fields, messages and widgets left over from the old views (Cleanup, banner, « À propos »
-    window), translation keys without use, Cargo dependencies (`cargo machete`), scripts no longer called. List
-    first, have it approved, then remove.
-  - `make check` green and identical screenshots before / after.
+What the author of the project asked for, with the date.
 
-## Distribution
+- [x] **Refactor** (2026-12-15): split the long files by responsibility, into coherent folders. Done on 15 December
+      2026: the core is grouped by role (`analysis/`, `cleaning/`, `browsers/`, `system/`, `release/`, `video/`,
+      `safety/`), the long interface files are split (`ui/app/jobs/`, `ui/app/videos/`, `view.rs`, `frame.rs`), see
+      [Architecture](docs/architecture.md).
+
+## Suggested
+
+Ideas noted while working, plus everything written before 2026-12-15, when the origin was not recorded.
+
+### Top priority
+
+- [x] **Refactoring: duplicates and unused code** (15 December 2026; the author lifted the approval step that day):
+      every public item of the library, every Cargo dependency, script and translation key was looked up, usages
+      in tests, the Makefile, the CI and the docs included. Removed: two functions used only by tests
+      (`privacy::supported`, `i18n::tr_in`, now inside their tests) and two untranslated catalogue entries
+      (`flatpak uninstall`, `snap remove`). clippy finds nothing unused in the interface.
+  - Duplicates looked at and kept apart, because they differ: the HTTP agents of `update.rs` and `selfupdate.rs`
+    (10 s and 15 min timeouts), `lsregister` (Rust and shell), the install scripts (macOS and Linux), the lists of
+    cache names (hidden folders kept by the scan, suggestion labels, cleanup paths).
+  - `make check` green, and every view drawn the same before and after (shapes compared in both languages and
+    themes, dialogs included).
+
+### Distribution
 
 - [x] Rename Strata to **Relief** (26 November 2026): "Strata" was already taken (`strata` crate, lgse/strata file
       manager, STRATA trademarks for software). Code, binary, identifier `io.github.…relief`, update URL and docs
@@ -55,7 +67,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [x] Windows icon (`.ico` in the executable, `build.rs`) and Linux desktop entry (`packaging/linux`).
 - [x] Update check at launch (GitHub API, announced in the sidebar and in « À propos »).
 - [x] Updates: persistent setting to turn it off (Settings, `settings.json`).
-- [x] Updates: one-click download + installation (`src/selfupdate.rs`): the platform's file, SHA-256 checksum
+- [x] Updates: one-click download + installation (`src/release/selfupdate.rs`): the platform's file, SHA-256 checksum
       verified, replacement in place (`Marge.app`, AppImage or binary, `Marge.exe`), then restart. Tested on
       macOS (local disk image); Linux and Windows to be tested on real machines.
 - [ ] Incomplete v0.2.0 release: the CI failed on macOS and Windows (tests), only the Linux files were published.
@@ -68,7 +80,7 @@ Interface labels are quoted in French, the source language of the translations, 
       itself (`gh run list --commit <sha> --workflow ci.yml`, or `workflow_run` after the CI) and refuse a tag whose
       CI failed or has not finished; say so in `docs/distribution.md` too.
 
-## First launch and permissions
+### First launch and permissions
 
 - [ ] Ask for the necessary permissions at first launch, with a welcome screen that explains why: full disk access
       on macOS (trash, Safari caches, `~/Library`), access to network and removable volumes; without blocking if
@@ -77,7 +89,7 @@ Interface labels are quoted in French, the source language of the translations, 
       permissions on macOS (`tccutil reset All <bundle id>`), the application's preferences and caches, first-launch
       marker — with a confirmation before erasing.
 
-## Command line and AI agents
+### Command line and AI agents
 
 - [ ] Headless mode with JSON output: `marge scan FOLDER --json` (size, volume space, heaviest folders and
       extensions), `marge suggest FOLDER --json`, `marge caches --json`. A stable, versioned format, usable by
@@ -86,11 +98,11 @@ Interface labels are quoted in French, the source language of the translations, 
       the disk instead of running `du` and proposing `rm -rf`:
   - read tools: `scan` (returns a session identifier, the scan staying in memory), `summary`, `top_dirs`,
     `suggestions`, `cleanable_caches`, `disk_space`, `list_apps`;
-  - a single write tool, `move_to_trash(paths)`: always filtered by `safety.rs`, confirmation asked of the user
+  - a single write tool, `move_to_trash(paths)`: always filtered by `safety/`, confirmation asked of the user
     (MCP elicitation); never permanent emptying or uninstallation by an agent;
   - configurable allowed folders, and a warning in the README: paths and file names go to the model provider.
 
-## Cleanup
+### Cleanup
 
 - [x] Weekly automatic cleanup of development caches (`Marge --auto-clean`, launchd agent, user systemd timer,
       Windows scheduled task), enabled with a button in Cleanup, recalled in Suggestions.
@@ -99,15 +111,15 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Automatic cleanup of the trash (items older than 30 days: reliable dates on Linux through `Trash/info`,
       otherwise advise the Finder option "Remove items from the Trash after 30 days").
 - [ ] Choose the frequency (every day, week, month) and the caches included, with the preferences.
-- [x] Browser history, cookies and site data, restored tabs (`src/privacy.rs`): opt-in per browser and per category
+- [x] Browser history, cookies and site data, restored tabs (`src/browsers/privacy.rs`): opt-in per browser and per category
       on the overview, browser closed required, whole files only (never passwords, bookmarks, extensions,
       autofill).
-- [x] Temporary files unused for a week (`src/temp.rs`), on the three systems, without touching extensions. To be
+- [x] Temporary files unused for a week (`src/cleaning/temp.rs`), on the three systems, without touching extensions. To be
       tested on real Linux and Windows machines.
 - [x] « Cookies et données de sites » (cookies and site data) spares the extensions' data; databases that mix sites
       and extensions (`Local Storage`, `Service Worker`…) stay whole.
 - [ ] Keep the cookies of chosen sites (logins): requires editing the SQLite databases (`rusqlite`).
-- [x] Firefox history and site icons (`src/firefox.rs`, `rusqlite`): a prior copy kept for 7 days, bookmarks
+- [x] Firefox history and site icons (`src/browsers/firefox.rs`, `rusqlite`): a prior copy kept for 7 days, bookmarks
       compared before committing; Firefox is closed when clicking Clean. To be tested on a real profile.
 - [ ] Safari data (protected by macOS): left to the browser for now.
 - [ ] Test the erasing of browser data on real machines (Chrome, Edge, Brave, Firefox on the three systems): on
@@ -115,9 +127,9 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Windows trash: show the size (today only the number of items).
 - [ ] More caches: Gradle, Maven, Go, conda, Docker (`docker system df`), Spotify, Slack, Teams.
 
-## Browsers
+### Browsers
 
-- [x] macOS: « Ranger les onglets » (put away the tabs) in Cleanup (`src/tabs/`) for Safari, Chrome, Edge, Brave,
+- [x] macOS: « Ranger les onglets » (put away the tabs) in Cleanup (`src/browsers/tabs/`) for Safari, Chrome, Edge, Brave,
       Arc, Vivaldi, Opera and Chromium, through AppleScript: list read, saved as a dated HTML bookmarks file in
       `~/Documents/Marge`, confirmation, then windows closed. Nothing is closed if saving fails.
 - [x] Firefox (all platforms): list read from `sessionstore-backups/recovery.jsonlz4` (LZ4 decoded without a
@@ -140,7 +152,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Show the number of tabs and the memory of each browser before asking (without triggering the macOS permission
       while the user has asked for nothing).
 
-## Applications
+### Applications
 
 - [ ] Test uninstallation on Windows and Linux on real machines (the code builds and passes clippy on these targets,
       but has only been run on macOS).
@@ -149,9 +161,9 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Last-used date (Spotlight metadata on Mac) to spot forgotten applications.
 - [ ] Deeper leftovers on Mac: `Group Containers`, extensions and system services, with a dedicated confirmation.
 
-## Videos
+### Videos
 
-- [x] HEVC re-encoding tuned to play everywhere and by resolution (`src/suggest/video.rs`, details in
+- [x] HEVC re-encoding tuned to play everywhere and by resolution (`src/analysis/suggest/video.rs`, `src/video/encoding.rs`, details in
       `docs/measurements.md`): 4:2:0 Main/Main 10, CRF and maximum bitrate per band (720p, 1080p, 4K), HDR10 and HLG
       kept, Dolby Vision excluded, deinterlacing, audio copied or in AAC (5.1 kept), subtitles kept (MKV for image
       subtitles). Checked with ffmpeg 9 on test videos (`cargo test real_ffmpeg -- --ignored`).
@@ -162,7 +174,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Test on real videos: iPhone (HEVC Dolby Vision, HLG), 4:2:2 cameras, Blu-ray (PGS, TrueHD), DVD (576i,
       anamorphic), and playback on a TV, Plex, Android and VLC.
 - [x] **Batch optimisation** (series, a Plex library on a NAS): « Optimiser automatiquement… » (optimise
-      automatically) in the videos card (`src/transcode.rs`, `src/ui/app/videos.rs`). Encoding on the computer in a
+      automatically) in the videos card (`src/video/`, `src/ui/app/videos/`). Encoding on the computer in a
       local temporary folder, verification (duration, tracks, ≥ 10 % gain), hidden copy then replacement under the
       same name as `.mp4`, originals moved to « Originaux remplacés (Marge) » (replaced originals) with a
       `.plexignore`, emptying offered after 30 days with confirmation. Software by default, hardware as an option
@@ -188,9 +200,9 @@ Interface labels are quoted in French, the source language of the translations, 
   - CI: version and SHA-256 pinned for the five targets, macOS signing and notarization, licence notices attached,
     tracking of ffmpeg vulnerabilities.
   - Another lead: an « Installer ffmpeg » button in Settings (verified download, light package).
-- [x] `docs/privacy.md` now says that Marge runs `ffmpeg` itself for batch optimisation (`src/transcode.rs`).
+- [x] `docs/privacy.md` now says that Marge runs `ffmpeg` itself for batch optimisation (`src/video/`).
 
-## Files
+### Files
 
 - [x] Safeguards: cautious filter by default (≥ 1 GB, unused for a year), « Tout mettre à la corbeille » (move all
       to the trash) limited to 100 files, « J'ai vérifié la liste » (I have checked the list) box required for
@@ -199,7 +211,7 @@ Interface labels are quoted in French, the source language of the translations, 
       disk, Photos library, iPhone backups, `.vmdk`…), the application that created it when it can be found, and a
       "do not delete without knowing" warning on large unidentified files.
 
-## Scanning
+### Scanning
 
 - [x] Space really used (allocated blocks of sparse files) and hard links counted once (Unix).
 - [ ] Space used on Windows (`GetCompressedFileSizeW`, today the apparent size).
@@ -214,7 +226,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Configurable exclusions (patterns, folders) and last folder scanned.
 - [ ] Photo suggestions: RAW files already developed to JPEG/HEIC, near-identical bursts.
 
-## Crashes and bug reports
+### Crashes and bug reports
 
 - [x] Local crash report (`src/crash.rs`): a `panic` hook writes version, system, message, place in the code, thread,
       last task and call stack into `<logs folder>/crashes`, without sending anything.
@@ -233,7 +245,7 @@ Interface labels are quoted in French, the source language of the translations, 
       reassure the user about what was done.
 - [x] Mention all this in `docs/privacy.md`.
 
-## Interface
+### Interface
 
 Goal: the level of a polished application used daily by demanding people (references: Finder, Linear, Raycast,
 DaisyDisk). The current interface is functional but not yet at that level.
@@ -263,7 +275,7 @@ DaisyDisk). The current interface is functional but not yet at that level.
 - [ ] Tabular figures to align sizes (egui does not enable OpenType variants yet).
 - [ ] Integrated title bar on Windows.
 - [ ] Animated treemap zoom (enlarging the clicked tile) and animated going back.
-- [x] **Keep the extensions' settings** when cleaning browsers (`src/privacy.rs`, « Cookies et données de sites »):
+- [x] **Keep the extensions' settings** when cleaning browsers (`src/browsers/privacy.rs`, « Cookies et données de sites »):
       the whole folders that were erased also held the extensions' data (Chromium: `chrome-extension_*` origins in
       `Local Storage`, `IndexedDB`, `Service Worker`; Firefox: `moz-extension+++*` in `storage/default`). Only erase
       site origins, never those of extensions (nor `Local Extension Settings`, `Sync Extension Settings`), and check
@@ -281,7 +293,7 @@ DaisyDisk). The current interface is functional but not yet at that level.
 - [ ] Global search across the whole tree (not only the file table).
 - [ ] Dismiss a suggestion or an item permanently.
 
-## Later: opening up to a community
+### Later: opening up to a community
 
 Not a priority: only if the project attracts contributors beyond the current circle.
 

@@ -171,6 +171,107 @@ fn toggle_pill(ui: &mut Ui, label: &str, size: u64, on: bool, risky: bool) -> bo
     resp.clicked()
 }
 
+/// One browser of the card: its name, what can be ticked, and the button that
+/// puts its tabs away when it is open. Returns the browser whose tabs the user
+/// asked to put away.
+fn browser_row(
+    ui: &mut Ui,
+    r: &Row<'_>,
+    running: &[Browser],
+    blocked: &[Browser],
+    tabs_busy: Option<Browser>,
+    picks: &mut BrowserPicks,
+) -> Option<Browser> {
+    let p = palette(ui.ctx());
+    let mut close_tabs = None;
+    let open = r.browser.is_some_and(|b| running.contains(&b));
+    ui.horizontal(|ui| {
+        ui.label(text(r.icon, 18.0, Weight::Regular).color(p.accent));
+        let name_w = 150.0;
+        ui.allocate_ui_with_layout(
+            vec2(name_w, 24.0),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.set_min_width(name_w);
+                ui.add(egui::Label::new(text(&r.label, 13.5, Weight::Semibold)).truncate());
+            },
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.set_max_width(ui.available_width() - 190.0);
+            let mut shown = false;
+            if let Some(c) = r.cache
+                && !c.blocked
+                && c.size > 0
+            {
+                shown = true;
+                let on = !picks.cache_off.contains(&c.label);
+                if toggle_pill(ui, tr("Cache"), c.size, on, false) {
+                    if on {
+                        picks.cache_off.insert(c.label.clone());
+                    } else {
+                        picks.cache_off.remove(&c.label);
+                    }
+                }
+            }
+            for kind in Kind::ALL {
+                let Some(item) = r.data.iter().find(|i| i.kind == kind) else {
+                    continue;
+                };
+                let key = (item.browser, kind);
+                let on = picks.data_on.contains(&key);
+                shown = true;
+                let risky = kind == Kind::Cookies;
+                let clicked = toggle_pill(ui, kind.label(), item.size, on, risky);
+                if clicked {
+                    if on {
+                        picks.data_on.remove(&key);
+                    } else {
+                        picks.data_on.insert(key);
+                    }
+                }
+            }
+            let locked = r.browser.is_some_and(|b| blocked.contains(&b))
+                || r.cache.is_some_and(|c| c.blocked);
+            if r.browser == Some(Browser::Safari) {
+                caption(
+                    ui,
+                    tr("Protégé par macOS : effacez l'historique depuis Safari."),
+                );
+            } else if locked {
+                caption(
+                    ui,
+                    tr("Historique et cookies : accès refusé par le système."),
+                );
+                if cfg!(target_os = "macos")
+                    && ui
+                        .link(text(tr("Autoriser…"), 12.0, Weight::Medium))
+                        .clicked()
+                {
+                    crate::fs::open(std::path::Path::new(super::cleanup::FULL_DISK_ACCESS));
+                }
+            } else if !shown {
+                caption(ui, tr("Rien à nettoyer."));
+            }
+        });
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if let Some(b) = r.browser.filter(|_| open) {
+                if tabs_busy == Some(b) {
+                    ui.spinner();
+                } else if secondary_button(ui, ph::BROWSERS, tr("Ranger les onglets…"))
+                    .on_hover_text(tr(
+                        "Enregistre la liste des onglets, puis ferme les fenêtres.",
+                    ))
+                    .clicked()
+                {
+                    close_tabs = Some(b);
+                }
+                widgets::chip(ui, tr("ouvert"), p.warn);
+            }
+        });
+    });
+    close_tabs
+}
+
 impl MargeApp {
     pub(crate) fn browsers_card(&mut self, ui: &mut Ui) {
         let p = palette(ui.ctx());
@@ -209,79 +310,9 @@ impl MargeApp {
                     ui.separator();
                     ui.add_space(4.0);
                 }
-                let open = r.browser.is_some_and(|b| running.contains(&b));
-                ui.horizontal(|ui| {
-                    ui.label(text(r.icon, 18.0, Weight::Regular).color(p.accent));
-                    let name_w = 150.0;
-                    ui.allocate_ui_with_layout(
-                        vec2(name_w, 24.0),
-                        Layout::left_to_right(Align::Center),
-                        |ui| {
-                            ui.set_min_width(name_w);
-                            ui.add(egui::Label::new(text(&r.label, 13.5, Weight::Semibold)).truncate());
-                        },
-                    );
-                    ui.horizontal_wrapped(|ui| {
-                        ui.set_max_width(ui.available_width() - 190.0);
-                        let mut shown = false;
-                        if let Some(c) = r.cache
-                            && !c.blocked
-                            && c.size > 0
-                        {
-                            shown = true;
-                            let on = !picks.cache_off.contains(&c.label);
-                            if toggle_pill(ui, tr("Cache"), c.size, on, false) {
-                                if on {
-                                    picks.cache_off.insert(c.label.clone());
-                                } else {
-                                    picks.cache_off.remove(&c.label);
-                                }
-                            }
-                        }
-                        for kind in Kind::ALL {
-                            let Some(item) = r.data.iter().find(|i| i.kind == kind) else {
-                                continue;
-                            };
-                            let key = (item.browser, kind);
-                            let on = picks.data_on.contains(&key);
-                            shown = true;
-                            let risky = kind == Kind::Cookies;
-                            let clicked = toggle_pill(ui, kind.label(), item.size, on, risky);
-                            if clicked {
-                                if on {
-                                    picks.data_on.remove(&key);
-                                } else {
-                                    picks.data_on.insert(key);
-                                }
-                            }
-                        }
-                        let locked = r.browser.is_some_and(|b| blocked.contains(&b))
-                            || r.cache.is_some_and(|c| c.blocked);
-                        if r.browser == Some(Browser::Safari) {
-                            caption(ui, tr("Protégé par macOS : effacez l'historique depuis Safari."));
-                        } else if locked {
-                            caption(ui, tr("Historique et cookies : accès refusé par le système."));
-                            if cfg!(target_os = "macos") && ui.link(text(tr("Autoriser…"), 12.0, Weight::Medium)).clicked() {
-                                crate::fs::open(std::path::Path::new(super::cleanup::FULL_DISK_ACCESS));
-                            }
-                        } else if !shown {
-                            caption(ui, tr("Rien à nettoyer."));
-                        }
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if let Some(b) = r.browser.filter(|_| open) {
-                            if self.tabs_busy == Some(b) {
-                                ui.spinner();
-                            } else if secondary_button(ui, ph::BROWSERS, tr("Ranger les onglets…"))
-                                .on_hover_text(tr("Enregistre la liste des onglets, puis ferme les fenêtres."))
-                                .clicked()
-                            {
-                                close_tabs = Some(b);
-                            }
-                            widgets::chip(ui, tr("ouvert"), p.warn);
-                        }
-                    });
-                });
+                if let Some(b) = browser_row(ui, r, &running, &blocked, self.tabs_busy, &mut picks) {
+                    close_tabs = Some(b);
+                }
             }
             ui.add_space(14.0);
             let mut plan = plan(&rows, &picks);
