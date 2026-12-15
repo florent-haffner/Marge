@@ -192,14 +192,18 @@ pub fn bookmarks_html(saved: &[(Browser, Vec<Tab>)], title: &str) -> String {
 
 /// Where the saved lists go: `~/Documents/Marge`.
 pub fn save_dir() -> Option<PathBuf> {
-    Some(crate::places::home()?.join("Documents").join("Marge"))
+    Some(
+        crate::system::places::home()?
+            .join("Documents")
+            .join("Marge"),
+    )
 }
 
 /// Writes the bookmarks file in `dir`, never over an existing file.
 pub fn save(saved: &[(Browser, Vec<Tab>)], dir: &Path, stamp: &str) -> Result<PathBuf> {
     let title = trf("Onglets fermés par Marge le {}", &[&stamp]);
     let html = bookmarks_html(saved, &title);
-    crate::fs::write_new(dir, &trf("Onglets {}", &[&stamp]), "html", &html)
+    crate::system::fs::write_new(dir, &trf("Onglets {}", &[&stamp]), "html", &html)
 }
 
 /// Browsers open right now. Asking does not launch them, and needs no
@@ -217,7 +221,7 @@ pub fn running() -> Vec<Browser> {
 /// Open tabs of `b` (macOS asks for permission the first time).
 pub fn list(b: Browser) -> Result<Vec<Tab>> {
     if b.reads_session() {
-        let home = crate::places::home().ok_or(Error::NoHome)?;
+        let home = crate::system::places::home().ok_or(Error::NoHome)?;
         session::read(b, &home)
     } else {
         Ok(applescript::parse_tabs(&applescript::osascript(

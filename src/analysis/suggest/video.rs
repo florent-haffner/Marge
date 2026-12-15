@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rayon::prelude::*;
 
 use super::{Action, Config, Item, Kind, Suggestion, shell_quote, with_suffix};
-use crate::model::{Category, NodeId, Tree};
+use crate::analysis::model::{Category, NodeId, Tree};
 
 /// What `ffprobe` tells about a video file.
 #[derive(Debug, Default, Clone)]

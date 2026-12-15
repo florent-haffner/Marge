@@ -606,7 +606,7 @@ mod tests {
     #[test]
     #[ignore = "reads this machine's browser sessions"]
     fn real_sessions() {
-        let home = crate::places::home().expect("home");
+        let home = crate::system::places::home().expect("home");
         for b in [
             Browser::Chrome,
             Browser::Firefox,

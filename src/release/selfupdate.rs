@@ -1,6 +1,6 @@
 //! Installs a newer release in place of the running one, on demand.
 //!
-//! Only after the user clicks « Installer »: [`crate::update`] found the
+//! Only after the user clicks « Installer »: [`crate::release::update`] found the
 //! release, this module then
 //!
 //! 1. picks the file published for this system ([`asset`]): the universal
@@ -28,7 +28,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-use crate::update::{REPOSITORY, Version};
+use crate::release::update::{REPOSITORY, Version};
 use crate::{Error, Result};
 
 /// The whole download must not hang forever on a dead connection.

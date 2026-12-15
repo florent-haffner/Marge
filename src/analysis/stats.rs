@@ -3,7 +3,7 @@
 use crate::i18n::tr;
 use std::collections::HashMap;
 
-use crate::model::{Category, NodeId, Tree};
+use crate::analysis::model::{Category, NodeId, Tree};
 
 pub const DAY: i64 = 86_400;
 pub const YEAR: i64 = 365 * DAY;
@@ -194,8 +194,8 @@ impl Stats {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::ROOT;
-    use crate::scan::{ScanOptions, scan};
+    use crate::analysis::model::ROOT;
+    use crate::analysis::scan::{ScanOptions, scan};
     use std::fs;
     use std::time::{Duration, SystemTime};
 

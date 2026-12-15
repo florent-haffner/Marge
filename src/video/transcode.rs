@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
-use crate::suggest::video::{self, Encoder, Probe};
+use crate::analysis::suggest::video::{self, Encoder, Probe};
 use crate::{Error, Result};
 
 /// Folder receiving the originals, at the root of the optimised folder.
@@ -90,7 +90,7 @@ impl Queue {
 
 /// Where the interrupted batch is saved.
 pub fn queue_file() -> Option<PathBuf> {
-    Some(crate::places::log_dir()?.join("videos-en-attente.json"))
+    Some(crate::system::places::log_dir()?.join("videos-en-attente.json"))
 }
 
 /// Saves the queue in `file`, or forgets it once empty.
@@ -526,7 +526,7 @@ impl Quarantine {
 }
 
 fn registry() -> Option<PathBuf> {
-    Some(crate::places::log_dir()?.join("originaux-remplaces.txt"))
+    Some(crate::system::places::log_dir()?.join("originaux-remplaces.txt"))
 }
 
 /// Lines `seconds<TAB>path`, oldest date kept per folder.
@@ -568,7 +568,7 @@ pub fn quarantines() -> Vec<Quarantine> {
     parse_registry(&std::fs::read_to_string(file).unwrap_or_default())
         .into_iter()
         .filter_map(|(since, path)| {
-            let (size, files) = crate::fs::dir_size(&path)?;
+            let (size, files) = crate::system::fs::dir_size(&path)?;
             // The .plexignore alone does not count.
             (files > 1).then_some(Quarantine {
                 path,

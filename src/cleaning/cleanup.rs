@@ -5,7 +5,7 @@
 //! they are well-known locations of the current user. Emptying a target
 //! permanently deletes its *content* (the folders themselves are kept), so
 //! the UI always asks for confirmation first. Temporary folders are the
-//! exception: only what [`crate::temp`] finds old and safe goes.
+//! exception: only what [`crate::cleaning::temp`] finds old and safe goes.
 
 use crate::i18n::tr;
 use std::fs;
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 
-use crate::places::home;
+use crate::system::places::home;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Group {
@@ -234,7 +234,7 @@ fn candidates() -> Vec<Candidate> {
         Group::Temp,
         tr("Fichiers temporaires"),
         "temp",
-        crate::temp::roots(),
+        crate::cleaning::temp::roots(),
         tr(
             "Fichiers temporaires inutilisés depuis plus d'une semaine. Les extensions et les fichiers des programmes ouverts ne sont pas touchés.",
         ),
@@ -254,13 +254,13 @@ fn root_allowed(group: Group, root: &Path) -> bool {
 fn measure(group: Group, root: &Path) -> Option<(u64, u64)> {
     match group {
         Group::Temp => {
-            let entries = crate::temp::removable(root, std::time::SystemTime::now())?;
+            let entries = crate::cleaning::temp::removable(root, std::time::SystemTime::now())?;
             Some((
                 entries.iter().map(|e| e.size).sum(),
                 entries.iter().map(|e| e.files).sum(),
             ))
         }
-        _ => crate::fs::dir_size(root),
+        _ => crate::system::fs::dir_size(root),
     }
 }
 
@@ -344,7 +344,7 @@ pub fn empty(target: &Target) -> Vec<Error> {
         return target
             .paths
             .iter()
-            .flat_map(|root| crate::temp::empty(root))
+            .flat_map(|root| crate::cleaning::temp::empty(root))
             .collect();
     }
     for root in &target.paths {
@@ -384,7 +384,7 @@ mod tests {
         fs::create_dir_all(root.join("a/b")).unwrap();
         fs::write(root.join("a/b/x"), vec![0u8; 1000]).unwrap();
         fs::write(root.join("y"), vec![0u8; 24]).unwrap();
-        assert_eq!(crate::fs::dir_size(&root), Some((1024, 2)));
+        assert_eq!(crate::system::fs::dir_size(&root), Some((1024, 2)));
 
         let t = Target {
             group: Group::Developer,
@@ -398,7 +398,7 @@ mod tests {
         };
         assert!(empty(&t).is_empty());
         assert!(root.is_dir());
-        assert_eq!(crate::fs::dir_size(&root), Some((0, 0)));
+        assert_eq!(crate::system::fs::dir_size(&root), Some((0, 0)));
     }
 
     #[test]

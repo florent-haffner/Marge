@@ -3,7 +3,7 @@
 //! The scan walks the target directory with rayon (one task per directory
 //! entry), never follows symbolic links, and reports live progress through
 //! atomics so the UI can display it without locking. File sizes are the
-//! space really taken on disk (see [`crate::fs::disk_usage`]), each hard
+//! space really taken on disk (see [`crate::system::fs::disk_usage`]), each hard
 //! linked file counted once.
 
 use std::fs::{self, Metadata};
@@ -14,8 +14,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use rayon::prelude::*;
 
-use crate::fs::HardLinks;
-use crate::model::{Category, Node, NodeId, Tree, extension_of};
+use crate::analysis::model::{Category, Node, NodeId, Tree, extension_of};
+use crate::system::fs::HardLinks;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, Default)]
@@ -378,7 +378,7 @@ mod tests {
         let tree = scan(root, &ScanOptions::default(), Arc::default()).unwrap();
         assert_eq!(tree.root().size, 10_000);
         assert_eq!(tree.root().files, 2);
-        assert_eq!(crate::fs::dir_size(root), Some((10_000, 2)));
+        assert_eq!(crate::system::fs::dir_size(root), Some((10_000, 2)));
     }
 
     #[test]

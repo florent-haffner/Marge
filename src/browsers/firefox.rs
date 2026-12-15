@@ -30,7 +30,7 @@ pub const KEEP_DAYS: u64 = 7;
 
 /// Where the copies go: a folder of Marge's own.
 pub fn backup_dir() -> Option<PathBuf> {
-    Some(crate::places::log_dir()?.join("firefox-backups"))
+    Some(crate::system::places::log_dir()?.join("firefox-backups"))
 }
 
 /// Clears the history of the profile holding this `places.sqlite`. Firefox

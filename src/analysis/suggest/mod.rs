@@ -15,7 +15,7 @@ use std::sync::atomic::AtomicBool;
 
 pub use video::ffprobe_available;
 
-use crate::model::{NodeId, ROOT, Tree};
+use crate::analysis::model::{NodeId, ROOT, Tree};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -163,7 +163,7 @@ fn proposable(tree: &Tree, kind: Kind, id: NodeId) -> bool {
     tree.node(id).size >= MIN_ITEM_SIZE
         && !in_hidden_folder(tree, id, include_self)
         && crate::safety::protected(&tree.path(id)).is_none()
-        && !crate::transcode::in_quarantine(&tree.path(id))
+        && !crate::video::transcode::in_quarantine(&tree.path(id))
 }
 
 /// Run every detector. `cancel` stops the expensive ones early.
@@ -198,7 +198,7 @@ pub fn analyze(tree: &Tree, cfg: &Config, cancel: &AtomicBool) -> Vec<Suggestion
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scan::{ScanOptions, scan};
+    use crate::analysis::scan::{ScanOptions, scan};
     use std::fs;
     use std::sync::Arc;
     use std::time::{Duration, SystemTime};

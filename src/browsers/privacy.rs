@@ -7,7 +7,7 @@
 //! - Chromium browsers (Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium):
 //!   `History`, `Cookies`, `IndexedDB`, `Sessions`… of each profile;
 //! - Firefox: cookies and site storage, saved sessions. Its history shares
-//!   `places.sqlite` with the bookmarks: [`crate::firefox`] clears it inside
+//!   `places.sqlite` with the bookmarks: [`crate::browsers::firefox`] clears it inside
 //!   the database, after a copy, the only file ever edited.
 //!
 //! Passwords, bookmarks, extensions, settings and autofill (`Web Data`, which
@@ -26,8 +26,9 @@
 use crate::i18n::tr;
 use std::path::{Path, PathBuf};
 
-use crate::tabs::{Browser, session};
-use crate::{Error, places};
+use crate::Error;
+use crate::browsers::tabs::{Browser, session};
+use crate::system::places;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -120,7 +121,7 @@ pub fn extension_origin(name: &str) -> bool {
 /// folder that do not belong to an extension.
 fn traces(b: Browser, kind: Kind, profile: &Path) -> Vec<PathBuf> {
     if edited(b, kind) {
-        let places = profile.join(crate::firefox::PLACES);
+        let places = profile.join(crate::browsers::firefox::PLACES);
         return places.is_file().then_some(places).into_iter().collect();
     }
     let mut out: Vec<PathBuf> = rel_paths(b, kind)
@@ -200,9 +201,9 @@ pub struct Item {
 
 fn size_of(p: &Path) -> u64 {
     if p.is_dir() {
-        crate::fs::dir_size(p).map_or(0, |(s, _)| s)
+        crate::system::fs::dir_size(p).map_or(0, |(s, _)| s)
     } else {
-        std::fs::symlink_metadata(p).map_or(0, |m| crate::fs::disk_usage(&m))
+        std::fs::symlink_metadata(p).map_or(0, |m| crate::system::fs::disk_usage(&m))
     }
 }
 
@@ -275,7 +276,7 @@ pub fn erase(item: &Item, running: &[Browser]) -> Vec<Error> {
     let mut failed = Vec::new();
     for p in &item.paths {
         if edited(item.browser, item.kind) {
-            failed.extend(crate::firefox::clear(p).err());
+            failed.extend(crate::browsers::firefox::clear(p).err());
             continue;
         }
         if !crate::safety::browser_data_allowed(p) {

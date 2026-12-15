@@ -8,7 +8,7 @@
 use crate::i18n::tr;
 use std::path::{Component, Path, PathBuf};
 
-use crate::places::home;
+use crate::system::places::home;
 
 /// System locations, never touched (nor anything inside them).
 #[cfg(not(windows))]
@@ -256,7 +256,7 @@ pub fn cache_root_allowed(root: &Path) -> bool {
 
 /// May the old files of this temporary folder go? Only the user's own one,
 /// recognised by its full path (`$TMPDIR` alone could name any folder).
-/// What may go inside is decided by [`crate::temp`] and [`temp_item_kept`].
+/// What may go inside is decided by [`crate::cleaning::temp`] and [`temp_item_kept`].
 pub fn temp_root_allowed(root: &Path) -> bool {
     let path = normalize(root);
     if cfg!(target_os = "macos") {
@@ -322,8 +322,8 @@ fn own_schedule_file_in(path: &Path, home: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
-    let ours = std::iter::once(crate::autoclean::JOB)
-        .chain(crate::autoclean::LEGACY_JOBS)
+    let ours = std::iter::once(crate::cleaning::autoclean::JOB)
+        .chain(crate::cleaning::autoclean::LEGACY_JOBS)
         .flat_map(|job| ["plist", "service", "timer"].map(|ext| format!("{job}.{ext}")));
     let dir_ok = path.parent().is_some_and(|d| {
         d == home.join("Library/LaunchAgents") || d.ends_with("systemd/user") && d.starts_with(home)
@@ -357,12 +357,12 @@ const APP_DATA_BASES: &[&str] = &[
 
 /// Is this one of Marge's own state files (in its log folder)?
 pub fn own_state_file(path: &Path) -> bool {
-    crate::places::log_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
+    crate::system::places::log_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
 }
 
 /// Is this a video Marge is encoding in its temporary folder?
 pub fn own_video_temp(path: &Path) -> bool {
-    path.parent() == Some(crate::transcode::temp_dir().as_path())
+    path.parent() == Some(crate::video::transcode::temp_dir().as_path())
 }
 
 /// Is this the hidden copy of an optimised video, before it takes the
@@ -378,7 +378,7 @@ pub fn own_video_part(path: &Path) -> bool {
 /// May the originals kept in this folder be deleted? Only a folder named as
 /// Marge names them, outside protected places.
 pub fn quarantine_purge_allowed(path: &Path) -> bool {
-    path.file_name() == Some(std::ffi::OsStr::new(crate::transcode::QUARANTINE))
+    path.file_name() == Some(std::ffi::OsStr::new(crate::video::transcode::QUARANTINE))
         && protected(path).is_none()
 }
 
@@ -408,7 +408,7 @@ pub fn uninstall_allowed(path: &Path, home: &Path) -> bool {
     })
 }
 
-/// May this browser file go? Only a path listed by [`crate::privacy::rel_paths`]
+/// May this browser file go? Only a path listed by [`crate::browsers::privacy::rel_paths`]
 /// inside a profile of that browser, itself under one of the browser's usual
 /// folders in the user's home. Passwords, bookmarks and settings are never
 /// in those lists, and the data of extensions never goes.
@@ -417,8 +417,8 @@ pub fn browser_data_allowed(path: &Path) -> bool {
 }
 
 fn browser_data_allowed_in(path: &Path, home: &Path) -> bool {
-    use crate::privacy::{Kind, extension_origin, origin_dirs, rel_paths};
-    use crate::tabs::{Browser, session};
+    use crate::browsers::privacy::{Kind, extension_origin, origin_dirs, rel_paths};
+    use crate::browsers::tabs::{Browser, session};
     let path = normalize(path);
     if !path.starts_with(home) {
         return false;
@@ -452,10 +452,10 @@ pub fn firefox_history_allowed(path: &Path) -> bool {
 }
 
 fn firefox_history_allowed_in(path: &Path, home: &Path) -> bool {
-    use crate::tabs::{Browser, session};
+    use crate::browsers::tabs::{Browser, session};
     let path = normalize(path);
     path.starts_with(home)
-        && path.file_name() == Some(std::ffi::OsStr::new(crate::firefox::PLACES))
+        && path.file_name() == Some(std::ffi::OsStr::new(crate::browsers::firefox::PLACES))
         && path.symlink_metadata().is_ok_and(|m| m.is_file())
         && session::roots(Browser::Firefox, home)
             .iter()
@@ -466,13 +466,14 @@ fn firefox_history_allowed_in(path: &Path, home: &Path) -> bool {
 pub fn own_firefox_backup(path: &Path) -> bool {
     let path = normalize(path);
     path.symlink_metadata().is_ok_and(|m| m.is_dir())
-        && crate::firefox::backup_dir().is_some_and(|d| path.parent() == Some(d.as_path()))
+        && crate::browsers::firefox::backup_dir()
+            .is_some_and(|d| path.parent() == Some(d.as_path()))
 }
 
 /// May an update replace this? Only Marge itself: a `Marge.app` bundle,
 /// an AppImage, or the running executable, by its own name.
-pub fn update_target_allowed(path: &Path, kind: crate::selfupdate::Kind) -> bool {
-    use crate::selfupdate::Kind;
+pub fn update_target_allowed(path: &Path, kind: crate::release::selfupdate::Kind) -> bool {
+    use crate::release::selfupdate::Kind;
     let path = normalize(path);
     let name = path
         .file_name()
@@ -541,7 +542,7 @@ mod tests {
 
     #[test]
     fn updates_only_replace_marge_itself() {
-        use crate::selfupdate::Kind;
+        use crate::release::selfupdate::Kind;
         let ok = |p: &str, k| update_target_allowed(Path::new(p), k);
         assert!(ok("/Applications/Marge.app", Kind::MacBundle));
         assert!(!ok("/Applications/Safari.app", Kind::MacBundle));
@@ -560,7 +561,7 @@ mod tests {
         // The real home: under Windows the profiles come from %LOCALAPPDATA%.
         let home = home().unwrap();
         let h = home.as_path();
-        let root = crate::tabs::session::roots(crate::tabs::Browser::Chrome, h)
+        let root = crate::browsers::tabs::session::roots(crate::browsers::tabs::Browser::Chrome, h)
             .into_iter()
             .next()
             .unwrap();
@@ -591,7 +592,7 @@ mod tests {
     #[test]
     fn only_marge_schedule_files_are_its_own() {
         let h = Path::new("/Users/alice");
-        let job = crate::autoclean::JOB;
+        let job = crate::cleaning::autoclean::JOB;
         let own = |s: String| own_schedule_file_in(Path::new(&s), h);
         assert!(own(format!(
             "/Users/alice/Library/LaunchAgents/{job}.plist"
@@ -602,7 +603,7 @@ mod tests {
         assert!(!own(
             "/Users/alice/Library/LaunchAgents/com.other.plist".into()
         ));
-        for legacy in crate::autoclean::LEGACY_JOBS {
+        for legacy in crate::cleaning::autoclean::LEGACY_JOBS {
             assert!(own(format!(
                 "/Users/alice/Library/LaunchAgents/{legacy}.plist"
             )));
@@ -615,7 +616,8 @@ mod tests {
     fn firefox_history_only_in_a_profile() {
         let dir = crate::util::test_dir();
         let h = dir.path();
-        let roots = crate::tabs::session::roots(crate::tabs::Browser::Firefox, h);
+        let roots =
+            crate::browsers::tabs::session::roots(crate::browsers::tabs::Browser::Firefox, h);
         let put = |p: PathBuf| {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(&p, b"x").unwrap();
@@ -725,7 +727,7 @@ mod tests {
 
     #[test]
     fn only_marge_video_files_are_its_own() {
-        let q = crate::transcode::QUARANTINE;
+        let q = crate::video::transcode::QUARANTINE;
         assert!(quarantine_purge_allowed(
             &Path::new("/Volumes/NAS/Séries").join(q)
         ));
@@ -737,7 +739,7 @@ mod tests {
         assert!(own_video_part(Path::new("/v/.ep.mp4.relief-part")));
         assert!(!own_video_part(Path::new("/v/ep.mp4")));
         assert!(own_video_temp(
-            &crate::transcode::temp_dir().join("1.ep.mp4")
+            &crate::video::transcode::temp_dir().join("1.ep.mp4")
         ));
         assert!(!own_video_temp(Path::new("/v/ep.mp4")));
         assert!(!own_state_file(Path::new("/v/videos-en-attente.json")));
@@ -745,7 +747,7 @@ mod tests {
 
     #[test]
     fn cache_roots_must_be_inside_the_home() {
-        let Some(home) = crate::places::home() else {
+        let Some(home) = crate::system::places::home() else {
             return;
         };
         assert!(!cache_root_allowed(&home), "never the whole home");

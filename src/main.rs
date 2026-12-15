@@ -5,11 +5,14 @@
 mod ui;
 
 // The core lives in the `marge` library; these imports let the UI refer to
-// it as `crate::model`, `crate::scan`, …
-use marge::{
-    apps, autoclean, cleanup, crash, firefox, fs, i18n, model, notices, places, prefs, privacy,
-    safety, scan, selfupdate, stats, suggest, tabs, transcode, update, util, volume,
-};
+// its modules by their short name: `crate::model`, `crate::scan`, …
+use marge::analysis::{model, scan, stats, suggest};
+use marge::browsers::{firefox, privacy, tabs};
+use marge::cleaning::{autoclean, cleanup};
+use marge::release::{selfupdate, update};
+use marge::system::{fs, places, volume};
+use marge::video::transcode;
+use marge::{apps, crash, i18n, notices, prefs, safety, util};
 
 use std::path::PathBuf;
 

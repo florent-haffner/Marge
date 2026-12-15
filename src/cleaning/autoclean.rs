@@ -3,16 +3,16 @@
 //! The system scheduler runs `Marge --auto-clean` once a week, in the
 //! background: a launchd agent on macOS (a missed run happens at wake-up), a
 //! systemd user timer on Linux, a scheduled task on Windows. Only the
-//! developer caches of [`cleanup`](crate::cleanup) are emptied: never the
+//! developer caches of [`cleanup`](crate::cleaning::cleanup) are emptied: never the
 //! trash, never browsers (they must be closed first), never documents. Each
 //! run writes its outcome to a small file that the interface reads back.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::cleanup::{self, Group, Target};
+use crate::cleaning::cleanup::{self, Group, Target};
 #[cfg(not(windows))]
-use crate::places::home;
+use crate::system::places::home;
 use crate::{Error, Result, safety};
 
 /// Argument the scheduler passes to run a cleanup without a window.
@@ -149,7 +149,7 @@ fn last_report() -> Option<Report> {
 
 /// Where each run records its outcome: Marge's own folder, per platform.
 fn report_path() -> Option<PathBuf> {
-    Some(crate::places::log_dir()?.join("auto-clean.txt"))
+    Some(crate::system::places::log_dir()?.join("auto-clean.txt"))
 }
 
 /// Runs a scheduler command; a non-zero exit is an error.

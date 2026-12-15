@@ -128,7 +128,7 @@ pub fn check() -> Result<Option<Release>> {
     // A release is announced once this system's file is published: just after
     // the tag, it is still being built for a few minutes.
     Ok(newer(parse_release(&body), Version::current())
-        .filter(|r| crate::selfupdate::published(r.version)))
+        .filter(|r| crate::release::selfupdate::published(r.version)))
 }
 
 #[cfg(test)]

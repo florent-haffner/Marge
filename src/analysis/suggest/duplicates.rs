@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rayon::prelude::*;
 
 use super::{Action, Item, Kind, Suggestion};
-use crate::model::{NodeId, Tree};
+use crate::analysis::model::{NodeId, Tree};
 
 /// Hash the size and three 64 KiB samples (start, middle, end).
 fn sample_hash(path: &Path, size: u64) -> Option<u64> {
@@ -145,7 +145,7 @@ pub(super) fn duplicates(tree: &Tree, files: &[NodeId], cancel: &AtomicBool) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scan::{ScanOptions, scan};
+    use crate::analysis::scan::{ScanOptions, scan};
     use std::fs;
     use std::sync::Arc;
     use std::time::{Duration, SystemTime};
@@ -189,7 +189,7 @@ mod tests {
             written(&r.join(name), &other, 400);
         }
         let tree = scan(r, &ScanOptions::default(), Arc::default()).expect("scan");
-        let files = tree.files_under(crate::model::ROOT);
+        let files = tree.files_under(crate::analysis::model::ROOT);
         let s = duplicates(&tree, &files, &AtomicBool::new(false)).expect("suggestion");
         assert_eq!(
             names(&tree, &s),
@@ -219,7 +219,7 @@ mod tests {
         written(&r.join("vm-a-copie.img"), &data, 10);
 
         let tree = scan(r, &ScanOptions::default(), Arc::default()).expect("scan");
-        let files = tree.files_under(crate::model::ROOT);
+        let files = tree.files_under(crate::analysis::model::ROOT);
         let s = duplicates(&tree, &files, &AtomicBool::new(false)).expect("suggestion");
         assert_eq!(names(&tree, &s), ["vm-a-copie.img"]);
         assert!(s.items[0].note.ends_with("vm-a.img"));
@@ -232,7 +232,7 @@ mod tests {
         written(&dir.path().join("a"), &data, 1);
         written(&dir.path().join("b"), &data, 2);
         let tree = scan(dir.path(), &ScanOptions::default(), Arc::default()).expect("scan");
-        let files = tree.files_under(crate::model::ROOT);
+        let files = tree.files_under(crate::analysis::model::ROOT);
         let s = duplicates(&tree, &files, &AtomicBool::new(true)).expect("suggestion");
         assert!(s.items.is_empty());
     }

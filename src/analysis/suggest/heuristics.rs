@@ -6,8 +6,8 @@ use crate::i18n::{tr, trf};
 use std::collections::HashMap;
 
 use super::{Action, Config, Item, Kind, Suggestion, shell_quote, with_suffix};
-use crate::model::{Category, NodeId, ROOT, Tree};
-use crate::stats::{DAY, YEAR};
+use crate::analysis::model::{Category, NodeId, ROOT, Tree};
+use crate::analysis::stats::{DAY, YEAR};
 // ---------------------------------------------------------------------------
 // Regenerable build artifacts and caches
 

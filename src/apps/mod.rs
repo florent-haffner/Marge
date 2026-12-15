@@ -30,8 +30,8 @@ use macos::platform_discover;
 #[cfg(windows)]
 use windows::platform_discover;
 
-use crate::fs::{TrashOutcome, dir_size, trash_all};
-use crate::places::home;
+use crate::system::fs::{TrashOutcome, dir_size, trash_all};
+use crate::system::places::home;
 use crate::{Error, Result};
 
 // Each platform builds only its own variants.

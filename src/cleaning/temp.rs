@@ -28,7 +28,7 @@ pub fn roots() -> Vec<PathBuf> {
     let candidates = if cfg!(windows) {
         let local = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
-            .or_else(|| Some(crate::places::home()?.join("AppData").join("Local")));
+            .or_else(|| Some(crate::system::places::home()?.join("AppData").join("Local")));
         local.map(|l| l.join("Temp")).into_iter().collect()
     } else if cfg!(target_os = "macos") {
         // $TMPDIR, behind the /var → /private/var link.
@@ -107,7 +107,7 @@ fn judge(path: &Path, now: SystemTime) -> Option<Entry> {
     if top.file_type().is_symlink() {
         return None;
     }
-    let links = crate::fs::HardLinks::default();
+    let links = crate::system::fs::HardLinks::default();
     let (mut size, mut files) = (0, 0);
     let mut stack = vec![(path.to_path_buf(), top)];
     while let Some((p, md)) = stack.pop() {
@@ -167,7 +167,7 @@ fn old(path: &Path, md: &Metadata, now: SystemTime) -> bool {
 #[cfg(unix)]
 fn own(md: &Metadata) -> bool {
     use std::os::unix::fs::MetadataExt;
-    crate::places::home()
+    crate::system::places::home()
         .and_then(|h| fs::metadata(h).ok())
         .is_some_and(|h| h.uid() == md.uid())
 }
