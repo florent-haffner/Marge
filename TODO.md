@@ -2,7 +2,17 @@
 
 Interface labels are quoted in French, the source language of the translations, with their English meaning.
 
-## Top priority
+## Requested
+
+What the author of the project asked for, with the date.
+
+- [ ] **Refactor** (2026-12-15): split the long files by responsibility, into coherent folders.
+
+## Suggested
+
+Ideas noted while working, plus everything written before 2026-12-15, when the origin was not recorded.
+
+### Top priority
 
 - [ ] **Refactoring: duplicates and unused code**, without changing behaviour and with care (nothing is removed
       without checking that it is really used nowhere: possible oversights, indirect uses, command-line options,
@@ -16,7 +26,7 @@ Interface labels are quoted in French, the source language of the translations, 
     first, have it approved, then remove.
   - `make check` green and identical screenshots before / after.
 
-## Distribution
+### Distribution
 
 - [x] Rename Strata to **Relief** (26 November 2026): "Strata" was already taken (`strata` crate, lgse/strata file
       manager, STRATA trademarks for software). Code, binary, identifier `io.github.…relief`, update URL and docs
@@ -68,7 +78,7 @@ Interface labels are quoted in French, the source language of the translations, 
       itself (`gh run list --commit <sha> --workflow ci.yml`, or `workflow_run` after the CI) and refuse a tag whose
       CI failed or has not finished; say so in `docs/distribution.md` too.
 
-## First launch and permissions
+### First launch and permissions
 
 - [ ] Ask for the necessary permissions at first launch, with a welcome screen that explains why: full disk access
       on macOS (trash, Safari caches, `~/Library`), access to network and removable volumes; without blocking if
@@ -77,7 +87,7 @@ Interface labels are quoted in French, the source language of the translations, 
       permissions on macOS (`tccutil reset All <bundle id>`), the application's preferences and caches, first-launch
       marker — with a confirmation before erasing.
 
-## Command line and AI agents
+### Command line and AI agents
 
 - [ ] Headless mode with JSON output: `marge scan FOLDER --json` (size, volume space, heaviest folders and
       extensions), `marge suggest FOLDER --json`, `marge caches --json`. A stable, versioned format, usable by
@@ -90,7 +100,7 @@ Interface labels are quoted in French, the source language of the translations, 
     (MCP elicitation); never permanent emptying or uninstallation by an agent;
   - configurable allowed folders, and a warning in the README: paths and file names go to the model provider.
 
-## Cleanup
+### Cleanup
 
 - [x] Weekly automatic cleanup of development caches (`Marge --auto-clean`, launchd agent, user systemd timer,
       Windows scheduled task), enabled with a button in Cleanup, recalled in Suggestions.
@@ -115,7 +125,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Windows trash: show the size (today only the number of items).
 - [ ] More caches: Gradle, Maven, Go, conda, Docker (`docker system df`), Spotify, Slack, Teams.
 
-## Browsers
+### Browsers
 
 - [x] macOS: « Ranger les onglets » (put away the tabs) in Cleanup (`src/tabs/`) for Safari, Chrome, Edge, Brave,
       Arc, Vivaldi, Opera and Chromium, through AppleScript: list read, saved as a dated HTML bookmarks file in
@@ -140,7 +150,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Show the number of tabs and the memory of each browser before asking (without triggering the macOS permission
       while the user has asked for nothing).
 
-## Applications
+### Applications
 
 - [ ] Test uninstallation on Windows and Linux on real machines (the code builds and passes clippy on these targets,
       but has only been run on macOS).
@@ -149,7 +159,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Last-used date (Spotlight metadata on Mac) to spot forgotten applications.
 - [ ] Deeper leftovers on Mac: `Group Containers`, extensions and system services, with a dedicated confirmation.
 
-## Videos
+### Videos
 
 - [x] HEVC re-encoding tuned to play everywhere and by resolution (`src/suggest/video.rs`, details in
       `docs/measurements.md`): 4:2:0 Main/Main 10, CRF and maximum bitrate per band (720p, 1080p, 4K), HDR10 and HLG
@@ -190,7 +200,7 @@ Interface labels are quoted in French, the source language of the translations, 
   - Another lead: an « Installer ffmpeg » button in Settings (verified download, light package).
 - [x] `docs/privacy.md` now says that Marge runs `ffmpeg` itself for batch optimisation (`src/transcode.rs`).
 
-## Files
+### Files
 
 - [x] Safeguards: cautious filter by default (≥ 1 GB, unused for a year), « Tout mettre à la corbeille » (move all
       to the trash) limited to 100 files, « J'ai vérifié la liste » (I have checked the list) box required for
@@ -199,7 +209,7 @@ Interface labels are quoted in French, the source language of the translations, 
       disk, Photos library, iPhone backups, `.vmdk`…), the application that created it when it can be found, and a
       "do not delete without knowing" warning on large unidentified files.
 
-## Scanning
+### Scanning
 
 - [x] Space really used (allocated blocks of sparse files) and hard links counted once (Unix).
 - [ ] Space used on Windows (`GetCompressedFileSizeW`, today the apparent size).
@@ -214,7 +224,7 @@ Interface labels are quoted in French, the source language of the translations, 
 - [ ] Configurable exclusions (patterns, folders) and last folder scanned.
 - [ ] Photo suggestions: RAW files already developed to JPEG/HEIC, near-identical bursts.
 
-## Crashes and bug reports
+### Crashes and bug reports
 
 - [x] Local crash report (`src/crash.rs`): a `panic` hook writes version, system, message, place in the code, thread,
       last task and call stack into `<logs folder>/crashes`, without sending anything.
@@ -233,7 +243,7 @@ Interface labels are quoted in French, the source language of the translations, 
       reassure the user about what was done.
 - [x] Mention all this in `docs/privacy.md`.
 
-## Interface
+### Interface
 
 Goal: the level of a polished application used daily by demanding people (references: Finder, Linear, Raycast,
 DaisyDisk). The current interface is functional but not yet at that level.
@@ -281,7 +291,7 @@ DaisyDisk). The current interface is functional but not yet at that level.
 - [ ] Global search across the whole tree (not only the file table).
 - [ ] Dismiss a suggestion or an item permanently.
 
-## Later: opening up to a community
+### Later: opening up to a community
 
 Not a priority: only if the project attracts contributors beyond the current circle.
 
