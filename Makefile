@@ -14,6 +14,8 @@ VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 TARGET  ?=
 DIR     ?=
 DIST    := dist
+# Optimised builds: the paths of the home folder (sources, cargo registry) become `~` in the binary.
+REMAP   := RUSTFLAGS="$(strip $(RUSTFLAGS) --remap-path-prefix=$(HOME)=~)"
 
 ifeq ($(OS),Windows_NT)
   EXE := .exe
@@ -72,7 +74,7 @@ build: ## Compile en mode debug
 	$(CARGO) build
 
 release: ## Compile en mode optimisé (TARGET=triplet pour une autre cible)
-	$(CARGO) build --release $(if $(TARGET),--target $(TARGET))
+	$(REMAP) $(CARGO) build --release $(if $(TARGET),--target $(TARGET))
 
 # macOS et Linux : la version compilée prend la place de l'application installée (même dossier, même
 # identifiant), l'ancienne est quittée d'abord ; le Dock ou le lanceur garde une seule icône, à sa place.
@@ -142,7 +144,7 @@ dist: release ## Binaire optimisé dans dist/ (archive .tar.gz ou .zip)
 	$(CLEAN)
 
 universal-macos: ## Binaire macOS universel (Apple Silicon + Intel)
-	@for t in $(MACOS_TARGETS); do $(CARGO) build --release --target $$t || exit 1; done
+	@for t in $(MACOS_TARGETS); do $(REMAP) $(CARGO) build --release --target $$t || exit 1; done
 	@mkdir -p target/universal-apple-darwin/release
 	lipo -create -output $(MAC_BIN) $(foreach t,$(MACOS_TARGETS),target/$(t)/release/$(APP))
 	@lipo -info $(MAC_BIN)
