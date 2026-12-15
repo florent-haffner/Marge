@@ -12,7 +12,8 @@
    It can also be started by hand on an existing tag (« Run workflow »).
 4. On a Mac, `make release-macos` builds the universal `.dmg` from the tag's own sources (into `dist/<tag>/`);
    `make release-macos UPLOAD=1` also uploads it, then publishes the release if Linux and Windows are there. A macOS
-   runner minute counts ten times against the GitHub quota, hence the local build.
+   runner minute counts ten times against the GitHub quota, hence the local build. Optimised builds made through
+   `make` rewrite the home folder as `~` in the binary (`--remap-path-prefix`), so no local path ships with it.
 5. Once the files are online, replace the old version with the new one in the links of the README's
    « Download » section, including the macOS terminal commands (file and volume names contain the version).
 
