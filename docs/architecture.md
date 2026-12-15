@@ -10,11 +10,16 @@ the TODO) without touching the interface.
 
 ## Data flow
 
-```text
-folder ──scan (rayon, parallel)──▶ Tree (node arena)
-                                    ├─▶ stats    : breakdowns, ages, sizes of the displayed subtree
-                                    └─▶ suggest  : videos, duplicates, heuristics ──▶ safety filter
-cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all ──▶ safety::protected
+How a scanned folder becomes figures and suggestions, and how every deletion is filtered:
+
+```mermaid
+flowchart LR
+    folder[(chosen folder)] -->|parallel walk, rayon| scan[analysis::scan]
+    scan -->|Tree: node arena| stats[analysis::stats<br/>breakdowns, ages, sizes]
+    scan -->|Tree| suggest[analysis::suggest<br/>videos, duplicates, heuristics]
+    suggest -->|items| filter[shared filter<br/>protected paths dropped]
+    cleanup[cleaning::cleanup<br/>apps] -->|targets to empty or uninstall| trash[system::fs::trash_all]
+    trash -->|each path| safety[safety::protected]
 ```
 
 - `scan` walks the folder in parallel and builds a flat `Tree`: a `Vec<Node>` where each node points to its
@@ -24,35 +29,29 @@ cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all �
 
 ## Core modules
 
-| Module            | Role                                                                              |
-|-------------------|-----------------------------------------------------------------------------------|
-| `scan.rs`         | parallel walk, progress, cancellation                                             |
-| `model.rs`        | node arena (`Tree`, `Node`), file categories                                      |
-| `stats.rs`        | statistics of a subtree (breakdowns, weighted median age…)                        |
-| `suggest/`        | suggestions: shared filter, video (`ffprobe`), duplicates, heuristics             |
-| `cleanup.rs`      | trash and known caches (browsers, developer tools)                                |
-| `temp.rs`         | old temporary files that can go, extensions always kept                           |
-| `firefox.rs`      | Firefox history, cleared inside its database after a copy                         |
-| `autoclean.rs`    | weekly cleanup: `--auto-clean`, launchd agent, systemd timer, scheduled task      |
-| `apps/`           | installed applications: one module per platform, uninstallation                  |
-| `safety.rs`       | protected paths, checked before any deletion                                      |
-| `fs.rs`           | space actually used (sparse files, hard links), reveal, open, the only move-to-trash function |
-| `places.rs`       | quick locations, volumes and network mounts                                       |
-| `volume.rs`       | volume capacity: total, used, free                                                |
-| `tabs/`           | browser tabs: list (AppleScript, SNSS and `jsonlz4` session files), save as bookmarks, close |
-| `crash.rs`        | crash reports: `panic` hook, masking, prefilled GitHub issue                      |
-| `transcode.rs`    | batch video optimisation: queue, encoding, verification, originals set aside      |
-| `update.rs`       | looking for a newer release on GitHub                                             |
-| `privacy.rs`      | browser history, cookies and site data, restored tabs: found per profile, cleared on demand |
-| `prefs.rs`        | preferences kept between launches (`settings.json`)                               |
-| `util.rs`         | formatting of sizes, numbers, ages and dates; path canonicalisation               |
-| `error.rs`        | shared error type (`marge::Error`), messages in French                           |
+The library is grouped by role, one folder each:
+
+| Folder or module | Role                                                                              |
+|------------------|-----------------------------------------------------------------------------------|
+| `analysis/`      | `scan` (parallel walk, progress, cancellation), `model` (node arena `Tree`, `Node`, file categories), `stats` (breakdowns, weighted median age…), `suggest/` (shared filter, videos, duplicates, heuristics) |
+| `cleaning/`      | `cleanup` (trash and known caches: browsers, developer tools), `temp` (old temporary files that can go, extensions always kept), `autoclean/` (weekly cleanup: `--auto-clean`; launchd agent, systemd timer or scheduled task, one file per system) |
+| `browsers/`      | `privacy` (history, cookies and site data, restored tabs: found per profile, cleared on demand), `firefox` (history cleared inside its database after a copy), `tabs/` (list through AppleScript or the session files, `session/firefox` and `session/chromium`; save as bookmarks; close) |
+| `apps/`          | installed applications: one module per platform, uninstallation                  |
+| `video/`         | `probe` (what `ffprobe` reads), `encoding` (`ffmpeg` settings, hardware encoder), and the batch optimisation: `queue`, `batch` (encode, verify, put in place), `quarantine` (originals set aside, then purged) |
+| `safety/`        | protected paths, checked before any deletion: `paths`, `caches`, `browsers`, `apps`, and `own` (Marge's own files) |
+| `system/`        | `fs` (space actually used, reveal, open, the only move-to-trash function), `places` (quick locations, volumes, network mounts), `volume` (capacity: total, used, free) |
+| `release/`       | `update` (looking for a newer release on GitHub), `selfupdate` (download, checksum, install in place, relaunch) |
+| `crash.rs`       | crash reports: `panic` hook, masking, prefilled GitHub issue                      |
+| `prefs.rs`       | preferences kept between launches (`settings.json`)                               |
+| `notices.rs`     | licence notices of the dependencies, embedded in the executable                  |
+| `util.rs`        | formatting of sizes, numbers, ages and dates; path canonicalisation               |
+| `error.rs`       | shared error type (`marge::Error`), messages in French                           |
 
 ## Interface
 
 | Module                                    | Role                                                            |
 |-------------------------------------------|-----------------------------------------------------------------|
-| `ui/app/`                                 | application state and window: background jobs, sidebar, top bar, screens, dialogs, shortcuts |
+| `ui/app/`                                 | application state (`mod.rs`), sections and views (`view.rs`), one frame of the window (`frame.rs`), background jobs (`jobs/`, one file per subject), video batches (`videos/`), sidebar, top bar, screens, dialogs, shortcuts |
 | `ui/views/`                               | one view per file: system overview, browsers, Analysis tabs (summary, explorer, files, suggestions), cleanup details, applications, settings |
 | `ui/widgets/`                             | widgets by family: layout, buttons, charts, treemap, dialogs    |
 | `i18n.rs` (library) and `locales/*.json`  | translation: the French text in the code is the key; `tr` / `trf` look it up in the English, Italian and German catalogs (falling back to French), the language follows the system or the settings; a test checks that every text has its three translations with the same placeholders |
@@ -61,7 +60,7 @@ cleanup / apps ──▶ targets to empty or uninstall ──▶ fs::trash_all �
 Principles:
 
 - **Background jobs.** Scanning, suggestions, cleanup, applications and updates run on named threads
-  (`ui/app/jobs.rs`). They send their result through a channel (`Msg`) that wakes the interface up; the
+  (`ui/app/jobs/`). They send their result through a channel (`Msg`) that wakes the interface up; the
   interface thread never blocks.
 - **Views without side effects.** Views are split into short functions that return what the user asked for (a
   navigation, an action) instead of changing state in the middle of drawing. That logic is tested without a

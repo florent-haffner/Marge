@@ -88,7 +88,7 @@ everything be thrown away in one move:
 - the data of extensions stays: where each origin has its own folder (Firefox `storage/default`, Chromium
   `IndexedDB`) theirs is skipped, and databases mixing sites and extensions (`Local Storage`, `Session Storage`,
   `Service Worker`, `WebStorage`, `webappsstore.sqlite`) are left whole, with the site data they hold;
-- Firefox history shares `places.sqlite` with the bookmarks: it is the only file edited (`src/firefox.rs`,
+- Firefox history shares `places.sqlite` with the bookmarks: it is the only file edited (`src/browsers/firefox.rs`,
   `safety::firefox_history_allowed`). `places.sqlite` and `favicons.sqlite` are first copied and the copies
   checked; visits and pages that are not bookmarked go in one exclusive transaction, cancelled if a bookmark
   changed or the file is damaged; then the icons of those sites. The copies hold the history, so only the user
@@ -133,8 +133,8 @@ everything be thrown away in one move:
 
 ## How it is guaranteed
 
-- **A single gateway.** Moves to the trash all go through `marge::fs::trash_all`, which checks every path with
-  the `src/safety.rs` rule its caller passes. Final emptying of caches (`marge::cleanup::empty`) only accepts
+- **A single gateway.** Moves to the trash all go through `marge::system::fs::trash_all`, which checks every path with
+  the `src/safety/` rule its caller passes. Final emptying of caches (`marge::cleaning::cleanup::empty`) only accepts
   cache folders recognised by `safety::cache_root_allowed`, and temporary ones by `safety::temp_root_allowed`. A deletion requested from the tree, the table, a
   suggestion or the cleanup is refused for a protected path, with a message saying so.
 - **The trash first.** Files go to the system trash, after a confirmation that lists the items. Only emptying
@@ -144,8 +144,8 @@ everything be thrown away in one move:
   fails (Windows, Linux), nothing else is removed.
 - **Non-destructive conversions.** The `ffmpeg` scripts write a new file next to the original and `ffmpeg -n`
   never overwrites.
-- **Tested.** The rules in `src/safety.rs` have unit tests, and an end-to-end scenario checks that cancelling
+- **Tested.** The rules in `src/safety/` have unit tests, and an end-to-end scenario checks that cancelling
   the trash dialog leaves the file in place.
 
-Any new destructive action must go through `src/safety.rs` (a repository rule, see
+Any new destructive action must go through `src/safety/` (a repository rule, see
 [Development](development.md)).

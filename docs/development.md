@@ -44,5 +44,5 @@ default: `cargo test -- --ignored`. Two ignored tests touch the machine and are 
 ## Repository rules
 
 - Commit messages in French, imperative mood, no prefix, with a body explaining the why as `- ` lists.
-- Every deletion goes through `src/safety.rs`.
+- Every deletion goes through `src/safety/`.
 - Ideas not handled right away go to `TODO.md`.

@@ -57,5 +57,5 @@ version and the system.
 
 `ffprobe`, when installed, reads video metadata locally. The suggested `ffmpeg` scripts are never run by Marge:
 you read them and run them yourself. The one exception is batch optimisation (« Optimiser automatiquement… » in the
-videos card, `src/transcode.rs`), which you start yourself: Marge then runs `ffmpeg` on your computer, in a local
+videos card, `src/video/`), which you start yourself: Marge then runs `ffmpeg` on your computer, in a local
 temporary folder; nothing is sent anywhere.

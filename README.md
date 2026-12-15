@@ -113,7 +113,7 @@ Marge never does anything silly to the system:
 
 - **no system file** and **no application data** is ever touched, on any platform: only listed caches and
   old temporary files can be emptied, never extensions, and secrets (`.ssh`, `.gnupg`, `.aws`…) as well as the hidden items of the home folder are excluded;
-- the rules in `src/safety.rs` apply to **every** action, whatever the button clicked;
+- the rules in `src/safety/` apply to **every** action, whatever the button clicked;
 - deletion goes **through the system trash**, after a confirmation that lists the items; only emptying caches
   and the trash is final, and it says so beforehand;
 - conversions delete nothing, and cookies, passwords and histories are never touched.

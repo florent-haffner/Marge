@@ -30,13 +30,13 @@
 | Files to compress                  | large logs and CSV files                                                           |
 | Temporary files                    | `.tmp`, `.part`, `.crdownload`, `.bak`… older than a week                          |
 
-Every suggestion goes through the same filter (`src/suggest/mod.rs`), which applies the
+Every suggestion goes through the same filter (`src/analysis/suggest/mod.rs`), which applies the
 [safeguards](safeguards.md): 1 MB minimum size, no hidden folder, no protected path.
 
 ## Video re-encoding
 
 The goal: the smallest possible file at visually equal quality, playable everywhere (TVs, Plex, phones,
-computers, VLC). The suggested `ffmpeg` script is built video by video from `ffprobe` (`src/suggest/video.rs`):
+computers, VLC). The suggested `ffmpeg` script is built video by video from `ffprobe` (`src/analysis/suggest/video.rs`, `src/video/encoding.rs`):
 
 | Aspect             | Setting                                                                                   |
 |--------------------|-------------------------------------------------------------------------------------------|
@@ -55,7 +55,7 @@ is never touched: the re-encoded file is written next to it (`.hevc.mp4`), witho
 
 ## Automatic batch optimisation
 
-« Optimiser automatiquement… » in the video card (`src/transcode.rs`) handles the checked videos one by one, on
+« Optimiser automatiquement… » in the video card (`src/video/`) handles the checked videos one by one, on
 this computer, even when they sit on a NAS:
 
 1. encoding into a local temporary folder (`marge-videos` in the system temporary folder), with the settings
