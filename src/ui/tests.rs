@@ -138,7 +138,7 @@ fn file_search_filters_the_table() {
     let dir = sample_folder();
     let mut h = start(dir.path(), View::Files);
     wait_for_analysis(&mut h);
-    h.state_mut().filter = crate::ui::views::FileFilter::all();
+    h.state_mut().filter = crate::ui::file_filter::FileFilter::all();
     h.run_steps(3);
     h.get_by_label("film.mkv");
 

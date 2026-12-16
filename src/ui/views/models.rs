@@ -11,6 +11,7 @@ use crate::i18n::{tr, trf};
 use crate::models::{Inventory, Model, Removal};
 use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
+use crate::ui::plans::ModelPlan;
 use crate::ui::theme::palette;
 use crate::ui::widgets::{
     self, Choice, Confirm, badge_heading, caption, card, chip, primary_button,
@@ -19,23 +20,6 @@ use crate::util;
 
 /// Rows shown before « Tout afficher ».
 const SHOWN: usize = 8;
-
-/// Models waiting for the user's go.
-pub struct ModelPlan {
-    pub models: Vec<Model>,
-    /// « J'ai vérifié la liste », needed for several models.
-    pub acknowledged: bool,
-}
-
-impl ModelPlan {
-    fn size(&self) -> u64 {
-        self.models.iter().map(|m| m.size).sum()
-    }
-
-    fn can_confirm(&self) -> bool {
-        self.models.len() < 2 || self.acknowledged
-    }
-}
 
 /// Identifies a model across measurements.
 pub(crate) fn key(m: &Model) -> String {

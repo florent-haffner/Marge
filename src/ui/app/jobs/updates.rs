@@ -9,10 +9,12 @@ impl MargeApp {
     /// failure (offline, rate limit) is silent: the check runs again at the
     /// next launch.
     pub fn check_for_update(&mut self) {
-        self.mailbox.spawn("update", |mb| match update::check() {
-            Ok(Some(release)) => mb.send(Msg::Update(release)),
-            Ok(None) => {}
-            Err(e) => eprintln!("mise à jour : {e}"),
+        self.mailbox.spawn("update", |mb| {
+            match update::check(crate::selfupdate::published) {
+                Ok(Some(release)) => mb.send(Msg::Update(release)),
+                Ok(None) => {}
+                Err(e) => eprintln!("mise à jour : {e}"),
+            }
         });
     }
 
@@ -55,10 +57,12 @@ impl MargeApp {
 
     /// Same, asked from the settings: the answer is always shown.
     pub fn check_for_update_now(&mut self) {
-        self.mailbox.spawn("update", |mb| match update::check() {
-            Ok(Some(release)) => mb.send(Msg::Update(release)),
-            Ok(None) => mb.send(Msg::UpdateChecked(None)),
-            Err(e) => mb.send(Msg::UpdateChecked(Some(e.to_string()))),
+        self.mailbox.spawn("update", |mb| {
+            match update::check(crate::selfupdate::published) {
+                Ok(Some(release)) => mb.send(Msg::Update(release)),
+                Ok(None) => mb.send(Msg::UpdateChecked(None)),
+                Err(e) => mb.send(Msg::UpdateChecked(Some(e.to_string()))),
+            }
         });
     }
 }

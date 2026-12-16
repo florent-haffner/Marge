@@ -105,8 +105,9 @@ pub fn disabled_by_env() -> bool {
 }
 
 /// Asks GitHub for the latest release; `Some` only when it is newer than this
-/// build. No release published yet is not an error.
-pub fn check() -> Result<Option<Release>> {
+/// build and `published` says this system's file is out. No release published
+/// yet is not an error.
+pub fn check(published: impl Fn(Version) -> bool) -> Result<Option<Release>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
         .user_agent(format!("Marge/{}", env!("CARGO_PKG_VERSION")))
@@ -127,8 +128,7 @@ pub fn check() -> Result<Option<Release>> {
         .map_err(|e| Error::Network(Box::new(e)))?;
     // A release is announced once this system's file is published: just after
     // the tag, it is still being built for a few minutes.
-    Ok(newer(parse_release(&body), Version::current())
-        .filter(|r| crate::release::selfupdate::published(r.version)))
+    Ok(newer(parse_release(&body), Version::current()).filter(|r| published(r.version)))
 }
 
 #[cfg(test)]
@@ -171,7 +171,7 @@ mod tests {
     #[test]
     #[ignore = "needs the network"]
     fn github_answers_the_latest_release() {
-        check().expect("GitHub reachable");
+        check(|_| true).expect("GitHub reachable");
     }
 
     #[test]

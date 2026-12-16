@@ -5,11 +5,12 @@
 use crate::i18n::{tr, trf};
 use egui::{Align, Color32, Layout, Ui, vec2};
 
-use super::{FileFilter, Nav, ellipsize};
+use super::{Nav, ellipsize};
 use crate::model::{Category, ROOT, Tree};
 use crate::stats::{Bucket, DAY, Stats};
 use crate::suggest::Suggestion;
 use crate::ui::app::MargeApp;
+use crate::ui::file_filter::FileFilter;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, category_color, palette, series_color, severity_color};

@@ -6,24 +6,8 @@
 use crate::cleanup::{Group, Target};
 use crate::i18n::{tr, trf};
 use crate::ui::app::MargeApp;
+use crate::ui::plans::SmartPlan;
 use crate::util;
-
-/// The smart cleanup waiting for the user's go: each proposed target with
-/// its checkbox, and whether to also schedule the weekly run.
-pub struct SmartPlan {
-    pub items: Vec<(Target, bool)>,
-    pub weekly: bool,
-}
-
-impl SmartPlan {
-    pub fn selected(&self) -> impl Iterator<Item = &Target> {
-        self.items.iter().filter(|(_, on)| *on).map(|(t, _)| t)
-    }
-
-    pub fn selected_size(&self) -> u64 {
-        self.selected().map(|t| t.size).sum()
-    }
-}
 
 /// Below this, there is nothing worth a button: caches that rebuild within
 /// seconds of a cleanup must not bring the « Nettoyer » button back.

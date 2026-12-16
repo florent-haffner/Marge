@@ -30,7 +30,8 @@ use crate::scan::{Progress, ScanOptions};
 use crate::stats::Stats;
 use crate::suggest::Suggestion;
 use crate::tabs::{Browser, Tab};
-use crate::ui::views::{FileFilter, SmartPlan};
+use crate::ui::file_filter::FileFilter;
+use crate::ui::plans::{BrowserPicks, ModelPlan, PrivacyPlan, SmartPlan};
 use crate::update::Release;
 use crate::util;
 use crate::volume::{self, Space};
@@ -165,8 +166,8 @@ pub struct MargeApp {
     /// Browsers whose data the system keeps from Marge (macOS).
     pub privacy_blocked: Vec<Browser>,
     /// What the user ticked in the browsers card.
-    pub browser_picks: crate::ui::views::BrowserPicks,
-    pub pending_privacy: Option<crate::ui::views::PrivacyPlan>,
+    pub browser_picks: BrowserPicks,
+    pub pending_privacy: Option<PrivacyPlan>,
     /// Local AI models: `None` until measured.
     pub models: Option<crate::models::Inventory>,
     pub models_busy: bool,
@@ -174,7 +175,7 @@ pub struct MargeApp {
     pub model_picks: std::collections::HashSet<String>,
     /// Every model listed, not only the largest.
     pub models_all: bool,
-    pub pending_models: Option<crate::ui::views::ModelPlan>,
+    pub pending_models: Option<ModelPlan>,
     /// Screenshots: demo models shown, the overview scrolled to them.
     pub models_demo: bool,
     /// The cleanup targets listed one by one on the overview.

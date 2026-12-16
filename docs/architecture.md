@@ -42,7 +42,7 @@ The library is grouped by role, one folder each:
 | `video/`         | `probe` (what `ffprobe` reads), `encoding` (`ffmpeg` settings, hardware encoder), and the batch optimisation: `queue`, `batch` (encode, verify, put in place), `quarantine` (originals set aside, then purged) |
 | `safety/`        | protected paths, checked before any deletion: `paths`, `caches`, `browsers`, `apps`, `models` (the model folders that may go) and `own` (Marge's own files) |
 | `system/`        | `fs` (space actually used, reveal, open, the only move-to-trash function), `places` (quick locations, volumes, network mounts), `volume` (capacity: total, used, free) |
-| `release/`       | `update` (looking for a newer release on GitHub), `selfupdate` (download, checksum, install in place, relaunch) |
+| `release/`       | `update` (looking for a newer release on GitHub, announced once `selfupdate` finds this system's file published), `selfupdate` (download, checksum, install in place, relaunch) |
 | `crash.rs`       | crash reports: `panic` hook, masking, prefilled GitHub issue                      |
 | `prefs.rs`       | preferences kept between launches (`settings.json`)                               |
 | `notices.rs`     | licence notices of the dependencies, embedded in the executable                  |
@@ -86,6 +86,7 @@ confirmation (`ui/views/models.rs`).
 | `ui/app/`                                 | application state (`mod.rs`), sections and views (`view.rs`), one frame of the window (`frame.rs`), background jobs (`jobs/`, one file per subject), video batches (`videos/`), sidebar, top bar, screens, dialogs, shortcuts |
 | `ui/views/`                               | one view per file: system overview, browsers, local AI models, Analysis tabs (summary, explorer, files, suggestions), cleanup details, applications, settings |
 | `ui/widgets/`                             | widgets by family: layout, buttons, charts, treemap, dialogs    |
+| `ui/file_filter.rs`, `ui/plans.rs`        | state shared by the app and the views: the file table filter, and what waits for the user's go (smart cleanup, browser data, models) |
 | `i18n.rs` (library) and `locales/*.json`  | translation: the French text in the code is the key; `tr` / `trf` look it up in the English, Italian and German catalogs (falling back to French), the language follows the system or the settings; a test checks that every text has its three translations with the same placeholders |
 | `ui/fonts.rs`, `icons.rs`, `theme.rs`, `png.rs` | system font, icons (including the drawn application icon), light and dark palettes, PNG writing |
 

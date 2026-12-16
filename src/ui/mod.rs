@@ -1,6 +1,8 @@
 pub mod app;
+pub mod file_filter;
 pub mod fonts;
 pub mod icons;
+pub mod plans;
 pub mod png;
 pub mod theme;
 pub mod views;

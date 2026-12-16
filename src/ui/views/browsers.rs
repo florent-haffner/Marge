@@ -3,7 +3,6 @@
 //! cleared after a confirmation. Only the cache is ticked by default.
 
 use crate::i18n::{tr, trf};
-use std::collections::HashSet;
 
 use egui::{Align, Align2, CornerRadius, Layout, Rect, Sense, Stroke, StrokeKind, Ui, vec2};
 
@@ -13,34 +12,12 @@ use crate::tabs::Browser;
 use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
+use crate::ui::plans::{BrowserPicks, PrivacyPlan};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{
     self, Choice, Confirm, badge_heading, caption, card, primary_button, secondary_button,
 };
 use crate::util;
-
-/// What the user ticked: caches are on unless unticked, the rest off
-/// unless ticked.
-#[derive(Debug, Default, Clone)]
-pub struct BrowserPicks {
-    pub cache_off: HashSet<String>,
-    pub data_on: HashSet<(Browser, Kind)>,
-}
-
-/// Browser data waiting for the user's go.
-pub struct PrivacyPlan {
-    pub items: Vec<Item>,
-    pub caches: Vec<Target>,
-    /// Open browser that Marge will close first, announced in the dialog.
-    pub quit: Option<Browser>,
-}
-
-impl PrivacyPlan {
-    fn size(&self) -> u64 {
-        self.items.iter().map(|i| i.size).sum::<u64>()
-            + self.caches.iter().map(|t| t.size).sum::<u64>()
-    }
-}
 
 /// One line of the card: a browser, its cache target and its other data.
 pub(crate) struct Row<'a> {
