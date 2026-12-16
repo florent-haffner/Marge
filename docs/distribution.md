@@ -2,7 +2,8 @@
 
 ## Publishing a version
 
-1. Bump `version` in `Cargo.toml` and commit.
+1. Bump `version` in `Cargo.toml`, write the « What's new » section of
+   [`.github/release-notes.md`](../.github/release-notes.md) (the release's text), and commit.
 2. Create and push the matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. The [`release.yml`](../.github/workflows/release.yml) workflow:
    - checks that the tag matches the version and creates the tag's GitHub release, as a draft;

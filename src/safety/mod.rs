@@ -9,17 +9,20 @@
 //! - `caches`: cache and temporary folders that may be emptied;
 //! - `browsers`: browser files that may go, or be edited;
 //! - `apps`: applications, their leftovers, and Marge's own update;
+//! - `models`: the folders of local AI models that may go to the trash;
 //! - `own`: the files Marge writes itself, and the originals it set aside.
 
 mod apps;
 mod browsers;
 mod caches;
+mod models;
 mod own;
 mod paths;
 
 pub use apps::{app_bundle_allowed, uninstall_allowed, update_target_allowed};
 pub use browsers::{browser_data_allowed, firefox_history_allowed};
 pub use caches::{cache_root_allowed, temp_item_kept, temp_root_allowed};
+pub use models::model_dir_allowed;
 pub use own::{
     own_firefox_backup, own_schedule_file, own_state_file, own_video_part, own_video_temp,
     quarantine_purge_allowed,

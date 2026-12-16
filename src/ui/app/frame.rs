@@ -111,6 +111,7 @@ impl eframe::App for MargeApp {
             ctx.request_repaint_after(Duration::from_millis(500));
         }
         self.privacy_modal(&ctx);
+        self.models_modal(&ctx);
         self.toast_ui(&ctx);
     }
 }

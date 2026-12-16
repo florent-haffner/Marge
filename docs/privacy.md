@@ -53,6 +53,20 @@ that you read and send yourself, or copies the report. Dismissed or reported, it
 stays, renamed `… .vu.txt`). « Signaler un bug… » in « À propos » opens an empty issue that only holds the
 version and the system.
 
+## Local AI models
+
+To list the models, Marge reads files on this machine only: Ollama's manifests, Docker's `models.json`, the
+Hugging Face and LM Studio folders, and the names and sizes of large GGUF and safetensors files in the home
+folder. It starts no tool and sends nothing. Removing a model runs `ollama rm` or `docker model rm` locally, which
+only talk to the tool on this machine.
+
+## MCP server
+
+`Marge --mcp` answers the AI assistant that started it, on this machine, and opens no network port. What it
+answers (paths and names of folders and files, sizes, model names) is read by that assistant: with a cloud
+assistant such as Claude, it is sent to the assistant's provider like the rest of the conversation. Ask only
+about folders you are willing to share. The server reads and never deletes.
+
 ## External tools
 
 `ffprobe`, when installed, reads video metadata locally. The suggested `ffmpeg` scripts are never run by Marge:

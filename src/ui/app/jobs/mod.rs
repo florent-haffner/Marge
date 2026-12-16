@@ -6,6 +6,7 @@ mod analysis;
 mod applications;
 mod browsers;
 mod cleaning;
+mod models;
 mod updates;
 
 use super::{MargeApp, Phase, UpdateJob};
@@ -67,6 +68,10 @@ pub(super) enum Msg {
     Privacy(Vec<crate::privacy::Item>, Vec<Browser>),
     /// Browser data cleared: bytes freed, what could not be removed.
     PrivacyCleared(u64, Vec<marge::Error>),
+    /// Local AI models found on disk.
+    Models(crate::models::Inventory),
+    /// Models removed: how many, bytes freed, what could not be removed.
+    ModelsRemoved(usize, u64, Vec<marge::Error>),
 }
 
 /// Sending half of the job channel. Every message wakes the UI up.
@@ -176,6 +181,27 @@ impl MargeApp {
                         ),
                     }
                 }
+                Msg::Models(_) if self.models_demo => self.models_busy = false,
+                Msg::Models(inv) => {
+                    self.models = Some(inv);
+                    self.models_busy = false;
+                }
+                Msg::ModelsRemoved(n, freed, failed) => match failed.first() {
+                    None => self.toast(
+                        trf(
+                            "{} modèle(s) supprimé(s) · {} libérés",
+                            &[&n, &util::size(freed)],
+                        ),
+                        true,
+                    ),
+                    Some(e) => self.toast(
+                        trf(
+                            "{} libérés · {} modèle(s) laissé(s) — {}",
+                            &[&util::size(freed), &failed.len(), &e],
+                        ),
+                        false,
+                    ),
+                },
                 Msg::Batch(event) => self.on_batch(event),
                 Msg::Hardware(found) => self.hw_encoder = Some(found),
                 Msg::Quarantines(list) => self.quarantines = list,

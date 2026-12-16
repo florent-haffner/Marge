@@ -9,6 +9,7 @@ mod browsers;
 mod cleanup;
 mod explorer;
 mod files;
+mod models;
 mod settings;
 mod smart;
 mod suggestions;
@@ -17,6 +18,7 @@ mod system;
 
 pub use browsers::{BrowserPicks, PrivacyPlan};
 pub use files::FileFilter;
+pub use models::{ModelPlan, demo_models};
 pub use smart::SmartPlan;
 
 use crate::i18n::trf;

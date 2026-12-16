@@ -1,3 +1,13 @@
+## What's new in 0.2.0
+
+- **Local AI models**: a new card of the overview lists the models of Ollama, Docker Model Runner, the Hugging Face
+  cache, LM Studio and loose GGUF or safetensors files of 500 MB or more, with their format, quantization, size,
+  last use and probable duplicates. Ticked models are removed after a confirmation, by `ollama rm` or
+  `docker model rm` for those tools, to the trash for the others.
+- **MCP server**: `Marge --mcp` lets an AI assistant such as Claude Code read the disk overview, analyse a folder,
+  list suggestions, preview the cleanup and list the local models. Read-only: deleting stays in the window. To
+  register it: `claude mcp add --scope user marge -- /Applications/Marge.app/Contents/MacOS/Marge --mcp`.
+
 ## Installation
 
 **macOS** (Apple Silicon and Intel, macOS 11 or later)

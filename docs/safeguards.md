@@ -23,7 +23,7 @@ originals kept 30 days, duplicates verified byte for byte, and files modified si
   `~/.thunderbird`, `~/.steam`, `~/.var`…) is protected, on every platform. Only the contents of the caches and
   trash folders that the Cleanup tab empties stay reachable: `~/.cache`, `~/.local/share/Trash`,
   `~/.npm/_cacache`, `~/.cargo/registry/cache` and `~/.Trash` (macOS). These folders stay visible in the scan,
-  as they are often heavy.
+  as they are often heavy. Local AI models are the only other exception, below.
 - **Browsers**: cookies, passwords and histories are never touched; only caches are.
 
 ## What suggestions never offer
@@ -130,6 +130,27 @@ everything be thrown away in one move:
   units), checked by `safety::own_schedule_file`; a job left under the application's former name is removed
   and replaced at launch;
 - the card in the Cleanup tab says what will be emptied, with sizes, before « Activer » is clicked.
+
+## Local AI models
+
+- the card only measures: nothing is removed before models are ticked, listed in a confirmation that says how each
+  one goes, and confirmed (with « J'ai vérifié la liste » for several);
+- Ollama and Docker Model Runner models are removed **by the tool itself** (`ollama rm`, `docker model rm`), so
+  that a blob shared with another model stays; Marge never deletes their files. If the tool cannot be found, the
+  model cannot be ticked for removal and the card says why;
+- in the Hugging Face cache and LM Studio, which live in hidden folders otherwise protected, only one model folder
+  at a time may go to the trash (`safety::model_dir_allowed`): a `models--<org>--<name>` folder directly in a hub
+  cache, or a `<publisher>/<repository>` folder directly in an LM Studio model folder, inside the home folder,
+  never through a link; never the cache itself, its other files (`token`, `.locks`), nor anything in `.ollama`
+  or `.docker`. Unit tests check each case;
+- loose GGUF and safetensors files go to the trash like any user file, under the usual rules;
+- detection reads only; a test checks that nothing is removed while models are listed.
+
+## MCP server
+
+`Marge --mcp` has no tool that deletes, moves or edits: overview, folder analysis, suggestions, cleanup preview
+and models list only read (a test checks that every tool declares itself read-only). Whatever an assistant asks,
+deleting happens in the window, behind the confirmations above.
 
 ## How it is guaranteed
 

@@ -10,6 +10,9 @@
 //!   sessions on demand, [`browsers::firefox`] edits the database Firefox keeps
 //!   its history in, [`browsers::tabs`] saves then closes browser tabs;
 //! - [`apps`] uninstalls applications;
+//! - [`models`] finds the local AI models (Ollama, Docker, Hugging Face,
+//!   LM Studio, loose GGUF files) and removes one on demand;
+//! - [`mcp`] serves the read-only part of the core to AI assistants (`Marge --mcp`);
 //! - [`video`] optimises a batch of videos and keeps their originals aside;
 //! - [`safety`] decides what may ever be deleted;
 //! - [`system`]: [`system::fs`] is the only path to the trash,
@@ -35,6 +38,8 @@ pub mod cleaning;
 pub mod crash;
 pub mod error;
 pub mod i18n;
+pub mod mcp;
+pub mod models;
 pub mod notices;
 pub mod prefs;
 pub mod release;
