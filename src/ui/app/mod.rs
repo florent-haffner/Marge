@@ -23,7 +23,6 @@ use super::theme;
 use crate::apps::{App, Leftover};
 use crate::autoclean;
 use crate::cleanup::Target;
-use crate::format;
 use crate::model::{NodeId, ROOT, Tree};
 use crate::places::{self, Place};
 use crate::prefs::ThemeChoice;
@@ -370,7 +369,7 @@ impl MargeApp {
     pub fn stats(&mut self) -> Option<&Stats> {
         let tree = self.tree.as_ref()?;
         if self.stats.as_ref().is_none_or(|s| s.focus != self.focus) {
-            self.stats = Some(Stats::compute(tree, self.focus, format::now()));
+            self.stats = Some(Stats::compute(tree, self.focus, crate::system::now()));
         }
         self.stats.as_ref()
     }

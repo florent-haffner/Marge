@@ -439,7 +439,7 @@ mod tests {
         assert_eq!(parse_sha256("pas une empreinte"), None);
         assert_eq!(parse_sha256(""), None);
 
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let f = dir.path().join("abc");
         std::fs::write(&f, b"abc").unwrap();
         assert_eq!(
@@ -450,7 +450,7 @@ mod tests {
 
     #[test]
     fn archives_are_searched_for_the_executable() {
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let inner = dir.path().join("Marge-0.3.1-x86_64-unknown-linux-gnu");
         std::fs::create_dir_all(&inner).unwrap();
         std::fs::write(inner.join("README.md"), b"").unwrap();
@@ -466,7 +466,7 @@ mod tests {
     #[ignore = "needs a .dmg built by make dmg (macOS)"]
     fn real_mac_install() {
         let dmg = PathBuf::from(std::env::var_os("MARGE_TEST_DMG").expect("MARGE_TEST_DMG"));
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let target = dir.path().join("Marge.app");
         std::fs::create_dir_all(target.join("Contents/MacOS")).unwrap();
         std::fs::write(target.join("Contents/MacOS/vieux"), b"ancienne version").unwrap();

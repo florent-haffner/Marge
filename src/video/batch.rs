@@ -134,7 +134,7 @@ pub fn run(
         on_event(Event::Started {
             index,
             total,
-            name: crate::format::folder_name(&input),
+            name: crate::system::fs::folder_name(&input),
         });
         let outcome = optimise(&input, &queue.root, queue.encoder, control, &mut |f| {
             on_event(Event::Progress(f))
@@ -175,7 +175,7 @@ pub fn optimise(
     if final_path != input && final_path.exists() {
         return Err(fail(&trf(
             "{} existe déjà",
-            &[&crate::format::folder_name(&final_path)],
+            &[&crate::system::fs::folder_name(&final_path)],
         )));
     }
     let kept_at = quarantine_path(root, input).ok_or_else(|| fail(tr("hors du dossier choisi")))?;
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn a_stopped_batch_keeps_its_queue() {
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let file = dir.path().join("queue.json");
         let queue = Queue {
             root: dir.path().to_path_buf(),
@@ -449,7 +449,7 @@ mod tests {
     #[test]
     #[ignore = "needs ffmpeg, takes a minute"]
     fn real_batch() {
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let root = dir.path().join("Séries");
         let season = root.join("Show/Saison 1");
         std::fs::create_dir_all(&season).unwrap();

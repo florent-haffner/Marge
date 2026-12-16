@@ -98,7 +98,7 @@ impl MargeApp {
                             p.accent,
                             40.0,
                             text(
-                                trf("Analyse de {}", &[&format::folder_name(&target)]),
+                                trf("Analyse de {}", &[&crate::system::fs::folder_name(&target)]),
                                 17.0,
                                 Weight::Semibold,
                             ),

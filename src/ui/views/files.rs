@@ -35,7 +35,7 @@ impl MargeApp {
         {
             return v.clone();
         }
-        let v = self.filter.apply(tree, self.focus, format::now());
+        let v = self.filter.apply(tree, self.focus, crate::system::now());
         self.files_cache = Some((self.filter.clone(), self.focus, v.clone()));
         v
     }

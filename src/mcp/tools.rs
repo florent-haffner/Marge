@@ -193,7 +193,7 @@ fn entry(tree: &Tree, id: NodeId) -> Value {
 
 fn analyze_folder(path: &Path, limit: usize) -> Result<Value, String> {
     let tree = scan_folder(path)?;
-    let stats = Stats::compute(&tree, ROOT, format::now());
+    let stats = Stats::compute(&tree, ROOT, crate::system::now());
     let mut files = tree.files_under(ROOT);
     files.sort_by_key(|&id| std::cmp::Reverse(tree.node(id).size));
     files.truncate(limit);
@@ -215,7 +215,7 @@ fn analyze_folder(path: &Path, limit: usize) -> Result<Value, String> {
 fn suggestions(path: &Path, limit: usize) -> Result<Value, String> {
     let tree = scan_folder(path)?;
     let cfg = suggest::Config {
-        now: format::now(),
+        now: crate::system::now(),
         // Probing every video with ffprobe is slow: the extension is enough here.
         probe_videos: false,
         hash_duplicates: true,

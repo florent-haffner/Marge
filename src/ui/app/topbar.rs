@@ -28,11 +28,11 @@ enum Pick {
 pub(crate) fn picker_labels(scanning: Option<&Path>, tree: Option<&Tree>) -> (String, String) {
     match (scanning, tree) {
         (Some(target), _) => (
-            format::folder_name(target),
+            crate::system::fs::folder_name(target),
             tr("Analyse en cours…").to_owned(),
         ),
         (None, Some(t)) => (
-            format::folder_name(&t.root_path),
+            crate::system::fs::folder_name(&t.root_path),
             trf(
                 "{} · {} fichiers",
                 &[&format::size(t.root().size), &format::count(t.root().files)],
@@ -133,8 +133,12 @@ impl MargeApp {
         let mut go = None;
         ui.horizontal(|ui| {
             let p = palette(ui.ctx());
-            let root =
-                text(format::folder_name(&tree.root_path), 13.0, Weight::Regular).color(p.muted);
+            let root = text(
+                crate::system::fs::folder_name(&tree.root_path),
+                13.0,
+                Weight::Regular,
+            )
+            .color(p.muted);
             if ui.add(egui::Button::new(root).frame(false)).clicked() {
                 go = Some(crate::model::ROOT);
             }

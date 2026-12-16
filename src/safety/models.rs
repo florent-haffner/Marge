@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn links_are_refused() {
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let real = dir.path().join("real");
         std::fs::create_dir(&real).unwrap();
         let link = dir.path().join("models--a--b");

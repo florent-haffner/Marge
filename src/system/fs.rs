@@ -1,5 +1,6 @@
 //! File system helpers shared by the scanner, the cleaners and the UI:
-//! directory sizes, moving to the trash, revealing and opening files.
+//! directory sizes, moving to the trash, revealing and opening files, resolved
+//! paths and folder names.
 
 use crate::i18n::tr;
 use std::collections::HashSet;
@@ -200,13 +201,70 @@ pub fn open(path: &Path) {
     let _ = open::that_detached(path);
 }
 
+/// Last component of a path, or the whole path for a root such as `/`.
+pub fn folder_name(p: &std::path::Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| p.display().to_string())
+}
+
+/// The absolute, resolved form of `path`, without the `\\?\` prefix that
+/// Windows adds: `C:\Users\…` rather than `\\?\C:\Users\…`, so that paths
+/// compare, display and pass the safety rules like the ones users type.
+pub fn canonical(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let c = path.canonicalize()?;
+    Ok(if cfg!(windows) { strip_verbatim(c) } else { c })
+}
+
+/// `\\?\C:\x` → `C:\x`, `\\?\UNC\server\share` → `\\server\share`.
+pub(crate) fn strip_verbatim(p: std::path::PathBuf) -> std::path::PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}").into();
+    }
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => rest.into(),
+        _ => p,
+    }
+}
+
+/// Temporary directory for tests, inside the project when it lies in the
+/// user's home (where Marge is allowed to delete), in the home otherwise
+/// (a CI checkout on another drive).
+#[cfg(test)]
+pub fn test_dir() -> tempfile::TempDir {
+    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let base = match crate::system::places::home() {
+        Some(h) if !project.starts_with(&h) => h.join("marge-test-tmp"),
+        _ => project.join("target/test-tmp"),
+    };
+    std::fs::create_dir_all(&base).unwrap();
+    tempfile::tempdir_in(base).unwrap()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn verbatim_prefixes_are_dropped() {
+        use std::path::PathBuf;
+        let s = |p: &str| strip_verbatim(PathBuf::from(p));
+        assert_eq!(s(r"\\?\C:\Users\a"), PathBuf::from(r"C:\Users\a"));
+        assert_eq!(s(r"\\?\UNC\nas\films"), PathBuf::from(r"\\nas\films"));
+        assert_eq!(s(r"\\?\Volume{x}\a"), PathBuf::from(r"\\?\Volume{x}\a"));
+        assert_eq!(s("/home/a"), PathBuf::from("/home/a"));
+    }
+
+    #[test]
+    fn folder_name_is_the_last_component() {
+        assert_eq!(folder_name(std::path::Path::new("/a/demo")), "demo");
+        assert_eq!(folder_name(std::path::Path::new("/")), "/");
+    }
+
+    #[test]
     fn refused_paths_are_never_touched() {
-        let dir = crate::format::test_dir();
+        let dir = test_dir();
         let f = dir.path().join("keep.txt");
         fs::write(&f, b"x").unwrap();
         let out = trash_all([f.as_path()], |_| false);
@@ -217,7 +275,7 @@ mod tests {
 
     #[test]
     fn scripts_are_written_executable() {
-        let dir = crate::format::test_dir();
+        let dir = test_dir();
         let f = dir.path().join("x.sh");
         write_script(&f, "#!/bin/sh\n").unwrap();
         assert_eq!(fs::read_to_string(&f).unwrap(), "#!/bin/sh\n");
@@ -235,7 +293,7 @@ mod tests {
 
     #[test]
     fn sizes_a_tree() {
-        let dir = crate::format::test_dir();
+        let dir = test_dir();
         fs::create_dir_all(dir.path().join("a/b")).unwrap();
         fs::write(dir.path().join("a/b/x"), vec![0u8; 1000]).unwrap();
         fs::write(dir.path().join("y"), vec![0u8; 24]).unwrap();

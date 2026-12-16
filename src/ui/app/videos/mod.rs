@@ -279,7 +279,9 @@ impl MargeApp {
                 batch.sample();
             }
             Event::Done(Ok(r)) => {
-                batch.done.push((format::folder_name(&r.output), r.saved));
+                batch
+                    .done
+                    .push((crate::system::fs::folder_name(&r.output), r.saved));
                 batch.saved += r.saved;
                 // The original left the analysed folder.
                 if let Some(tree) = self.tree.as_mut()
@@ -290,7 +292,9 @@ impl MargeApp {
                     self.prune_suggestions();
                 }
             }
-            Event::Done(Err((path, why))) => batch.skipped.push((format::folder_name(&path), why)),
+            Event::Done(Err((path, why))) => batch
+                .skipped
+                .push((crate::system::fs::folder_name(&path), why)),
             Event::Finished(rest) => {
                 if let Some(b) = self.batch.take() {
                     let report = BatchReport {
@@ -322,7 +326,7 @@ impl MargeApp {
             action = resume_card(ui, q);
             ui.add_space(10.0);
         }
-        let now = format::now();
+        let now = crate::system::now();
         for q in &self.quarantines {
             if let Some(a) = quarantine_card(ui, q, now) {
                 action = Some(a);

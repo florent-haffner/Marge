@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn settings_saved_under_the_former_name_are_taken_over() {
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let old = dir.path().join("Relief/settings.json");
         let new = dir.path().join("Marge/settings.json");
         let prefs = Prefs {
@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn round_trip_and_defaults() {
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         let f = dir.path().join("sub/settings.json");
         assert_eq!(Prefs::load_from(&f), Prefs::default());
         let p = Prefs {

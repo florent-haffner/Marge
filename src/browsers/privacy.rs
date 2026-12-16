@@ -349,7 +349,7 @@ mod tests {
                 "chrome-extension_abcdef_0.indexeddb.leveldb",
             ),
         ] {
-            let profile = crate::format::test_dir();
+            let profile = crate::system::fs::test_dir();
             let dir = profile.path().join(dir);
             for name in [site, ext] {
                 std::fs::create_dir_all(dir.join(name)).unwrap();

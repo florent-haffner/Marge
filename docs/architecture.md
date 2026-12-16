@@ -41,12 +41,12 @@ The library is grouped by role, one folder each:
 | `mcp/`           | MCP server on stdio (`Marge --mcp`): JSON-RPC protocol (`mod.rs`) and read-only tools (`tools.rs`) that call `analysis`, `cleaning`, `models` and `system` |
 | `video/`         | `probe` (what `ffprobe` reads), `encoding` (`ffmpeg` settings, hardware encoder), and the batch optimisation: `queue`, `batch` (encode, verify, put in place), `quarantine` (originals set aside, then purged) |
 | `safety/`        | protected paths, checked before any deletion: `paths`, `caches`, `browsers`, `apps`, `models` (the model folders that may go) and `own` (Marge's own files) |
-| `system/`        | `fs` (space actually used, reveal, open, the only move-to-trash function), `places` (quick locations, volumes, network mounts), `volume` (capacity: total, used, free) |
+| `system/`        | `fs` (space actually used, reveal, open, the only move-to-trash function, path canonicalisation, test folders), `places` (quick locations, volumes, network mounts), `volume` (capacity: total, used, free), the clock (`now`) |
 | `release/`       | `update` (looking for a newer release on GitHub, announced once `selfupdate` finds this system's file published), `selfupdate` (download, checksum, install in place, relaunch) |
 | `crash.rs`       | crash reports: `panic` hook, masking, prefilled GitHub issue                      |
 | `prefs.rs`       | preferences kept between launches (`settings.json`)                               |
 | `notices.rs`     | licence notices of the dependencies, embedded in the executable                  |
-| `format.rs`      | formatting of sizes, numbers, ages and dates; path canonicalisation               |
+| `format.rs`      | formatting of sizes, numbers, ages and dates, as the interface shows them         |
 | `error.rs`       | shared error type (`marge::Error`), messages in French                           |
 
 ## MCP server

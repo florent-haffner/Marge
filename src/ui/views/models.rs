@@ -327,7 +327,7 @@ pub fn demo_models() -> Inventory {
     use crate::models::{Format, Tool};
     let home = crate::places::home().unwrap_or_default();
     let day = 86_400;
-    let now = format::now();
+    let now = crate::system::now();
     let m = |tool, name: &str, format, quant: Option<&str>, gb: f64, days: i64, removal| Model {
         tool,
         name: name.into(),

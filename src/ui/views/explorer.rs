@@ -65,7 +65,7 @@ pub(crate) fn visible_rows(tree: &Tree, expanded: &HashSet<NodeId>) -> Vec<(Node
 /// Name shown for a node: the scanned folder's own name for the root.
 pub(crate) fn node_title(tree: &Tree, id: NodeId) -> String {
     if id == ROOT {
-        format::folder_name(&tree.root_path)
+        crate::system::fs::folder_name(&tree.root_path)
     } else {
         tree.node(id).name.to_string()
     }

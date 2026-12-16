@@ -95,7 +95,9 @@ impl MargeApp {
             let n = list.len();
             let result = tabs::save_dir()
                 .ok_or(marge::Error::NoHome)
-                .and_then(|dir| tabs::save_and_close(b, list, &dir, &format::stamp(format::now())))
+                .and_then(|dir| {
+                    tabs::save_and_close(b, list, &dir, &format::stamp(crate::system::now()))
+                })
                 .map(|path| (n, path));
             mb.send(Msg::TabsClosed(b, result));
         });

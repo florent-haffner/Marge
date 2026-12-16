@@ -1,4 +1,4 @@
-//! Formatting of sizes, counts, ages and dates, and the current time.
+//! Formatting of sizes, counts, ages and dates, as the interface shows them.
 
 use crate::analysis::stats::{DAY, YEAR};
 use crate::i18n::{self, Lang, tr, trf};
@@ -85,67 +85,9 @@ pub fn stamp(ts: i64) -> String {
     }
 }
 
-/// Last component of a path, or the whole path for a root such as `/`.
-pub fn folder_name(p: &std::path::Path) -> String {
-    p.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| p.display().to_string())
-}
-
-pub fn now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
-}
-
-/// The absolute, resolved form of `path`, without the `\\?\` prefix that
-/// Windows adds: `C:\Users\…` rather than `\\?\C:\Users\…`, so that paths
-/// compare, display and pass the safety rules like the ones users type.
-pub fn canonical(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
-    let c = path.canonicalize()?;
-    Ok(if cfg!(windows) { strip_verbatim(c) } else { c })
-}
-
-/// `\\?\C:\x` → `C:\x`, `\\?\UNC\server\share` → `\\server\share`.
-pub(crate) fn strip_verbatim(p: std::path::PathBuf) -> std::path::PathBuf {
-    let s = p.to_string_lossy();
-    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
-        return format!(r"\\{rest}").into();
-    }
-    match s.strip_prefix(r"\\?\") {
-        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => rest.into(),
-        _ => p,
-    }
-}
-
-/// Temporary directory for tests, inside the project when it lies in the
-/// user's home (where Marge is allowed to delete), in the home otherwise
-/// (a CI checkout on another drive).
-#[cfg(test)]
-pub fn test_dir() -> tempfile::TempDir {
-    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let base = match crate::system::places::home() {
-        Some(h) if !project.starts_with(&h) => h.join("marge-test-tmp"),
-        _ => project.join("target/test-tmp"),
-    };
-    std::fs::create_dir_all(&base).unwrap();
-    tempfile::tempdir_in(base).unwrap()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn verbatim_prefixes_are_dropped() {
-        use std::path::PathBuf;
-        let s = |p: &str| strip_verbatim(PathBuf::from(p));
-        assert_eq!(s(r"\\?\C:\Users\a"), PathBuf::from(r"C:\Users\a"));
-        assert_eq!(s(r"\\?\UNC\nas\films"), PathBuf::from(r"\\nas\films"));
-        assert_eq!(s(r"\\?\Volume{x}\a"), PathBuf::from(r"\\?\Volume{x}\a"));
-        assert_eq!(s("/home/a"), PathBuf::from("/home/a"));
-    }
 
     #[test]
     fn formats() {
@@ -156,7 +98,5 @@ mod tests {
         assert_eq!(size(367_000_000), "367\u{a0}Mo");
         assert_eq!(age(3 * DAY), "3 j");
         assert_eq!(age(3 * YEAR), "3,0 ans");
-        assert_eq!(folder_name(std::path::Path::new("/a/demo")), "demo");
-        assert_eq!(folder_name(std::path::Path::new("/")), "/");
     }
 }

@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn processes_are_matched_by_name() {
-        let dir = crate::format::test_dir();
+        let dir = crate::system::fs::test_dir();
         for (pid, comm) in [
             ("12", "chrome\n"),
             ("13", "firefox-bin\n"),

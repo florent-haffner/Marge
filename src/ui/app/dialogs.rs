@@ -306,7 +306,7 @@ impl MargeApp {
             ui.add_space(8.0);
             ui.label(
                 text(
-                    trf("{}  La liste sera enregistrée dans Documents › Marge › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).", &[&ph::FLOPPY_DISK, &format::stamp(format::now())]),
+                    trf("{}  La liste sera enregistrée dans Documents › Marge › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).", &[&ph::FLOPPY_DISK, &format::stamp(crate::system::now())]),
                     12.5,
                     Weight::Regular,
                 )

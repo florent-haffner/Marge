@@ -10,7 +10,7 @@ use marge::analysis::{model, scan, stats, suggest};
 use marge::browsers::{firefox, privacy, tabs};
 use marge::cleaning::{autoclean, cleanup};
 use marge::release::{selfupdate, update};
-use marge::system::{fs, places, volume};
+use marge::system::{self, fs, places, volume};
 use marge::{apps, crash, format, i18n, models, notices, prefs, safety, video};
 
 use std::path::PathBuf;

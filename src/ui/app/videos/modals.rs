@@ -36,7 +36,7 @@ impl MargeApp {
                     ui.horizontal(|ui| {
                         ui.checkbox(on, "");
                         ui.add(
-                            egui::Label::new(text(format::folder_name(path), 12.5, Weight::Regular))
+                            egui::Label::new(text(crate::system::fs::folder_name(path), 12.5, Weight::Regular))
                                 .truncate(),
                         )
                         .on_hover_text(path.display().to_string());
@@ -148,7 +148,7 @@ impl MargeApp {
             if !r.done.is_empty() {
                 ui.label(
                     text(
-                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Marge proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &format::date(format::now() + video::KEEP_DAYS * 86_400)]),
+                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Marge proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &format::date(crate::system::now() + video::KEEP_DAYS * 86_400)]),
                         12.5,
                         Weight::Regular,
                     )
