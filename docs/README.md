@@ -13,7 +13,8 @@ The [README](../README.md) introduces Marge, how to install it and how to use it
 
 The README screenshots live in [`screenshots/`](screenshots). They show a reproducible demo folder (sparse
 files: ~104 GB counted, ~20 MB on disk) with the French interface; the overview and cleanup dialog show the
-machine's own disk and caches. To regenerate them after `make release`:
+machine's own disk and caches; the local AI models are an example list (`--demo-models`), cropped to their
+card. To regenerate them after `make release`:
 
 ```sh
 python3 scripts/make_demo.py target/demo
@@ -24,10 +25,15 @@ for t in light dark; do
   done
   target/release/Marge "$PWD/target/demo" --view overview --ask-clean --theme $t --lang fr --no-update-check \
     --screenshot docs/screenshots/cleanup-$t.png
+  target/release/Marge --view overview --demo-models --theme $t --lang fr --no-update-check \
+    --screenshot /tmp/models-$t.png
+  sips --cropToHeightWidth 650 1100 --cropOffset 168 248 /tmp/models-$t.png \
+    --out docs/screenshots/models-$t.png
 done
 ```
 
 `--screenshot` waits until the scan, the suggestions and the cleanable caches are measured, then saves the
-window and quits; `--ask-clean` opens the one-click cleanup dialog.
+window and quits; `--ask-clean` opens the one-click cleanup dialog; `--demo-models` shows example models and
+scrolls the overview to their card.
 
 The roadmap is in [TODO.md](../TODO.md).

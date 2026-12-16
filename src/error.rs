@@ -71,6 +71,10 @@ pub enum Error {
     #[error("{}", trf("vidéo : {}", &[.0]))]
     Video(String),
 
+    /// A local AI model could not be removed by its tool.
+    #[error("{}", trf("modèle : {}", &[.0]))]
+    Model(String),
+
     /// The user's home folder is unknown.
     #[error("{}", tr("dossier personnel introuvable"))]
     NoHome,

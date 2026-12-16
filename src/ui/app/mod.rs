@@ -167,6 +167,16 @@ pub struct MargeApp {
     /// What the user ticked in the browsers card.
     pub browser_picks: crate::ui::views::BrowserPicks,
     pub pending_privacy: Option<crate::ui::views::PrivacyPlan>,
+    /// Local AI models: `None` until measured.
+    pub models: Option<crate::models::Inventory>,
+    pub models_busy: bool,
+    /// Models ticked in their card (see `views::models::key`).
+    pub model_picks: std::collections::HashSet<String>,
+    /// Every model listed, not only the largest.
+    pub models_all: bool,
+    pub pending_models: Option<crate::ui::views::ModelPlan>,
+    /// Screenshots: demo models shown, the overview scrolled to them.
+    pub models_demo: bool,
     /// The cleanup targets listed one by one on the overview.
     pub cleanup_details: bool,
     /// Newer release found on GitHub at launch.
@@ -293,6 +303,12 @@ impl MargeApp {
             privacy_blocked: Vec::new(),
             browser_picks: Default::default(),
             pending_privacy: None,
+            models: None,
+            models_busy: false,
+            model_picks: Default::default(),
+            models_all: false,
+            pending_models: None,
+            models_demo: false,
             cleanup_details: false,
             update: None,
             update_job: None,
@@ -319,6 +335,7 @@ impl MargeApp {
         // The overview shows what can be freed right away.
         app.refresh_cleanup();
         app.refresh_privacy();
+        app.refresh_models();
         if app.view == View::Apps {
             app.refresh_apps();
         }

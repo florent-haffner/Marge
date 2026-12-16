@@ -11,13 +11,13 @@ use marge::browsers::{firefox, privacy, tabs};
 use marge::cleaning::{autoclean, cleanup};
 use marge::release::{selfupdate, update};
 use marge::system::{fs, places, volume};
-use marge::{apps, crash, i18n, notices, prefs, safety, util, video};
+use marge::{apps, crash, i18n, models, notices, prefs, safety, util, video};
 
 use std::path::PathBuf;
 
 use ui::app::View;
 
-const USAGE: &str = "Usage : Marge [DOSSIER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NOM] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]";
+const USAGE: &str = "Usage : Marge [DOSSIER] [--view overview|summary|explorer|files|suggestions|apps|settings] [--app NOM] [--theme system|light|dark] [--lang fr|en|it|de] [--no-update-check]\n       Marge --mcp   (serveur MCP sur l'entrée et la sortie standard, lecture seule)";
 
 fn main() -> eframe::Result {
     crash::install();
@@ -31,6 +31,14 @@ fn main() -> eframe::Result {
         );
         std::process::exit(i32::from(r.failed > 0));
     }
+    // Started by an AI assistant: serve MCP on stdin / stdout, no window.
+    if std::env::args().any(|a| a == "--mcp") {
+        if let Err(e) = marge::mcp::run() {
+            eprintln!("serveur MCP arrêté : {e}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     let mut target = None;
     let mut view = None;
     let mut theme = None;
@@ -40,6 +48,7 @@ fn main() -> eframe::Result {
     let mut ask_clean = false;
     let mut demo_report = false;
     let mut demo_clean = false;
+    let mut demo_models = false;
     let mut lang = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -61,6 +70,8 @@ fn main() -> eframe::Result {
             "--demo-batch-report" => demo_report = true,
             // Screenshots: the overview right after a cleanup (45 MB freed).
             "--demo-clean" => demo_clean = true,
+            // Screenshots: the local AI models card, with example models.
+            "--demo-models" => demo_models = true,
             // Checks the crash report end to end (docs/development.md).
             "--crash-test" => {
                 crash::note("--crash-test");
@@ -132,6 +143,10 @@ fn main() -> eframe::Result {
             app.ask_clean_on_start = ask_clean;
             if demo_clean {
                 app.smart_done = Some((45 << 20, 0));
+            }
+            if demo_models {
+                app.models = Some(ui::demo_models());
+                app.models_demo = true;
             }
             if demo_report {
                 app.batch_report = Some(ui::demo_batch_report());

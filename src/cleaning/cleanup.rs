@@ -275,6 +275,15 @@ pub fn freed(target: &Target) -> u64 {
     target.size.saturating_sub(left)
 }
 
+/// Targets a smart cleanup proposes: readable and not already empty.
+pub fn proposed(targets: &[Target]) -> Vec<Target> {
+    targets
+        .iter()
+        .filter(|t| !t.blocked && (t.size > 0 || t.files > 0))
+        .cloned()
+        .collect()
+}
+
 /// Find existing targets and measure them. Slow-ish: call off the UI thread.
 pub fn discover() -> Vec<Target> {
     let mut out = Vec::new();

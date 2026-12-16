@@ -45,14 +45,7 @@ pub(crate) enum Banner {
     Clean,
 }
 
-/// Targets a smart cleanup proposes: readable and not already empty.
-pub(crate) fn proposed(targets: &[Target]) -> Vec<Target> {
-    targets
-        .iter()
-        .filter(|t| !t.blocked && (t.size > 0 || t.files > 0))
-        .cloned()
-        .collect()
-}
+pub(crate) use crate::cleanup::proposed;
 
 /// Size per group, in display order, empty groups left out.
 pub(crate) fn by_group(targets: &[Target]) -> Vec<(Group, u64)> {

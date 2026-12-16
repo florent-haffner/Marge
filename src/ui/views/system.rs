@@ -147,6 +147,8 @@ impl MargeApp {
                 ui.add_space(16.0);
                 self.browsers_card(ui);
                 ui.add_space(16.0);
+                self.models_card(ui);
+                ui.add_space(16.0);
                 self.details(ui);
                 ui.add_space(8.0);
             });

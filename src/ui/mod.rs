@@ -46,6 +46,11 @@ pub fn cmd_shift_key(key: &str) -> String {
 #[cfg(test)]
 mod tests;
 
+/// Example local models for screenshots (`--demo-models`).
+pub fn demo_models() -> crate::models::Inventory {
+    views::demo_models()
+}
+
 /// Example end-of-batch report for screenshots (`--demo-batch-report`).
 pub fn demo_batch_report() -> app::videos::BatchReport {
     let root = crate::places::home().unwrap_or_default().join("NAS/Séries");

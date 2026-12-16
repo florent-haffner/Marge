@@ -3,7 +3,8 @@
 **Where did your disk space go?** Marge is a fast storage analyzer for macOS, Linux and Windows, written in
 Rust. It maps a folder, a disk or a mounted network share, turns it into readable statistics and suggests
 concrete savings: videos to re-encode with ffmpeg, duplicates, forgotten large files, caches that rebuild
-themselves…
+themselves… It also lists the local AI models (Ollama, Docker Model Runner, Hugging Face, LM Studio) that quietly
+take tens of gigabytes, and lets an AI assistant such as Claude look at the disk through a read-only MCP server.
 
 The interface speaks French, English, Italian and German, following the system's language (English when the
 system uses another one); « Réglages » lets you pick another. This documentation quotes the French labels.
@@ -17,6 +18,8 @@ system uses another one); « Réglages » lets you pick another. This documentat
 | ![Files](docs/screenshots/files-dark.png)             | ![Overview](docs/screenshots/overview-light.png)            |
 | **One-click cleanup**                                 | **Treemap, dark theme**                                     |
 | ![Cleanup](docs/screenshots/cleanup-light.png)        | ![Explorer](docs/screenshots/explorer-dark.png)             |
+| **Local AI models**                                   | **Local AI models, dark theme**                             |
+| ![Local AI models](docs/screenshots/models-light.png) | ![Local AI models](docs/screenshots/models-dark.png)        |
 
 ## Features
 
@@ -62,6 +65,15 @@ system uses another one); « Réglages » lets you pick another. This documentat
   is closed (Firefox is closed for you, after confirmation); passwords, bookmarks, extensions, settings and
   autofill are never touched. Firefox history shares its file with the bookmarks: it is cleared inside it, with
   the icons of the sites, after a copy kept 7 days. Safari's data is protected by macOS and left to it.
+- **Local AI models**: a card of the overview lists the models of Ollama (read through its manifests, a blob
+  shared by several models counted once), Docker Model Runner, the Hugging Face cache (per repository), LM Studio,
+  and GGUF or safetensors files of 500 MB or more elsewhere in the home folder: tool, name, format, quantization,
+  size, last use, and probable duplicates (the same model in several tools or quantizations). Ticked models are
+  removed after a confirmation that lists them: by `ollama rm` or `docker model rm` for those tools, to the trash
+  for the others.
+- **MCP server**: `Marge --mcp` lets an AI assistant read the disk overview, analyse a folder, list suggestions,
+  preview the cleanup and list the local models. Read-only: deleting stays in the window (see
+  [Using Marge from Claude Code](#using-marge-from-claude-code)).
 - **Smart cleanup**: right at launch, the overview announces
   what can be freed safely (trash, browser and developer caches, old temporary files). One click opens the list of what will be
   emptied, all checked; nothing goes without that approval, and you can ask for it to be repeated every week.
@@ -112,7 +124,8 @@ system uses another one); « Réglages » lets you pick another. This documentat
 Marge never does anything silly to the system:
 
 - **no system file** and **no application data** is ever touched, on any platform: only listed caches and
-  old temporary files can be emptied, never extensions, and secrets (`.ssh`, `.gnupg`, `.aws`…) as well as the hidden items of the home folder are excluded;
+  old temporary files can be emptied, never extensions, and secrets (`.ssh`, `.gnupg`, `.aws`…) as well as the hidden items of the home folder are excluded,
+  except one model folder at a time of the Hugging Face cache or LM Studio;
 - the rules in `src/safety/` apply to **every** action, whatever the button clicked;
 - deletion goes **through the system trash**, after a confirmation that lists the items; only emptying caches
   and the trash is final, and it says so beforehand;
@@ -238,6 +251,30 @@ Marge [FOLDER] [--view overview|summary|explorer|files|suggestions|apps|settings
 
 `--screenshot FILE.png` saves the window once the scan is done, then quits (used for the screenshots in this
 README; see [docs](docs/README.md) to regenerate them).
+
+## Using Marge from Claude Code
+
+`Marge --mcp` starts an [MCP](https://modelcontextprotocol.io) server on standard input and output instead of the
+window. Register it once, with the path of the installed executable:
+
+```bash
+claude mcp add --scope user marge -- /Applications/Marge.app/Contents/MacOS/Marge --mcp
+```
+
+On Linux the path is `~/.local/bin/Marge` (or the AppImage), on Windows
+`%LOCALAPPDATA%\Programs\Marge\Marge.exe`. Other MCP clients (Claude Desktop…) take the same command.
+
+| Tool              | What it returns                                                                       |
+|-------------------|---------------------------------------------------------------------------------------|
+| `disk_overview`   | capacity of the disk (total, used, free), what can be freed without risk, AI models   |
+| `analyze_folder`  | a folder's size, counts, breakdown by type, largest folders and files                 |
+| `suggestions`     | Marge's suggestions for a folder, with what each item would save                      |
+| `cleanup_preview` | what the cleanup would empty (trash, caches, old temporary files), with sizes         |
+| `local_models`    | the local AI models, how each tool removes them, probable duplicates                  |
+
+Every tool only reads: nothing is deleted, moved or changed from the assistant. To free space, it tells you what
+to remove, and you do it in Marge's window, behind its usual confirmation. Folder analyses follow the
+« Réglages » options (hidden files, other disks).
 
 ## Documentation
 
