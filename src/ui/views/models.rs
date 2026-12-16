@@ -87,6 +87,62 @@ fn model_row(ui: &mut Ui, m: &Model, on: &mut bool, duplicate: bool) -> bool {
     changed
 }
 
+/// Total size, size per tool, and the probable duplicates.
+fn totals_and_duplicates(ui: &mut Ui, inv: &Inventory) {
+    let p = palette(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        ui.label(text(util::size(inv.total()), 22.0, Weight::Bold).color(p.text));
+        ui.add_space(6.0);
+        for (tool, size, n) in inv.by_tool() {
+            chip(
+                ui,
+                &format!("{} · {} · {}", tool.label(), n, util::size(size)),
+                p.accent,
+            );
+        }
+    });
+    for d in &inv.duplicates {
+        let names: Vec<String> = d
+            .models
+            .iter()
+            .map(|&i| format!("{} ({})", inv.models[i].name, inv.models[i].tool.label()))
+            .collect();
+        ui.add(
+            egui::Label::new(
+                text(
+                    trf(
+                        "{}  Doublons probables · {} en trop : {}",
+                        &[&ph::COPY, &util::size(d.extra), &names.join(", ")],
+                    ),
+                    12.5,
+                    Weight::Medium,
+                )
+                .color(p.warn),
+            )
+            .wrap(),
+        );
+    }
+}
+
+/// One row per model (the first [`SHOWN`] unless `show_all`), ticks in `picks`.
+fn model_rows(ui: &mut Ui, inv: &Inventory, picks: &mut HashSet<String>, show_all: bool) {
+    let shown = if show_all { inv.models.len() } else { SHOWN };
+    for (i, m) in inv.models.iter().enumerate().take(shown) {
+        if i > 0 {
+            ui.separator();
+        }
+        let k = key(m);
+        let mut on = picks.contains(&k);
+        if model_row(ui, m, &mut on, inv.duplicated(i)) {
+            if on {
+                picks.insert(k);
+            } else {
+                picks.remove(&k);
+            }
+        }
+    }
+}
+
 impl MargeApp {
     pub(crate) fn models_card(&mut self, ui: &mut Ui) {
         let p = palette(ui.ctx());
@@ -118,54 +174,9 @@ impl MargeApp {
                 });
                 return;
             }
-            ui.horizontal_wrapped(|ui| {
-                ui.label(text(util::size(inv.total()), 22.0, Weight::Bold).color(p.text));
-                ui.add_space(6.0);
-                for (tool, size, n) in inv.by_tool() {
-                    chip(
-                        ui,
-                        &format!("{} · {} · {}", tool.label(), n, util::size(size)),
-                        p.accent,
-                    );
-                }
-            });
-            for d in &inv.duplicates {
-                let names: Vec<String> = d
-                    .models
-                    .iter()
-                    .map(|&i| format!("{} ({})", inv.models[i].name, inv.models[i].tool.label()))
-                    .collect();
-                ui.add(
-                    egui::Label::new(
-                        text(
-                            trf(
-                                "{}  Doublons probables · {} en trop : {}",
-                                &[&ph::COPY, &util::size(d.extra), &names.join(", ")],
-                            ),
-                            12.5,
-                            Weight::Medium,
-                        )
-                        .color(p.warn),
-                    )
-                    .wrap(),
-                );
-            }
+            totals_and_duplicates(ui, inv);
             ui.add_space(8.0);
-            let shown = if show_all { inv.models.len() } else { SHOWN };
-            for (i, m) in inv.models.iter().enumerate().take(shown) {
-                if i > 0 {
-                    ui.separator();
-                }
-                let k = key(m);
-                let mut on = picks.contains(&k);
-                if model_row(ui, m, &mut on, inv.duplicated(i)) {
-                    if on {
-                        picks.insert(k);
-                    } else {
-                        picks.remove(&k);
-                    }
-                }
-            }
+            model_rows(ui, inv, &mut picks, show_all);
             ui.add_space(10.0);
             let chosen = picked(inv, &picks);
             let blocked = chosen

@@ -78,20 +78,8 @@ impl Stats {
     pub fn compute(tree: &Tree, focus: NodeId, now: i64) -> Stats {
         let mut cat: HashMap<Category, (u64, u64)> = HashMap::new();
         let mut ext: HashMap<String, (u64, u64)> = HashMap::new();
-        let mut by_age: Vec<Bucket> = AGE_BUCKETS
-            .iter()
-            .map(|(l, _)| Bucket {
-                label: l,
-                ..Default::default()
-            })
-            .collect();
-        let mut by_size: Vec<Bucket> = SIZE_BUCKETS
-            .iter()
-            .map(|(l, _)| Bucket {
-                label: l,
-                ..Default::default()
-            })
-            .collect();
+        let mut by_age = empty_buckets(&AGE_BUCKETS);
+        let mut by_size = empty_buckets(&SIZE_BUCKETS);
         let mut ages: Vec<(i64, u64)> = Vec::new();
         let mut dirs: Vec<(NodeId, u64)> = Vec::new();
         let mut oldest: Option<(NodeId, i64)> = None;
@@ -146,28 +134,9 @@ impl Stats {
         by_extension.sort_by_key(|e| std::cmp::Reverse(e.1));
         by_extension.truncate(12);
 
-        // Largest directories that are not ancestors of one another would be
-        // ideal, but the direct "heaviest leaves" view is more actionable:
-        // keep the biggest directories with fewer than 5 subdirectories.
-        dirs.sort_unstable_by_key(|d| std::cmp::Reverse(d.1));
-        let largest_dirs = dirs
-            .iter()
-            .filter(|(id, _)| tree.node(*id).dirs < 5)
-            .take(12)
-            .map(|d| d.0)
-            .collect();
-
-        ages.sort_unstable_by_key(|a| a.0);
+        let largest_dirs = largest_dirs(tree, dirs);
         let total: u64 = ages.iter().map(|a| a.1).sum();
-        let mut acc = 0u64;
-        let mut median_age = 0;
-        for (age, size) in &ages {
-            acc += size;
-            if acc * 2 >= total {
-                median_age = *age;
-                break;
-            }
-        }
+        let median_age = median_age(ages, total);
 
         Stats {
             focus,
@@ -189,6 +158,43 @@ impl Stats {
             newest: newest.map(|o| o.0),
         }
     }
+}
+
+/// One empty bucket per label of `limits`.
+fn empty_buckets<T>(limits: &[(&'static str, T)]) -> Vec<Bucket> {
+    limits
+        .iter()
+        .map(|(l, _)| Bucket {
+            label: l,
+            ..Default::default()
+        })
+        .collect()
+}
+
+/// Largest directories that are not ancestors of one another would be ideal,
+/// but the direct "heaviest leaves" view is more actionable: keep the biggest
+/// directories with fewer than 5 subdirectories.
+fn largest_dirs(tree: &Tree, mut dirs: Vec<(NodeId, u64)>) -> Vec<NodeId> {
+    dirs.sort_unstable_by_key(|d| std::cmp::Reverse(d.1));
+    dirs.iter()
+        .filter(|(id, _)| tree.node(*id).dirs < 5)
+        .take(12)
+        .map(|d| d.0)
+        .collect()
+}
+
+/// Age (seconds) under which half of the `total` bytes sit, from
+/// `(age, size)` pairs.
+fn median_age(mut ages: Vec<(i64, u64)>, total: u64) -> i64 {
+    ages.sort_unstable_by_key(|a| a.0);
+    let mut acc = 0u64;
+    for (age, size) in &ages {
+        acc += size;
+        if acc * 2 >= total {
+            return *age;
+        }
+    }
+    0
 }
 
 #[cfg(test)]

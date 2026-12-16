@@ -92,130 +92,159 @@ fn developer(
 
 fn candidates() -> Vec<Candidate> {
     let Some(h) = home() else { return Vec::new() };
-    let j = |parts: &[&str]| join(&h, parts);
-    let mut out = Vec::new();
-
-    if cfg!(target_os = "macos") {
-        let c = |s: &str| j(&["Library", "Caches", s]);
-        out.extend([
-            (
-                Group::Trash,
-                tr("Corbeille"),
-                "trash",
-                vec![j(&[".Trash"])],
-                trash_note(),
-            ),
-            browser("Google Chrome", "browser", vec![c("Google/Chrome")]),
-            browser(
-                "Safari",
-                "safari",
-                vec![c("com.apple.Safari"), c("com.apple.WebKit.Networking")],
-            ),
-            browser("Firefox", "firefox", vec![c("Firefox/Profiles")]),
-            browser("Microsoft Edge", "browser", vec![c("Microsoft Edge")]),
-            browser("Brave", "brave", vec![c("BraveSoftware")]),
-            browser(
-                "Arc",
-                "arc",
-                vec![c("Arc"), c("company.thebrowser.Browser")],
-            ),
-            developer(
-                "Homebrew",
-                "homebrew",
-                vec![c("Homebrew")],
-                tr("Téléchargements de bouteilles déjà installées (brew cleanup fait pareil)."),
-            ),
-            developer(
-                "pip / uv",
-                "python",
-                vec![c("pip"), c("uv")],
-                tr("Paquets Python téléchargés, re-téléchargés au besoin."),
-            ),
-            developer(
-                "Xcode DerivedData",
-                "xcode",
-                vec![j(&["Library", "Developer", "Xcode", "DerivedData"])],
-                tr("Builds intermédiaires Xcode, régénérés à la prochaine compilation."),
-            ),
-        ]);
+    let mut out = if cfg!(target_os = "macos") {
+        macos_candidates(&h)
     } else if cfg!(windows) {
-        let local = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| j(&["AppData", "Local"]));
-        let l = |parts: &[&str]| join(&local, parts);
-        // Chromium browsers keep their caches in the default profile.
-        let chromium = |vendor: &[&str]| {
-            let profile = join(&l(vendor), &["User Data", "Default"]);
-            vec![profile.join("Cache"), profile.join("Code Cache")]
-        };
-        out.extend([
-            browser("Google Chrome", "browser", chromium(&["Google", "Chrome"])),
-            browser(
-                "Microsoft Edge",
-                "browser",
-                chromium(&["Microsoft", "Edge"]),
-            ),
-            browser(
-                "Brave",
-                "brave",
-                vec![l(&[
-                    "BraveSoftware",
-                    "Brave-Browser",
-                    "User Data",
-                    "Default",
-                    "Cache",
-                ])],
-            ),
-            browser(
-                "Firefox",
-                "firefox",
-                vec![l(&["Mozilla", "Firefox", "Profiles"])],
-            ),
-            developer(
-                "pip",
-                "python",
-                vec![l(&["pip", "Cache"])],
-                tr("Paquets Python téléchargés."),
-            ),
-        ]);
+        windows_candidates(&h)
     } else {
-        let xdg = std::env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| j(&[".cache"]));
-        let c = |s: &str| xdg.join(s);
-        out.extend([
-            (
-                Group::Trash,
-                tr("Corbeille"),
-                "trash",
-                vec![
-                    j(&[".local", "share", "Trash", "files"]),
-                    j(&[".local", "share", "Trash", "info"]),
-                ],
-                trash_note(),
-            ),
-            browser(
-                "Google Chrome / Chromium",
-                "browser",
-                vec![c("google-chrome"), c("chromium")],
-            ),
-            browser("Firefox", "firefox", vec![c("mozilla/firefox")]),
-            browser("Brave", "brave", vec![c("BraveSoftware")]),
-            browser("Microsoft Edge", "browser", vec![c("microsoft-edge")]),
-            developer(
-                "pip / uv",
-                "python",
-                vec![c("pip"), c("uv")],
-                tr("Paquets Python téléchargés."),
-            ),
-            developer(
-                tr("Miniatures"),
-                "thumbnails",
-                vec![c("thumbnails")],
-                tr("Vignettes d'images, recréées à l'affichage."),
-            ),
-        ]);
-    }
+        linux_candidates(&h)
+    };
+    out.extend(shared_candidates(&h));
+    out
+}
+
+/// Trash, browser and developer caches of macOS.
+fn macos_candidates(h: &Path) -> Vec<Candidate> {
+    let j = |parts: &[&str]| join(h, parts);
+    let mut out = Vec::new();
+    let c = |s: &str| j(&["Library", "Caches", s]);
+    out.extend([
+        (
+            Group::Trash,
+            tr("Corbeille"),
+            "trash",
+            vec![j(&[".Trash"])],
+            trash_note(),
+        ),
+        browser("Google Chrome", "browser", vec![c("Google/Chrome")]),
+        browser(
+            "Safari",
+            "safari",
+            vec![c("com.apple.Safari"), c("com.apple.WebKit.Networking")],
+        ),
+        browser("Firefox", "firefox", vec![c("Firefox/Profiles")]),
+        browser("Microsoft Edge", "browser", vec![c("Microsoft Edge")]),
+        browser("Brave", "brave", vec![c("BraveSoftware")]),
+        browser(
+            "Arc",
+            "arc",
+            vec![c("Arc"), c("company.thebrowser.Browser")],
+        ),
+        developer(
+            "Homebrew",
+            "homebrew",
+            vec![c("Homebrew")],
+            tr("Téléchargements de bouteilles déjà installées (brew cleanup fait pareil)."),
+        ),
+        developer(
+            "pip / uv",
+            "python",
+            vec![c("pip"), c("uv")],
+            tr("Paquets Python téléchargés, re-téléchargés au besoin."),
+        ),
+        developer(
+            "Xcode DerivedData",
+            "xcode",
+            vec![j(&["Library", "Developer", "Xcode", "DerivedData"])],
+            tr("Builds intermédiaires Xcode, régénérés à la prochaine compilation."),
+        ),
+    ]);
+    out
+}
+
+/// Browser and developer caches of Windows.
+fn windows_candidates(h: &Path) -> Vec<Candidate> {
+    let j = |parts: &[&str]| join(h, parts);
+    let mut out = Vec::new();
+    let local = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| j(&["AppData", "Local"]));
+    let l = |parts: &[&str]| join(&local, parts);
+    // Chromium browsers keep their caches in the default profile.
+    let chromium = |vendor: &[&str]| {
+        let profile = join(&l(vendor), &["User Data", "Default"]);
+        vec![profile.join("Cache"), profile.join("Code Cache")]
+    };
+    out.extend([
+        browser("Google Chrome", "browser", chromium(&["Google", "Chrome"])),
+        browser(
+            "Microsoft Edge",
+            "browser",
+            chromium(&["Microsoft", "Edge"]),
+        ),
+        browser(
+            "Brave",
+            "brave",
+            vec![l(&[
+                "BraveSoftware",
+                "Brave-Browser",
+                "User Data",
+                "Default",
+                "Cache",
+            ])],
+        ),
+        browser(
+            "Firefox",
+            "firefox",
+            vec![l(&["Mozilla", "Firefox", "Profiles"])],
+        ),
+        developer(
+            "pip",
+            "python",
+            vec![l(&["pip", "Cache"])],
+            tr("Paquets Python téléchargés."),
+        ),
+    ]);
+    out
+}
+
+/// Trash, browser and developer caches of Linux (XDG layout).
+fn linux_candidates(h: &Path) -> Vec<Candidate> {
+    let j = |parts: &[&str]| join(h, parts);
+    let mut out = Vec::new();
+    let xdg = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| j(&[".cache"]));
+    let c = |s: &str| xdg.join(s);
+    out.extend([
+        (
+            Group::Trash,
+            tr("Corbeille"),
+            "trash",
+            vec![
+                j(&[".local", "share", "Trash", "files"]),
+                j(&[".local", "share", "Trash", "info"]),
+            ],
+            trash_note(),
+        ),
+        browser(
+            "Google Chrome / Chromium",
+            "browser",
+            vec![c("google-chrome"), c("chromium")],
+        ),
+        browser("Firefox", "firefox", vec![c("mozilla/firefox")]),
+        browser("Brave", "brave", vec![c("BraveSoftware")]),
+        browser("Microsoft Edge", "browser", vec![c("microsoft-edge")]),
+        developer(
+            "pip / uv",
+            "python",
+            vec![c("pip"), c("uv")],
+            tr("Paquets Python téléchargés."),
+        ),
+        developer(
+            tr("Miniatures"),
+            "thumbnails",
+            vec![c("thumbnails")],
+            tr("Vignettes d'images, recréées à l'affichage."),
+        ),
+    ]);
+    out
+}
+
+/// Developer caches and temporary files, the same on every system.
+fn shared_candidates(h: &Path) -> Vec<Candidate> {
+    let j = |parts: &[&str]| join(h, parts);
+    let mut out = Vec::new();
     out.extend([
         developer(
             "npm",
@@ -231,14 +260,14 @@ fn candidates() -> Vec<Candidate> {
         ),
     ]);
     out.push((
-        Group::Temp,
-        tr("Fichiers temporaires"),
-        "temp",
-        crate::cleaning::temp::roots(),
-        tr(
-            "Fichiers temporaires inutilisés depuis plus d'une semaine. Les extensions et les fichiers des programmes ouverts ne sont pas touchés.",
-        ),
-    ));
+    Group::Temp,
+    tr("Fichiers temporaires"),
+    "temp",
+    crate::cleaning::temp::roots(),
+    tr(
+        "Fichiers temporaires inutilisés depuis plus d'une semaine. Les extensions et les fichiers des programmes ouverts ne sont pas touchés.",
+    ),
+));
     out
 }
 

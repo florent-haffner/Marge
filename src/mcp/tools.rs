@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicBool;
 use serde_json::{Value, json};
 
 use crate::analysis::model::{NodeId, ROOT, Tree};
-use crate::analysis::scan::{Progress, ScanOptions, scan};
+use crate::analysis::scan::{Progress, scan};
 use crate::analysis::stats::Stats;
 use crate::analysis::suggest;
 use crate::cleaning::cleanup;
@@ -177,11 +177,7 @@ fn disk_overview() -> Value {
 
 /// Scans with the user's settings (hidden files, other file systems).
 fn scan_folder(path: &Path) -> Result<Tree, String> {
-    let prefs = crate::prefs::Prefs::load();
-    let opts = ScanOptions {
-        skip_hidden: prefs.skip_hidden,
-        same_filesystem: prefs.same_filesystem,
-    };
+    let opts = crate::prefs::Prefs::load().scan_options();
     scan(path, &opts, Arc::new(Progress::default())).map_err(|e| e.to_string())
 }
 

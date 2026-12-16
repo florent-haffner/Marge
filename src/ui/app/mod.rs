@@ -197,6 +197,44 @@ pub struct MargeApp {
     ready_since: Option<Instant>,
 }
 
+/// What the saved theme choice asks of egui.
+fn theme_preference(choice: ThemeChoice) -> ThemePreference {
+    match choice {
+        ThemeChoice::System => ThemePreference::System,
+        ThemeChoice::Light => ThemePreference::Light,
+        ThemeChoice::Dark => ThemePreference::Dark,
+    }
+}
+
+/// Fonts, palettes and the theme to show: the one asked on the command line,
+/// else the saved one. Returns that theme.
+fn install_look(
+    ctx: &egui::Context,
+    asked: Option<ThemePreference>,
+    saved: ThemeChoice,
+) -> ThemePreference {
+    let theme_pref = asked.unwrap_or_else(|| theme_preference(saved));
+    fonts::install(ctx);
+    theme::install(ctx);
+    ctx.set_theme(theme_pref);
+    theme_pref
+}
+
+/// The application icon as two textures, light and dark, `size` pixels wide.
+fn logo_pair(ctx: &egui::Context, name: &str, size: usize) -> [egui::TextureHandle; 2] {
+    let texture = |name: String, style: IconStyle| {
+        let img = egui::ColorImage::from_rgba_unmultiplied(
+            [size, size],
+            &icons::app_icon_rgba(size as u32, style),
+        );
+        ctx.load_texture(name, img, egui::TextureOptions::LINEAR)
+    };
+    [
+        texture(format!("{name}-light"), IconStyle::Light),
+        texture(format!("{name}-dark"), IconStyle::Dark),
+    ]
+}
+
 impl MargeApp {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
@@ -208,41 +246,13 @@ impl MargeApp {
         let prefs = crate::prefs::Prefs::load();
         // Before anything is labelled (places, caches…).
         crate::i18n::set(lang.unwrap_or_else(|| prefs.language.resolve()));
-        let theme_pref = theme_pref.unwrap_or(match prefs.theme {
-            ThemeChoice::System => ThemePreference::System,
-            ThemeChoice::Light => ThemePreference::Light,
-            ThemeChoice::Dark => ThemePreference::Dark,
-        });
-        fonts::install(&cc.egui_ctx);
-        theme::install(&cc.egui_ctx);
-        cc.egui_ctx.set_theme(theme_pref);
-        let logo_texture = |name: &str, size: usize, style: IconStyle| {
-            let img = egui::ColorImage::from_rgba_unmultiplied(
-                [size, size],
-                &icons::app_icon_rgba(size as u32, style),
-            );
-            cc.egui_ctx
-                .load_texture(name, img, egui::TextureOptions::LINEAR)
-        };
-        let pair = |name: &str, size: usize| {
-            [
-                logo_texture(&format!("{name}-light"), size, IconStyle::Light),
-                logo_texture(&format!("{name}-dark"), size, IconStyle::Dark),
-            ]
-        };
-        let logo = pair("marge-logo", 256);
-        // Shown at 26 points: 64 px is sharp on Retina screens and uses the
-        // icon's simplified small-size drawing.
-        let logo_small = pair("marge-logo-small", 64);
+        let theme_pref = install_look(&cc.egui_ctx, theme_pref, prefs.theme);
         let (mailbox, rx) = Mailbox::new(&cc.egui_ctx);
         let mut app = MargeApp {
             view: view.unwrap_or(View::Overview),
             phase: Phase::Home,
             theme_pref,
-            opts: ScanOptions {
-                skip_hidden: prefs.skip_hidden,
-                same_filesystem: prefs.same_filesystem,
-            },
+            opts: prefs.scan_options(),
             places: places::discover(),
             volumes: HashMap::new(),
             mailbox,
@@ -315,32 +325,39 @@ impl MargeApp {
             update_job: None,
             published: None,
             view_changed: Instant::now(),
-            logo,
-            logo_small,
+            logo: logo_pair(&cc.egui_ctx, "marge-logo", 256),
+            // Shown at 26 points: 64 px is sharp on Retina screens and uses
+            // the icon's simplified small-size drawing.
+            logo_small: logo_pair(&cc.egui_ctx, "marge-logo-small", 64),
             window_icon: None,
             screenshot: None,
             ready_since: None,
         };
-        // A folder given on the command line opens straight in Analysis;
-        // otherwise the overview needs no scan, and Analysis asks where to look.
-        if let Some(t) = target {
-            if !app.view.needs_tree() && view.is_none() {
-                app.view = View::Summary;
-            }
-            app.start_scan(t);
-        }
-        if app.view.needs_tree() {
-            app.analysis_tab = app.view;
-        }
-        app.refresh_autoclean();
-        // The overview shows what can be freed right away.
-        app.refresh_cleanup();
-        app.refresh_privacy();
-        app.refresh_models();
-        if app.view == View::Apps {
-            app.refresh_apps();
-        }
+        app.open_first_view(target, view.is_some());
         app
+    }
+
+    /// Starts what the first view shows. A folder given on the command line
+    /// opens straight in Analysis (unless `view_asked`); otherwise the
+    /// overview needs no scan, and Analysis asks where to look.
+    fn open_first_view(&mut self, target: Option<PathBuf>, view_asked: bool) {
+        if let Some(t) = target {
+            if !self.view.needs_tree() && !view_asked {
+                self.view = View::Summary;
+            }
+            self.start_scan(t);
+        }
+        if self.view.needs_tree() {
+            self.analysis_tab = self.view;
+        }
+        self.refresh_autoclean();
+        // The overview shows what can be freed right away.
+        self.refresh_cleanup();
+        self.refresh_privacy();
+        self.refresh_models();
+        if self.view == View::Apps {
+            self.refresh_apps();
+        }
     }
 
     // -- derived data ----------------------------------------------------------

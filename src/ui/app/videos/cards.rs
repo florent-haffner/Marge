@@ -17,38 +17,7 @@ pub(super) fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
     let mut action = None;
     card(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        ui.horizontal(|ui| {
-            badge_heading(
-                ui,
-                ph::FILM_STRIP,
-                p.accent,
-                36.0,
-                text(
-                    trf(
-                        "Optimisation des vidéos · {}/{}",
-                        &[&(b.index + 1), &b.total],
-                    ),
-                    15.0,
-                    Weight::Semibold,
-                ),
-                trf("En cours : {}", &[&b.name]),
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if secondary_button(ui, ph::STOP, tr("Arrêter maintenant")).clicked() {
-                    action = Some(BannerAction::StopNow);
-                }
-                let label = if b.stopping {
-                    tr("Arrêt après celle-ci…")
-                } else {
-                    tr("Arrêter après celle-ci")
-                };
-                let after =
-                    ui.add_enabled_ui(!b.stopping, |ui| secondary_button(ui, ph::PAUSE, label));
-                if after.inner.clicked() {
-                    action = Some(BannerAction::StopAfter);
-                }
-            });
-        });
+        action = running_header(ui, b);
         ui.add_space(14.0);
         widgets::progress_track(ui, b.overall(), p.accent);
         ui.add_space(4.0);
@@ -65,50 +34,8 @@ pub(super) fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
             );
         });
         ui.add_space(12.0);
-        let rate = b.meter.rate();
-        let processed = b.processed();
-        let ratio =
-            (processed > 0 && b.saved > 0).then(|| b.saved as f32 / processed as f32 * 100.0);
+        let figures = batch_figures(b);
         ui.columns(4, |cols| {
-            let eta = b.eta().map(|s| {
-                let end = chrono::Local::now() + chrono::Duration::seconds(s as i64);
-                (
-                    crate::ui::app::meter::duration(s),
-                    trf("fin vers {}", &[&end.format("%H:%M")]),
-                )
-            });
-            let figures = [
-                (
-                    tr("Temps restant"),
-                    eta.as_ref()
-                        .map_or_else(|| tr("estimation…").to_owned(), |e| e.0.clone()),
-                    eta.map_or_else(
-                        || tr("mesure du rythme").to_owned(),
-                        |e| {
-                            if b.stopping {
-                                trf("{} · arrêt demandé", &[&e.1])
-                            } else {
-                                e.1
-                            }
-                        },
-                    ),
-                ),
-                (
-                    tr("Débit"),
-                    rate.map_or_else(|| "…".to_owned(), crate::ui::app::meter::per_hour),
-                    tr("de vidéos source").to_owned(),
-                ),
-                (
-                    tr("Gagné"),
-                    util::size(b.saved),
-                    trf("{} vidéo(s) remplacée(s)", &[&b.done.len()]),
-                ),
-                (
-                    tr("Compression"),
-                    ratio.map_or_else(|| "…".to_owned(), |r| format!("−{r:.0} %")),
-                    tr("de place économisée").to_owned(),
-                ),
-            ];
             for (col, (label, value, hint)) in cols.iter_mut().zip(figures) {
                 col.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
@@ -125,6 +52,90 @@ pub(super) fn running_card(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
         }
     });
     action
+}
+
+/// Title of the running batch, with its two stop buttons.
+fn running_header(ui: &mut Ui, b: &Batch) -> Option<BannerAction> {
+    let p = palette(ui.ctx());
+    let mut action = None;
+    ui.horizontal(|ui| {
+        badge_heading(
+            ui,
+            ph::FILM_STRIP,
+            p.accent,
+            36.0,
+            text(
+                trf(
+                    "Optimisation des vidéos · {}/{}",
+                    &[&(b.index + 1), &b.total],
+                ),
+                15.0,
+                Weight::Semibold,
+            ),
+            trf("En cours : {}", &[&b.name]),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if secondary_button(ui, ph::STOP, tr("Arrêter maintenant")).clicked() {
+                action = Some(BannerAction::StopNow);
+            }
+            let label = if b.stopping {
+                tr("Arrêt après celle-ci…")
+            } else {
+                tr("Arrêter après celle-ci")
+            };
+            let after = ui.add_enabled_ui(!b.stopping, |ui| secondary_button(ui, ph::PAUSE, label));
+            if after.inner.clicked() {
+                action = Some(BannerAction::StopAfter);
+            }
+        });
+    });
+    action
+}
+
+/// The four figures under the progress bar: (label, value, hint).
+fn batch_figures(b: &Batch) -> [(&'static str, String, String); 4] {
+    let rate = b.meter.rate();
+    let processed = b.processed();
+    let ratio = (processed > 0 && b.saved > 0).then(|| b.saved as f32 / processed as f32 * 100.0);
+    let eta = b.eta().map(|s| {
+        let end = chrono::Local::now() + chrono::Duration::seconds(s as i64);
+        (
+            crate::ui::app::meter::duration(s),
+            trf("fin vers {}", &[&end.format("%H:%M")]),
+        )
+    });
+    [
+        (
+            tr("Temps restant"),
+            eta.as_ref()
+                .map_or_else(|| tr("estimation…").to_owned(), |e| e.0.clone()),
+            eta.map_or_else(
+                || tr("mesure du rythme").to_owned(),
+                |e| {
+                    if b.stopping {
+                        trf("{} · arrêt demandé", &[&e.1])
+                    } else {
+                        e.1
+                    }
+                },
+            ),
+        ),
+        (
+            tr("Débit"),
+            rate.map_or_else(|| "…".to_owned(), crate::ui::app::meter::per_hour),
+            tr("de vidéos source").to_owned(),
+        ),
+        (
+            tr("Gagné"),
+            util::size(b.saved),
+            trf("{} vidéo(s) remplacée(s)", &[&b.done.len()]),
+        ),
+        (
+            tr("Compression"),
+            ratio.map_or_else(|| "…".to_owned(), |r| format!("−{r:.0} %")),
+            tr("de place économisée").to_owned(),
+        ),
+    ]
 }
 
 pub(super) fn resume_card(ui: &mut Ui, q: &Queue) -> Option<BannerAction> {

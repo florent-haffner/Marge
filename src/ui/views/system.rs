@@ -187,32 +187,7 @@ impl MargeApp {
         hero_frame(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.set_min_height(232.0);
-            let (title, sub) = wording(&banner);
-            if banner.is_clean() {
-                // Nothing left to free: a check mark, never a figure that would
-                // read as « still this much to clean ».
-                caption(ui, tr("ÉTAT DU SYSTÈME"));
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.label(text(ph::CHECK_CIRCLE, 72.0, Weight::Regular).color(p.good));
-                    ui.add_space(6.0);
-                    ui.vertical(|ui| {
-                        ui.add_space(12.0);
-                        ui.label(text(title, 30.0, Weight::Bold).color(p.text));
-                        ui.label(text(sub, 13.0, Weight::Regular).color(p.muted));
-                    });
-                });
-            } else {
-                caption(ui, tr("LIBÉRABLE SANS RISQUE"));
-                ui.add_space(4.0);
-                let big = match &banner {
-                    Banner::Found { total, .. } => util::size(*total),
-                    Banner::Done { freed, .. } => util::size(*freed),
-                    Banner::Clean | Banner::Searching | Banner::Cleaning => "…".to_owned(),
-                };
-                ui.label(text(big, 46.0, Weight::Bold).color(p.text));
-                ui.add(egui::Label::new(text(sub, 13.0, Weight::Regular).color(p.muted)).wrap());
-            }
+            freeable_figure(ui, &banner);
             ui.add_space(8.0);
             if let Banner::Found { groups, .. } = &banner {
                 ui.horizontal_wrapped(|ui| {
@@ -249,33 +224,7 @@ impl MargeApp {
                 }
             });
             ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                ui.label(text(ph::CALENDAR_CHECK, 14.0, Weight::Regular).color(p.muted));
-                match auto {
-                    Some(true) => {
-                        ui.label(
-                            text(
-                                tr("Nettoyage automatique chaque semaine"),
-                                12.5,
-                                Weight::Medium,
-                            )
-                            .color(p.good),
-                        );
-                    }
-                    Some(false) => {
-                        caption(ui, tr("Nettoyage automatique désactivé ·"));
-                        if ui
-                            .link(text(tr("l'activer"), 12.5, Weight::Medium))
-                            .clicked()
-                        {
-                            enable_auto = true;
-                        }
-                    }
-                    None => {
-                        caption(ui, tr("Nettoyage automatique…"));
-                    }
-                }
-            });
+            enable_auto = autoclean_line(ui, auto);
         });
         if review {
             self.ask_smart_clean();
@@ -317,6 +266,72 @@ impl MargeApp {
 /// The large glass frame of the two hero cards.
 fn hero_frame(ui: &Ui) -> egui::Frame {
     card(ui).inner_margin(Margin::same(26))
+}
+
+/// The hero's figure: what can be freed, or a check mark once clean.
+fn freeable_figure(ui: &mut Ui, banner: &Banner) {
+    let p = palette(ui.ctx());
+    let (title, sub) = wording(banner);
+    if banner.is_clean() {
+        // Nothing left to free: a check mark, never a figure that would
+        // read as « still this much to clean ».
+        caption(ui, tr("ÉTAT DU SYSTÈME"));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.label(text(ph::CHECK_CIRCLE, 72.0, Weight::Regular).color(p.good));
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.add_space(12.0);
+                ui.label(text(title, 30.0, Weight::Bold).color(p.text));
+                ui.label(text(sub, 13.0, Weight::Regular).color(p.muted));
+            });
+        });
+    } else {
+        caption(ui, tr("LIBÉRABLE SANS RISQUE"));
+        ui.add_space(4.0);
+        let big = match banner {
+            Banner::Found { total, .. } => util::size(*total),
+            Banner::Done { freed, .. } => util::size(*freed),
+            Banner::Clean | Banner::Searching | Banner::Cleaning => "…".to_owned(),
+        };
+        ui.label(text(big, 46.0, Weight::Bold).color(p.text));
+        ui.add(egui::Label::new(text(sub, 13.0, Weight::Regular).color(p.muted)).wrap());
+    }
+}
+
+/// Whether the weekly cleanup is on (`None` while unknown); `true` once the
+/// user asked to turn it on.
+fn autoclean_line(ui: &mut Ui, auto: Option<bool>) -> bool {
+    let p = palette(ui.ctx());
+    let mut enable = false;
+    ui.horizontal(|ui| {
+        ui.label(text(ph::CALENDAR_CHECK, 14.0, Weight::Regular).color(p.muted));
+        match auto {
+            Some(true) => {
+                ui.label(
+                    text(
+                        tr("Nettoyage automatique chaque semaine"),
+                        12.5,
+                        Weight::Medium,
+                    )
+                    .color(p.good),
+                );
+            }
+            Some(false) => {
+                caption(ui, tr("Nettoyage automatique désactivé ·"));
+                if ui
+                    .link(text(tr("l'activer"), 12.5, Weight::Medium))
+                    .clicked()
+                {
+                    enable = true;
+                }
+            }
+            None => {
+                caption(ui, tr("Nettoyage automatique…"));
+            }
+        }
+    });
+    enable
 }
 
 fn disk_card(ui: &mut Ui, space: Option<crate::volume::Space>, freeable: u64) {

@@ -64,6 +64,14 @@ impl Default for Prefs {
 }
 
 impl Prefs {
+    /// How a scan honours these settings (hidden files, other file systems).
+    pub fn scan_options(&self) -> crate::analysis::scan::ScanOptions {
+        crate::analysis::scan::ScanOptions {
+            skip_hidden: self.skip_hidden,
+            same_filesystem: self.same_filesystem,
+        }
+    }
+
     fn decode(s: &str) -> Prefs {
         let mut p = Prefs::default();
         let Ok(v) = serde_json::from_str::<Value>(s) else {
