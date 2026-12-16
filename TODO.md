@@ -10,12 +10,27 @@ What the author of the project asked for, with the date.
       2026: the core is grouped by role (`analysis/`, `cleaning/`, `browsers/`, `system/`, `release/`, `video/`,
       `safety/`), the long interface files are split (`ui/app/jobs/`, `ui/app/videos/`, `view.rs`, `frame.rs`), see
       [Architecture](docs/architecture.md).
+- [x] **MCP server** (2026-12-16): let Claude interact with Marge through MCP (look at the disk, read the suggestions,
+      prepare a cleanup), then bump the version and publish the release on GitHub. Done on 16 December 2026:
+      `Marge --mcp`, five read-only tools (overview, folder analysis, suggestions, cleanup preview, local models),
+      version 0.2.0; see the README's « Using Marge from Claude Code ».
+- [x] **Local AI models** (2026-12-16): show the Hugging Face caches and the models installed on the machine (Ollama,
+      Docker Model Runner, LM Studio, Hugging Face, llama.cpp…) with their size, so that space is easy to free when
+      needed. Done on 16 December 2026: a card of « Vue d'ensemble » (Ollama, Docker Model Runner, Hugging Face,
+      LM Studio, loose GGUF and safetensors files), with probable duplicates and removal after confirmation.
 
 ## Suggested
 
 Ideas noted while working, plus everything written before 2026-12-15, when the origin was not recorded.
 
 ### Top priority
+
+- [ ] **MCP: a confirmed cleanup tool** (16 December 2026): the MCP server only reads in 0.2.0. A next step could
+      let the assistant *prepare* a cleanup (trash, caches, a model) that Marge's window then shows for the user to
+      confirm, so that nothing is ever deleted without a click in Marge.
+- [ ] **Local models: more tools** (16 December 2026): Jan, GPT4All, `llama.cpp`'s own cache (`~/Library/Caches/llama.cpp`,
+      `~/.cache/llama.cpp`), ComfyUI and Stable Diffusion checkpoints, and LM Studio's relocated download folder
+      (its `settings.json`), which Marge does not read yet.
 
 - [x] **Refactoring: duplicates and unused code** (15 December 2026; the author lifted the approval step that day):
       every public item of the library, every Cargo dependency, script and translation key was looked up, usages
