@@ -4,113 +4,21 @@ use crate::i18n::{tr, trf};
 use egui::{Align, Layout, Margin, Sense, Ui};
 use egui_extras::{Column, TableBuilder, TableRow};
 
+use crate::format;
 use crate::fs;
-use crate::model::{Category, Node, NodeId, Tree};
-use crate::stats::DAY;
+use crate::model::{Category, NodeId, Tree};
 use crate::ui::app::MargeApp;
+use crate::ui::file_filter::{FileFilter, SortKey};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, category_color, palette};
 use crate::ui::widgets::{caption, card, empty_state, icon_button, secondary_button};
-use crate::util;
 
 const ROW_HEIGHT: f32 = 30.0;
-
-/// Default filter: only big files nobody has used for a year. Listing every
-/// file of a home folder (hundreds of thousands) invites a disastrous "trash
-/// them all"; the user widens the filter on purpose.
-pub const CAREFUL_MIN_MB: u32 = 1024;
-pub const CAREFUL_IDLE_DAYS: u32 = 365;
 
 /// Most files that "trash them all" accepts at once: beyond, nobody really
 /// checks the list.
 pub const MAX_BULK_TRASH: usize = 100;
-
-/// Sort column of the file table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SortKey {
-    Size,
-    Name,
-    Modified,
-    Accessed,
-}
-
-/// Filters of the file table (also set by clicks in the overview). The
-/// default is the careful one ([`CAREFUL_MIN_MB`], [`CAREFUL_IDLE_DAYS`]);
-/// [`FileFilter::all`] lists everything.
-#[derive(Debug, Clone, PartialEq)]
-pub struct FileFilter {
-    pub text: String,
-    pub category: Option<Category>,
-    pub min_mb: u32,
-    pub older_than_days: u32,
-    pub sort: SortKey,
-    pub desc: bool,
-}
-
-impl Default for FileFilter {
-    fn default() -> Self {
-        Self {
-            min_mb: CAREFUL_MIN_MB,
-            older_than_days: CAREFUL_IDLE_DAYS,
-            ..Self::all()
-        }
-    }
-}
-
-impl FileFilter {
-    /// No restriction: every file, biggest first.
-    pub fn all() -> Self {
-        Self {
-            text: String::new(),
-            category: None,
-            min_mb: 0,
-            older_than_days: 0,
-            sort: SortKey::Size,
-            desc: true,
-        }
-    }
-
-    /// Does this file pass the filters (`now` in unix seconds)?
-    pub fn matches(&self, n: &Node, now: i64) -> bool {
-        let needle = self.text.to_lowercase();
-        (needle.is_empty() || n.name.to_lowercase().contains(&needle))
-            && self.category.is_none_or(|c| c == n.category)
-            && n.size >= u64::from(self.min_mb) << 20
-            && (self.older_than_days == 0
-                || now - n.last_used() > i64::from(self.older_than_days) * DAY)
-    }
-
-    /// Files below `focus` that pass the filters, sorted.
-    pub fn apply(&self, tree: &Tree, focus: NodeId, now: i64) -> Vec<NodeId> {
-        let mut v: Vec<NodeId> = tree
-            .files_under(focus)
-            .into_iter()
-            .filter(|&id| self.matches(tree.node(id), now))
-            .collect();
-        match self.sort {
-            SortKey::Size => v.sort_unstable_by_key(|&id| tree.node(id).size),
-            SortKey::Name => v.sort_unstable_by_key(|&id| tree.node(id).name.to_lowercase()),
-            SortKey::Modified => v.sort_unstable_by_key(|&id| tree.node(id).mtime),
-            SortKey::Accessed => v.sort_unstable_by_key(|&id| tree.node(id).atime),
-        }
-        if self.desc {
-            v.reverse();
-        }
-        v
-    }
-
-    /// Click on a column header: same column flips the order, a new column
-    /// starts descending (ascending for names).
-    pub fn sort_by(&mut self, key: SortKey) {
-        if self.sort == key {
-            self.desc = !self.desc;
-        } else {
-            self.sort = key;
-            self.desc = key != SortKey::Name;
-        }
-    }
-}
 
 /// What a click in the table asked for.
 enum TableAction {
@@ -127,7 +35,7 @@ impl MargeApp {
         {
             return v.clone();
         }
-        let v = self.filter.apply(tree, self.focus, util::now());
+        let v = self.filter.apply(tree, self.focus, crate::system::now());
         self.files_cache = Some((self.filter.clone(), self.focus, v.clone()));
         v
     }
@@ -219,7 +127,7 @@ fn filter_bar(ui: &mut Ui, filter: &mut FileFilter, focus_search: bool) {
 /// Why "trash them all" is not offered for these files, if it is not.
 pub(crate) fn bulk_trash_refusal(count: usize) -> Option<String> {
     (count > MAX_BULK_TRASH).then(|| {
-        trf("{} fichiers, c'est trop pour les vérifier : affinez les filtres (au plus {} à la fois).", &[&util::count(count as u64), &MAX_BULK_TRASH])
+        trf("{} fichiers, c'est trop pour les vérifier : affinez les filtres (au plus {} à la fois).", &[&format::count(count as u64), &MAX_BULK_TRASH])
     })
 }
 
@@ -243,9 +151,9 @@ fn summary(ui: &mut Ui, tree: &Tree, files: &[NodeId]) -> bool {
     let total: u64 = files.iter().map(|&id| tree.node(id).size).sum();
     let mut trash_all = false;
     ui.horizontal(|ui| {
-        let count = trf("{} fichiers", &[&util::count(files.len() as u64)]);
+        let count = trf("{} fichiers", &[&format::count(files.len() as u64)]);
         ui.label(text(count, 13.5, Weight::Semibold));
-        caption(ui, format!("· {}", util::size(total)));
+        caption(ui, format!("· {}", format::size(total)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if files.is_empty() {
                 return;
@@ -369,16 +277,16 @@ fn file_row(
             .on_hover_text(tree.display_path(id));
     });
     row.col(|ui| {
-        ui.label(text(util::size(n.size), 13.0, Weight::Semibold));
+        ui.label(text(format::size(n.size), 13.0, Weight::Semibold));
     });
     row.col(|ui| {
         ui.label(muted(n.category.label().into()));
     });
     row.col(|ui| {
-        ui.label(muted(util::date(n.mtime)));
+        ui.label(muted(format::date(n.mtime)));
     });
     row.col(|ui| {
-        ui.label(muted(util::date(n.atime)));
+        ui.label(muted(format::date(n.atime)));
     });
     let hovered = row.response().hovered();
     let mut action = None;
@@ -401,84 +309,6 @@ fn file_row(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::ROOT;
-
-    fn file(name: &str, size: u64, mtime: i64, category: Category) -> Node {
-        Node {
-            name: name.into(),
-            parent: Some(ROOT),
-            children: Vec::new(),
-            size,
-            files: 1,
-            dirs: 0,
-            mtime,
-            atime: mtime,
-            is_dir: false,
-            category,
-            alive: true,
-        }
-    }
-
-    fn sample() -> Tree {
-        let mut root = file("/r", 0, 0, Category::Other);
-        root.is_dir = true;
-        root.parent = None;
-        root.children = vec![1, 2, 3];
-        Tree {
-            nodes: vec![
-                root,
-                file("film.mkv", 3 << 30, 0, Category::Video),
-                file("Note.txt", 10, 1000 * DAY, Category::Document),
-                file("photo.jpg", 5 << 20, 900 * DAY, Category::Image),
-            ],
-            root_path: "/r".into(),
-            errors: 0,
-        }
-    }
-
-    #[test]
-    fn filters_by_name_category_size_and_age() {
-        let tree = sample();
-        let now = 1000 * DAY;
-        let names = |f: &FileFilter| -> Vec<String> {
-            f.apply(&tree, ROOT, now)
-                .iter()
-                .map(|&id| tree.node(id).name.to_string())
-                .collect()
-        };
-        assert_eq!(
-            names(&FileFilter::all()),
-            ["film.mkv", "photo.jpg", "Note.txt"]
-        );
-        let by_text = FileFilter {
-            text: "NOTE".into(),
-            ..FileFilter::all()
-        };
-        assert_eq!(names(&by_text), ["Note.txt"]);
-        let by_cat = FileFilter {
-            category: Some(Category::Image),
-            ..FileFilter::all()
-        };
-        assert_eq!(names(&by_cat), ["photo.jpg"]);
-        let big = FileFilter {
-            min_mb: 1000,
-            ..FileFilter::all()
-        };
-        assert_eq!(names(&big), ["film.mkv"]);
-        let idle = FileFilter {
-            older_than_days: 30,
-            ..FileFilter::all()
-        };
-        assert_eq!(names(&idle), ["film.mkv", "photo.jpg"]);
-    }
-
-    #[test]
-    fn default_lists_only_big_idle_files() {
-        let tree = sample();
-        // film.mkv: 3 GB, unused for 1000 days; photo.jpg: 5 MB; Note.txt: fresh.
-        let ids = FileFilter::default().apply(&tree, ROOT, 1000 * DAY);
-        assert_eq!(ids, [1]);
-    }
 
     #[test]
     fn bulk_trash_is_refused_beyond_the_limit() {
@@ -486,16 +316,5 @@ mod tests {
         assert_eq!(bulk_trash_refusal(MAX_BULK_TRASH), None);
         let why = bulk_trash_refusal(250_000).expect("refused");
         assert!(why.contains("affinez les filtres"), "{why}");
-    }
-
-    #[test]
-    fn header_clicks_toggle_or_switch_sort() {
-        let mut f = FileFilter::all();
-        f.sort_by(SortKey::Size);
-        assert!(!f.desc, "same column flips the order");
-        f.sort_by(SortKey::Name);
-        assert_eq!((f.sort, f.desc), (SortKey::Name, false));
-        f.sort_by(SortKey::Modified);
-        assert_eq!((f.sort, f.desc), (SortKey::Modified, true));
     }
 }

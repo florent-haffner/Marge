@@ -93,7 +93,7 @@ pub fn status() -> Status {
 pub fn run() -> Report {
     let all = cleanup::discover();
     let mut report = Report {
-        at: crate::util::now(),
+        at: crate::system::now(),
         freed: 0,
         failed: 0,
     };

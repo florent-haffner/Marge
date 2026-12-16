@@ -7,35 +7,19 @@ use std::collections::HashSet;
 
 use egui::{Align, Layout, Margin, Ui, vec2};
 
+use crate::format;
 use crate::i18n::{tr, trf};
 use crate::models::{Inventory, Model, Removal};
 use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
+use crate::ui::plans::ModelPlan;
 use crate::ui::theme::palette;
 use crate::ui::widgets::{
     self, Choice, Confirm, badge_heading, caption, card, chip, primary_button,
 };
-use crate::util;
 
 /// Rows shown before « Tout afficher ».
 const SHOWN: usize = 8;
-
-/// Models waiting for the user's go.
-pub struct ModelPlan {
-    pub models: Vec<Model>,
-    /// « J'ai vérifié la liste », needed for several models.
-    pub acknowledged: bool,
-}
-
-impl ModelPlan {
-    fn size(&self) -> u64 {
-        self.models.iter().map(|m| m.size).sum()
-    }
-
-    fn can_confirm(&self) -> bool {
-        self.models.len() < 2 || self.acknowledged
-    }
-}
 
 /// Identifies a model across measurements.
 pub(crate) fn key(m: &Model) -> String {
@@ -73,7 +57,7 @@ pub(crate) fn details(m: &Model) -> String {
     let mut parts = vec![m.tool.label().to_owned(), m.format.label().to_owned()];
     parts.extend(m.quant.clone());
     if let Some(t) = m.last_used {
-        parts.push(trf("dernier usage {}", &[&util::date(t)]));
+        parts.push(trf("dernier usage {}", &[&format::date(t)]));
     }
     parts.join(" · ")
 }
@@ -94,13 +78,69 @@ fn model_row(ui: &mut Ui, m: &Model, on: &mut bool, duplicate: bool) -> bool {
             );
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(text(util::size(m.size), 13.5, Weight::Semibold));
+            ui.label(text(format::size(m.size), 13.5, Weight::Semibold));
             if duplicate {
                 chip(ui, tr("doublon probable"), p.warn);
             }
         });
     });
     changed
+}
+
+/// Total size, size per tool, and the probable duplicates.
+fn totals_and_duplicates(ui: &mut Ui, inv: &Inventory) {
+    let p = palette(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        ui.label(text(format::size(inv.total()), 22.0, Weight::Bold).color(p.text));
+        ui.add_space(6.0);
+        for (tool, size, n) in inv.by_tool() {
+            chip(
+                ui,
+                &format!("{} · {} · {}", tool.label(), n, format::size(size)),
+                p.accent,
+            );
+        }
+    });
+    for d in &inv.duplicates {
+        let names: Vec<String> = d
+            .models
+            .iter()
+            .map(|&i| format!("{} ({})", inv.models[i].name, inv.models[i].tool.label()))
+            .collect();
+        ui.add(
+            egui::Label::new(
+                text(
+                    trf(
+                        "{}  Doublons probables · {} en trop : {}",
+                        &[&ph::COPY, &format::size(d.extra), &names.join(", ")],
+                    ),
+                    12.5,
+                    Weight::Medium,
+                )
+                .color(p.warn),
+            )
+            .wrap(),
+        );
+    }
+}
+
+/// One row per model (the first [`SHOWN`] unless `show_all`), ticks in `picks`.
+fn model_rows(ui: &mut Ui, inv: &Inventory, picks: &mut HashSet<String>, show_all: bool) {
+    let shown = if show_all { inv.models.len() } else { SHOWN };
+    for (i, m) in inv.models.iter().enumerate().take(shown) {
+        if i > 0 {
+            ui.separator();
+        }
+        let k = key(m);
+        let mut on = picks.contains(&k);
+        if model_row(ui, m, &mut on, inv.duplicated(i)) {
+            if on {
+                picks.insert(k);
+            } else {
+                picks.remove(&k);
+            }
+        }
+    }
 }
 
 impl MargeApp {
@@ -134,54 +174,9 @@ impl MargeApp {
                 });
                 return;
             }
-            ui.horizontal_wrapped(|ui| {
-                ui.label(text(util::size(inv.total()), 22.0, Weight::Bold).color(p.text));
-                ui.add_space(6.0);
-                for (tool, size, n) in inv.by_tool() {
-                    chip(
-                        ui,
-                        &format!("{} · {} · {}", tool.label(), n, util::size(size)),
-                        p.accent,
-                    );
-                }
-            });
-            for d in &inv.duplicates {
-                let names: Vec<String> = d
-                    .models
-                    .iter()
-                    .map(|&i| format!("{} ({})", inv.models[i].name, inv.models[i].tool.label()))
-                    .collect();
-                ui.add(
-                    egui::Label::new(
-                        text(
-                            trf(
-                                "{}  Doublons probables · {} en trop : {}",
-                                &[&ph::COPY, &util::size(d.extra), &names.join(", ")],
-                            ),
-                            12.5,
-                            Weight::Medium,
-                        )
-                        .color(p.warn),
-                    )
-                    .wrap(),
-                );
-            }
+            totals_and_duplicates(ui, inv);
             ui.add_space(8.0);
-            let shown = if show_all { inv.models.len() } else { SHOWN };
-            for (i, m) in inv.models.iter().enumerate().take(shown) {
-                if i > 0 {
-                    ui.separator();
-                }
-                let k = key(m);
-                let mut on = picks.contains(&k);
-                if model_row(ui, m, &mut on, inv.duplicated(i)) {
-                    if on {
-                        picks.insert(k);
-                    } else {
-                        picks.remove(&k);
-                    }
-                }
-            }
+            model_rows(ui, inv, &mut picks, show_all);
             ui.add_space(10.0);
             let chosen = picked(inv, &picks);
             let blocked = chosen
@@ -204,7 +199,7 @@ impl MargeApp {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let size: u64 = chosen.iter().map(|m| m.size).sum();
                     let can = !self.models_busy && !chosen.is_empty() && blocked.is_none();
-                    let label = trf("{}  Supprimer · {}", &[&ph::TRASH, &util::size(size)]);
+                    let label = trf("{}  Supprimer · {}", &[&ph::TRASH, &format::size(size)]);
                     if ui
                         .add_enabled_ui(can, |ui| primary_button(ui, &label))
                         .inner
@@ -249,7 +244,7 @@ impl MargeApp {
             color: p.danger,
             title: trf(
                 "Supprimer {} modèle(s) · {} ?",
-                &[&plan.models.len(), &util::size(plan.size())],
+                &[&plan.models.len(), &format::size(plan.size())],
             ),
             subtitle: tr(
                 "Ollama et Docker les suppriment eux-mêmes ; les autres vont à la corbeille.",
@@ -280,7 +275,11 @@ impl MargeApp {
                                         caption(ui, format!("{} — {}", m.tool.label(), how(m)));
                                     });
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                        ui.label(text(util::size(m.size), 13.0, Weight::Semibold));
+                                        ui.label(text(
+                                            format::size(m.size),
+                                            13.0,
+                                            Weight::Semibold,
+                                        ));
                                     });
                                 });
                                 ui.add_space(4.0);
@@ -303,7 +302,7 @@ impl MargeApp {
                 ui.add_space(6.0);
                 let ack = trf(
                     "J'ai vérifié la liste de ces {} éléments",
-                    &[&util::count(plan.models.len() as u64)],
+                    &[&format::count(plan.models.len() as u64)],
                 );
                 ui.checkbox(&mut plan.acknowledged, text(ack, 13.0, Weight::Medium));
             }
@@ -328,7 +327,7 @@ pub fn demo_models() -> Inventory {
     use crate::models::{Format, Tool};
     let home = crate::places::home().unwrap_or_default();
     let day = 86_400;
-    let now = util::now();
+    let now = crate::system::now();
     let m = |tool, name: &str, format, quant: Option<&str>, gb: f64, days: i64, removal| Model {
         tool,
         name: name.into(),

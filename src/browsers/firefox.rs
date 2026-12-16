@@ -347,7 +347,7 @@ mod tests {
 
     #[test]
     fn visits_and_icons_go_bookmarks_stay() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let places = profile(dir.path());
         let icons = dir.path().join(FAVICONS);
         let before = bookmarks(&Connection::open(&places).unwrap()).unwrap();
@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn nothing_changes_while_firefox_holds_the_file() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let places = profile(dir.path());
         let firefox = Connection::open(&places).unwrap();
         firefox.execute_batch("BEGIN IMMEDIATE").unwrap();
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn an_unknown_schema_is_left_as_it_was() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let places = profile(dir.path());
         Connection::open(&places)
             .unwrap()
@@ -408,7 +408,7 @@ mod tests {
 
     #[test]
     fn a_bookmark_lost_on_the_way_cancels_everything() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let places = profile(dir.path());
         Connection::open(&places)
             .unwrap()
@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn copies_go_after_a_week() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let old = dir.path().join("1-abc.default");
         fs::create_dir(&old).unwrap();
         let in_days = |d: u64| SystemTime::now() + Duration::from_secs(d * 86_400);
@@ -438,7 +438,7 @@ mod tests {
 
     #[test]
     fn refuses_a_file_outside_the_firefox_profiles() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let places = profile(dir.path());
         assert!(matches!(clear(&places), Err(Error::Protected { .. })));
         assert_eq!(ids(&places, "moz_places"), [1, 2, 3]);

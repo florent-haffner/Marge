@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn only_identical_files_are_duplicates_and_the_oldest_is_kept() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let r = dir.path();
         let data: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
         written(&r.join("original.bin"), &data, 300);
@@ -207,7 +207,7 @@ mod tests {
     /// of two VM images or video projects. Never proposed.
     #[test]
     fn same_samples_but_different_content_are_not_duplicates() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let r = dir.path();
         let data: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
         written(&r.join("vm-a.img"), &data, 30);
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn cancelling_proposes_nothing() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let data = vec![5u8; 2 << 20];
         written(&dir.path().join("a"), &data, 1);
         written(&dir.path().join("b"), &data, 2);

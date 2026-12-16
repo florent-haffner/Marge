@@ -8,9 +8,9 @@ use cards::{quarantine_card, resume_card, running_card};
 
 use super::MargeApp;
 use super::jobs::Msg;
+use crate::format;
 use crate::i18n::{tr, trf};
 use crate::model::NodeId;
-use crate::util;
 use crate::video::{self, Control, Event, Quarantine, Queue};
 use egui::Ui;
 use std::path::PathBuf;
@@ -124,7 +124,7 @@ impl BatchReport {
     pub fn subtitle(&self) -> String {
         let mut parts = vec![trf(
             "{} vidéo(s) optimisée(s) · {} gagnés",
-            &[&self.done.len(), &util::size(self.saved)],
+            &[&self.done.len(), &format::size(self.saved)],
         )];
         if !self.skipped.is_empty() {
             parts.push(trf(
@@ -279,7 +279,9 @@ impl MargeApp {
                 batch.sample();
             }
             Event::Done(Ok(r)) => {
-                batch.done.push((util::folder_name(&r.output), r.saved));
+                batch
+                    .done
+                    .push((crate::system::fs::folder_name(&r.output), r.saved));
                 batch.saved += r.saved;
                 // The original left the analysed folder.
                 if let Some(tree) = self.tree.as_mut()
@@ -290,7 +292,9 @@ impl MargeApp {
                     self.prune_suggestions();
                 }
             }
-            Event::Done(Err((path, why))) => batch.skipped.push((util::folder_name(&path), why)),
+            Event::Done(Err((path, why))) => batch
+                .skipped
+                .push((crate::system::fs::folder_name(&path), why)),
             Event::Finished(rest) => {
                 if let Some(b) = self.batch.take() {
                     let report = BatchReport {
@@ -322,7 +326,7 @@ impl MargeApp {
             action = resume_card(ui, q);
             ui.add_space(10.0);
         }
-        let now = util::now();
+        let now = crate::system::now();
         for q in &self.quarantines {
             if let Some(a) = quarantine_card(ui, q, now) {
                 action = Some(a);

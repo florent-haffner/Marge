@@ -45,17 +45,17 @@ pub fn install() {
         let thread = std::thread::current().name().unwrap_or("?").to_owned();
         let last = LAST_TASK.lock().map(|s| s.clone()).unwrap_or_default();
         let backtrace = readable(&std::backtrace::Backtrace::force_capture().to_string());
-        let now = crate::util::now();
+        let now = crate::system::now();
         let text = compose(&Crash {
             message: &message,
             location: &location,
             thread: &thread,
             last_task: &last,
             backtrace: &backtrace,
-            at: &crate::util::stamp(now),
+            at: &crate::format::stamp(now),
         });
         if let Some(dir) = dir() {
-            let _ = write_in(&dir, &crate::util::stamp(now), &text);
+            let _ = write_in(&dir, &crate::format::stamp(now), &text);
         }
         previous(info);
     }));
@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn a_report_is_offered_once() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let home = Path::new("/Users/alice");
         assert!(pending_in(dir.path(), home).is_none());
         write_in(dir.path(), "2026-11-26 21h00", &sample()).expect("write");

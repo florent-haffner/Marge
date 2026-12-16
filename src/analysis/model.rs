@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn paths_round_trip_through_the_tree() {
         use crate::analysis::scan::{ScanOptions, scan};
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         std::fs::create_dir_all(dir.path().join("a/b")).expect("mkdir");
         std::fs::write(dir.path().join("a/b/f.txt"), b"hello").expect("write");
         let tree = scan(dir.path(), &ScanOptions::default(), Default::default()).expect("scan");

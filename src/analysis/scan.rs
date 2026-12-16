@@ -253,7 +253,7 @@ fn flatten(raw: RawNode, parent: Option<NodeId>, nodes: &mut Vec<Node>) -> NodeI
 
 /// Scan `root` synchronously. Meant to be run on a background thread.
 pub fn scan(root: &Path, opts: &ScanOptions, progress: Arc<Progress>) -> Result<Tree> {
-    let root: PathBuf = crate::util::canonical(root).unwrap_or_else(|_| root.to_path_buf());
+    let root: PathBuf = crate::system::fs::canonical(root).unwrap_or_else(|_| root.to_path_buf());
     let md = fs::metadata(&root).map_err(|e| Error::io(&root, e))?;
     if !md.is_dir() {
         return Err(Error::NotADirectory { path: root });
@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn scans_and_aggregates() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let root = dir.path();
         fs::create_dir_all(root.join("a/b")).unwrap();
         fs::write(root.join("a/b/big.mp4"), vec![0u8; 4096]).unwrap();
@@ -353,7 +353,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn sparse_files_count_their_allocated_blocks() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let root = dir.path();
         // 64 GiB announced, 4 KiB written: a VM disk image in miniature.
         let mut f = fs::File::create(root.join("disk.raw")).unwrap();
@@ -368,7 +368,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn hard_links_are_counted_once() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let root = dir.path();
         fs::create_dir_all(root.join("blobs")).unwrap();
         fs::create_dir_all(root.join("bundles")).unwrap();
@@ -383,7 +383,7 @@ mod tests {
 
     #[test]
     fn remove_updates_ancestors() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let root = dir.path();
         fs::create_dir_all(root.join("x")).unwrap();
         fs::write(root.join("x/f1"), vec![0u8; 10]).unwrap();

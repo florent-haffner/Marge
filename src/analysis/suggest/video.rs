@@ -270,7 +270,7 @@ mod tests {
     #[test]
     #[ignore = "needs ffmpeg, takes a minute"]
     fn real_ffmpeg() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let d = dir.path();
         let ffmpeg = |args: &str| {
             let ok = Command::new("sh")

@@ -13,13 +13,13 @@ use super::{MargeApp, Phase, UpdateJob};
 use crate::apps::{self, App, Leftover};
 use crate::autoclean;
 use crate::cleanup::Target;
+use crate::format;
 use crate::i18n::trf;
 use crate::model::ROOT;
 use crate::scan::ScanOutcome;
 use crate::suggest::Suggestion;
 use crate::tabs::{Browser, Tab};
 use crate::update::Release;
-use crate::util;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -165,89 +165,23 @@ impl MargeApp {
                     self.privacy_blocked = unreadable;
                     self.privacy_busy = false;
                 }
-                Msg::PrivacyCleared(freed, failed) => {
-                    self.privacy_busy = false;
-                    match failed.first() {
-                        None => self.toast(
-                            trf("Navigateurs nettoyés · {} libérés", &[&util::size(freed)]),
-                            true,
-                        ),
-                        Some(e) => self.toast(
-                            trf(
-                                "{} libérés · {} élément(s) laissé(s) — {}",
-                                &[&util::size(freed), &failed.len(), &e],
-                            ),
-                            false,
-                        ),
-                    }
-                }
+                Msg::PrivacyCleared(freed, failed) => self.on_privacy_cleared(freed, &failed),
                 Msg::Models(_) if self.models_demo => self.models_busy = false,
                 Msg::Models(inv) => {
                     self.models = Some(inv);
                     self.models_busy = false;
                 }
-                Msg::ModelsRemoved(n, freed, failed) => match failed.first() {
-                    None => self.toast(
-                        trf(
-                            "{} modèle(s) supprimé(s) · {} libérés",
-                            &[&n, &util::size(freed)],
-                        ),
-                        true,
-                    ),
-                    Some(e) => self.toast(
-                        trf(
-                            "{} libérés · {} modèle(s) laissé(s) — {}",
-                            &[&util::size(freed), &failed.len(), &e],
-                        ),
-                        false,
-                    ),
-                },
+                Msg::ModelsRemoved(n, freed, failed) => self.on_models_removed(n, freed, &failed),
                 Msg::Batch(event) => self.on_batch(event),
                 Msg::Hardware(found) => self.hw_encoder = Some(found),
                 Msg::Quarantines(list) => self.quarantines = list,
-                Msg::Purged(q, failed) => {
-                    match failed.first() {
-                        None => self.toast(
-                            trf("{} libérés : originaux supprimés", &[&util::size(q.size)]),
-                            true,
-                        ),
-                        Some(e) => self.toast(
-                            trf(
-                                "{} original(aux) non supprimé(s) — {}",
-                                &[&failed.len(), &e],
-                            ),
-                            false,
-                        ),
-                    }
-                    self.refresh_quarantines();
-                }
-                Msg::TabsListed(b, result) => {
-                    self.tabs_busy = None;
-                    match result {
-                        Ok(list) if list.is_empty() => {
-                            self.toast(trf("{} n'a aucun onglet ouvert", &[&b.label()]), true);
-                        }
-                        Ok(list) => self.pending_tabs = Some((b, list)),
-                        Err(e) => self.toast(format!("{} — {e}", b.label()), false),
-                    }
-                }
-                Msg::TabsClosed(b, result) => {
-                    self.tabs_busy = None;
-                    match result {
-                        Ok((n, path)) => self.toast(
-                            trf(
-                                "{} onglet(s) de {} fermés · liste enregistrée : {}",
-                                &[&n, &b.label(), &path.display()],
-                            ),
-                            true,
-                        ),
-                        Err(e) => self.toast(format!("{} — {e}", b.label()), false),
-                    }
-                }
+                Msg::Purged(q, failed) => self.on_purged(&q, &failed),
+                Msg::TabsListed(b, result) => self.on_tabs_listed(b, result),
+                Msg::TabsClosed(b, result) => self.on_tabs_closed(b, result),
                 Msg::SmartCleaned(freed, failed) => {
                     self.smart_cleaning = false;
                     self.smart_done = Some((freed, failed));
-                    self.toast(trf("{} libérés", &[&util::size(freed)]), failed == 0);
+                    self.toast(trf("{} libérés", &[&format::size(freed)]), failed == 0);
                 }
                 Msg::AutoClean(status, msg) => {
                     self.autoclean = Some(status);
@@ -266,6 +200,89 @@ impl MargeApp {
                     self.update = Some(release);
                 }
             }
+        }
+    }
+
+    /// Browser data cleared: what was freed, and the first failure.
+    fn on_privacy_cleared(&mut self, freed: u64, failed: &[marge::Error]) {
+        self.privacy_busy = false;
+        match failed.first() {
+            None => self.toast(
+                trf("Navigateurs nettoyés · {} libérés", &[&format::size(freed)]),
+                true,
+            ),
+            Some(e) => self.toast(
+                trf(
+                    "{} libérés · {} élément(s) laissé(s) — {}",
+                    &[&format::size(freed), &failed.len(), &e],
+                ),
+                false,
+            ),
+        }
+    }
+
+    /// Models removed: how many, what was freed, and the first failure.
+    fn on_models_removed(&mut self, n: usize, freed: u64, failed: &[marge::Error]) {
+        match failed.first() {
+            None => self.toast(
+                trf(
+                    "{} modèle(s) supprimé(s) · {} libérés",
+                    &[&n, &format::size(freed)],
+                ),
+                true,
+            ),
+            Some(e) => self.toast(
+                trf(
+                    "{} libérés · {} modèle(s) laissé(s) — {}",
+                    &[&format::size(freed), &failed.len(), &e],
+                ),
+                false,
+            ),
+        }
+    }
+
+    /// Originals of a video batch deleted from quarantine.
+    fn on_purged(&mut self, q: &crate::video::Quarantine, failed: &[marge::Error]) {
+        match failed.first() {
+            None => self.toast(
+                trf("{} libérés : originaux supprimés", &[&format::size(q.size)]),
+                true,
+            ),
+            Some(e) => self.toast(
+                trf(
+                    "{} original(aux) non supprimé(s) — {}",
+                    &[&failed.len(), &e],
+                ),
+                false,
+            ),
+        }
+        self.refresh_quarantines();
+    }
+
+    /// Open tabs of `b`, read before closing them.
+    fn on_tabs_listed(&mut self, b: Browser, result: Result<Vec<Tab>, marge::Error>) {
+        self.tabs_busy = None;
+        match result {
+            Ok(list) if list.is_empty() => {
+                self.toast(trf("{} n'a aucun onglet ouvert", &[&b.label()]), true);
+            }
+            Ok(list) => self.pending_tabs = Some((b, list)),
+            Err(e) => self.toast(format!("{} — {e}", b.label()), false),
+        }
+    }
+
+    /// Tabs of `b` closed, their list saved.
+    fn on_tabs_closed(&mut self, b: Browser, result: Result<(usize, PathBuf), marge::Error>) {
+        self.tabs_busy = None;
+        match result {
+            Ok((n, path)) => self.toast(
+                trf(
+                    "{} onglet(s) de {} fermés · liste enregistrée : {}",
+                    &[&n, &b.label(), &path.display()],
+                ),
+                true,
+            ),
+            Err(e) => self.toast(format!("{} — {e}", b.label()), false),
         }
     }
 
@@ -301,13 +318,13 @@ impl MargeApp {
     fn on_cleaned(&mut self, label: &str, failed: &[marge::Error], freed: u64) {
         match failed.first() {
             None => self.toast(
-                trf("{} vidé · {} libérés", &[&label, &util::size(freed)]),
+                trf("{} vidé · {} libérés", &[&label, &format::size(freed)]),
                 true,
             ),
             Some(err) => self.toast(
                 trf(
                     "{} : {} libérés, {} élément(s) en cours d'utilisation ou protégés — {}",
-                    &[&label, &util::size(freed), &failed.len(), &err],
+                    &[&label, &format::size(freed), &failed.len(), &err],
                 ),
                 false,
             ),

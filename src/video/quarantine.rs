@@ -133,7 +133,7 @@ pub(super) fn record_quarantine(dir: &Path) {
     if let Some(parent) = file.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let line = format!("{}\t{}\n", crate::util::now(), dir.display());
+    let line = format!("{}\t{}\n", crate::system::now(), dir.display());
     let _ = std::fs::write(&file, known + &line);
 }
 
@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn a_failed_step_puts_the_original_back() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let root = dir.path();
         let show = root.join("Show");
         std::fs::create_dir_all(&show).unwrap();

@@ -64,6 +64,14 @@ impl Default for Prefs {
 }
 
 impl Prefs {
+    /// How a scan honours these settings (hidden files, other file systems).
+    pub fn scan_options(&self) -> crate::analysis::scan::ScanOptions {
+        crate::analysis::scan::ScanOptions {
+            skip_hidden: self.skip_hidden,
+            same_filesystem: self.same_filesystem,
+        }
+    }
+
     fn decode(s: &str) -> Prefs {
         let mut p = Prefs::default();
         let Ok(v) = serde_json::from_str::<Value>(s) else {
@@ -182,7 +190,7 @@ mod tests {
 
     #[test]
     fn settings_saved_under_the_former_name_are_taken_over() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let old = dir.path().join("Relief/settings.json");
         let new = dir.path().join("Marge/settings.json");
         let prefs = Prefs {
@@ -202,7 +210,7 @@ mod tests {
 
     #[test]
     fn round_trip_and_defaults() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let f = dir.path().join("sub/settings.json");
         assert_eq!(Prefs::load_from(&f), Prefs::default());
         let p = Prefs {

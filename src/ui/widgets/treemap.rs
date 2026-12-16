@@ -4,11 +4,11 @@ use crate::i18n::{tr, trf};
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use super::caption;
+use crate::format;
 use crate::model::{NodeId, Tree};
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, category_color, palette, series_color};
-use crate::util;
 
 // Treemap
 
@@ -299,7 +299,7 @@ fn tile(
         &paint.painter,
         r,
         &title,
-        (r.width() > 80.0).then(|| util::size(n.size)),
+        (r.width() > 80.0).then(|| format::size(n.size)),
     );
     hovered
 }
@@ -371,7 +371,7 @@ fn tooltip(ui: &mut Ui, tree: &Tree, id: NodeId, focus: NodeId) {
     ui.label(text(
         trf(
             "{} · {} % de ce dossier",
-            &[&util::size(n.size), &format!("{:.1}", share)],
+            &[&format::size(n.size), &format!("{:.1}", share)],
         ),
         12.5,
         Weight::Regular,
@@ -379,12 +379,12 @@ fn tooltip(ui: &mut Ui, tree: &Tree, id: NodeId, focus: NodeId) {
     let detail = if n.is_dir {
         trf(
             "{} fichiers · modifié le {}",
-            &[&util::count(n.files), &util::date(n.mtime)],
+            &[&format::count(n.files), &format::date(n.mtime)],
         )
     } else {
         trf(
             "{} · modifié le {}",
-            &[&n.category.label(), &util::date(n.mtime)],
+            &[&n.category.label(), &format::date(n.mtime)],
         )
     };
     caption(ui, detail);

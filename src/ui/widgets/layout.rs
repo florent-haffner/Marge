@@ -2,9 +2,9 @@
 
 use egui::{CornerRadius, Margin, Response, Shadow, Stroke, Ui};
 
+use crate::format;
 use crate::ui::fonts::{Weight, text};
 use crate::ui::theme::palette;
-use crate::util;
 
 // Layout helpers
 
@@ -91,7 +91,7 @@ pub fn total_figure(ui: &mut Ui, label: &str, bytes: Option<u64>) {
         ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             caption(ui, label);
-            let v = bytes.map_or_else(|| "…".to_owned(), util::size);
+            let v = bytes.map_or_else(|| "…".to_owned(), format::size);
             ui.label(text(v, 26.0, Weight::Bold).color(p.good));
         });
     });

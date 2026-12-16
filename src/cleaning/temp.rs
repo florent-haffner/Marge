@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn only_what_has_not_been_used_for_a_week() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         put(dir.path(), "old.bin", "x");
         put(dir.path(), "work/a/b.o", "xy");
         put(dir.path(), "marker", "");
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn one_recent_file_keeps_the_whole_folder() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         put(dir.path(), "work/old", "x");
         put(dir.path(), "work/new", "x");
         // In a week, but `new` was used in between.
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn extensions_are_never_touched() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         put(dir.path(), "ublock.crx", "x");
         put(dir.path(), "Addon.XPI", "x");
         put(dir.path(), "rust-analyzer.vsix", "x");
@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn first_level_folders_are_emptied_but_kept() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         put(dir.path(), "file", "x");
         put(dir.path(), "work/a/b", "x");
         put(dir.path(), "busy/server.lock", "1");
@@ -276,8 +276,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn links_are_never_followed_and_sockets_keep_their_folder() {
-        let dir = crate::util::test_dir();
-        let outside = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
+        let outside = crate::system::fs::test_dir();
         put(outside.path(), "precious", "x");
         let root = dir.path().join("t");
         put(&root, "work/file", "x");
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn refuses_any_other_folder() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         put(dir.path(), "file", "x");
         assert!(matches!(
             empty(dir.path()).as_slice(),

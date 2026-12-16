@@ -4,9 +4,9 @@ use crate::i18n::{tr, trf};
 use egui::{Align2, Color32, CornerRadius, Margin, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 
 use super::{card, icon_badge};
+use crate::format;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::theme::{Palette, palette};
-use crate::util;
 use crate::volume::Space;
 
 // Charts
@@ -145,7 +145,7 @@ pub fn donut(
     }
     let (title, subtitle) = match hover {
         Some(i) => (
-            util::size(slices[i].1),
+            format::size(slices[i].1),
             format!(
                 "{} · {:.0} %",
                 slices[i].0,
@@ -249,7 +249,7 @@ pub fn volume_card(ui: &mut Ui, space: &Space, folder: Option<u64>) {
                     text(
                         trf(
                             "{} libres sur {}",
-                            &[&util::size(space.available), &util::size(space.total)],
+                            &[&format::size(space.available), &format::size(space.total)],
                         ),
                         17.0,
                         Weight::Semibold,
@@ -290,7 +290,7 @@ pub fn volume_card(ui: &mut Ui, space: &Space, folder: Option<u64>) {
         resp.on_hover_text(
             shares
                 .iter()
-                .map(|s| format!("{} : {}", s.label, util::size(s.value)))
+                .map(|s| format!("{} : {}", s.label, format::size(s.value)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -299,7 +299,7 @@ pub fn volume_card(ui: &mut Ui, space: &Space, folder: Option<u64>) {
             ui,
             &shares
                 .iter()
-                .map(|s| (format!("{} · {}", s.label, util::size(s.value)), s.color))
+                .map(|s| (format!("{} · {}", s.label, format::size(s.value)), s.color))
                 .collect::<Vec<_>>(),
         );
     });

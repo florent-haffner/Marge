@@ -5,6 +5,7 @@ use egui::{Align, Layout, Ui};
 
 use crate::autoclean::{self, Status};
 use crate::cleanup::{Group, Target};
+use crate::format;
 use crate::fs;
 use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, icon as ph, text};
@@ -14,7 +15,6 @@ use crate::ui::widgets::{
     badge_heading, caption, card, chip, grid, icon_button, primary_button, secondary_button,
     section_title, skeleton,
 };
-use crate::util;
 
 /// System Settings pane for Full Disk Access.
 pub(crate) const FULL_DISK_ACCESS: &str =
@@ -133,7 +133,7 @@ fn autoclean_card(
                 ui.add_space(8.0);
                 ui.label(text(icons::cleanup(t.id), 14.0, Weight::Regular).color(p.accent));
                 ui.label(text(&t.label, 13.0, Weight::Medium));
-                caption(ui, trf("· {} aujourd'hui", &[&util::size(t.size)]));
+                caption(ui, trf("· {} aujourd'hui", &[&format::size(t.size)]));
             });
         }
         ui.add_space(4.0);
@@ -174,7 +174,7 @@ pub(crate) fn last_run(status: &Status) -> String {
     match status.last {
         Some(r) => trf(
             "Dernier passage : {} · {} libérés",
-            &[&util::date(r.at), &util::size(r.freed)],
+            &[&format::date(r.at), &format::size(r.freed)],
         ),
         None => tr("Premier passage dimanche prochain.").to_owned(),
     }
@@ -213,7 +213,7 @@ fn target_head(ui: &mut Ui, t: &Target, p: &Palette) {
         let sub = if t.blocked {
             tr("accès refusé par le système").to_owned()
         } else {
-            trf("{} fichiers", &[&util::count(t.files)])
+            trf("{} fichiers", &[&format::count(t.files)])
         };
         badge_heading(
             ui,
@@ -225,7 +225,7 @@ fn target_head(ui: &mut Ui, t: &Target, p: &Palette) {
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let color = if t.size > BIG_CACHE { p.warn } else { p.text };
-            ui.label(text(util::size(t.size), 17.0, Weight::Semibold).color(color));
+            ui.label(text(format::size(t.size), 17.0, Weight::Semibold).color(color));
         });
     });
 }

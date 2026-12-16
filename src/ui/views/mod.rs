@@ -16,14 +16,12 @@ mod suggestions;
 mod summary;
 mod system;
 
-pub use browsers::{BrowserPicks, PrivacyPlan};
-pub use files::FileFilter;
-pub use models::{ModelPlan, demo_models};
-pub use smart::SmartPlan;
+pub use models::demo_models;
 
 use crate::i18n::trf;
 use crate::model::NodeId;
 use crate::ui::app::{MargeApp, View};
+use crate::ui::file_filter::FileFilter;
 
 /// A request to go to another view, raised by a click.
 #[derive(Debug, Clone, PartialEq)]

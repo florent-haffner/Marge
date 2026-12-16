@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use egui::{Align, Align2, CornerRadius, Layout, Margin, Sense, Ui, vec2};
 
 use crate::apps::{App, Leftover, Removal, Source};
+use crate::format;
 use crate::fs;
 use crate::ui::app::MargeApp;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
@@ -15,7 +16,6 @@ use crate::ui::widgets::{
     caption, card, chip, danger_button, empty_state, icon_button, list_row, secondary_button,
     section_title, skeleton, title_bar,
 };
-use crate::util;
 
 const ROW_HEIGHT: f32 = 46.0;
 
@@ -220,7 +220,10 @@ fn app_list<'a>(
         let total: u64 = shown.iter().map(|a| a.size).sum();
         caption(
             ui,
-            trf("{} applications · {}", &[&shown.len(), &util::size(total)]),
+            trf(
+                "{} applications · {}",
+                &[&shown.len(), &format::size(total)],
+            ),
         );
         ui.add_space(2.0);
         egui::ScrollArea::vertical()
@@ -259,7 +262,7 @@ fn app_row(ui: &mut Ui, app: &App, selected: bool) -> bool {
         ui.add(egui::Label::new(text(sub, 11.5, Weight::Regular).color(p.muted)).truncate());
     });
     let size = if app.size > 0 {
-        util::size(app.size)
+        format::size(app.size)
     } else {
         "—".into()
     };
@@ -306,7 +309,7 @@ fn app_section(ui: &mut Ui, app: &App, p: &Palette) {
         ui.label(text(what, 13.0, Weight::Regular).color(p.muted));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let size = if app.size > 0 {
-                util::size(app.size)
+                format::size(app.size)
             } else {
                 tr("taille inconnue").into()
             };
@@ -393,7 +396,7 @@ fn leftover_row(ui: &mut Ui, l: &Leftover, checked: &mut HashSet<PathBuf>, p: &P
             if icon_button(ui, ph::ARROW_SQUARE_OUT, tr("Révéler")).clicked() {
                 fs::reveal(&l.path);
             }
-            ui.label(text(util::size(l.size), 12.5, Weight::Semibold).color(p.muted));
+            ui.label(text(format::size(l.size), 12.5, Weight::Semibold).color(p.muted));
         });
     });
 }
@@ -406,7 +409,7 @@ fn footer(ui: &mut Ui, app: &App, freed: u64, busy: bool, p: &Palette) -> bool {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 caption(ui, tr("Espace libéré"));
-                ui.label(text(util::size(freed), 22.0, Weight::Bold).color(p.good));
+                ui.label(text(format::size(freed), 22.0, Weight::Bold).color(p.good));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if busy {

@@ -7,11 +7,11 @@ use std::time::Duration;
 use egui::{Margin, Sense, Ui, vec2};
 
 use super::{MargeApp, Phase};
+use crate::format;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, caption, card, secondary_button};
-use crate::util;
 
 impl MargeApp {
     // -- screens -------------------------------------------------------------
@@ -98,7 +98,7 @@ impl MargeApp {
                             p.accent,
                             40.0,
                             text(
-                                trf("Analyse de {}", &[&util::folder_name(&target)]),
+                                trf("Analyse de {}", &[&crate::system::fs::folder_name(&target)]),
                                 17.0,
                                 Weight::Semibold,
                             ),
@@ -110,9 +110,9 @@ impl MargeApp {
                     ui.add_space(18.0);
                     ui.columns(4, |cols| {
                         let items = [
-                            (tr("Fichiers"), util::count(ld(&progress.files))),
-                            (tr("Dossiers"), util::count(ld(&progress.dirs))),
-                            (tr("Volume"), util::size(ld(&progress.bytes))),
+                            (tr("Fichiers"), format::count(ld(&progress.files))),
+                            (tr("Dossiers"), format::count(ld(&progress.dirs))),
+                            (tr("Volume"), format::size(ld(&progress.bytes))),
                             (
                                 tr("Durée"),
                                 format!("{:.1} s", started.elapsed().as_secs_f32()),

@@ -7,13 +7,13 @@ use std::time::Duration;
 use egui::{Align, Align2, CornerRadius, Layout, Response, Sense, Stroke, Ui, vec2};
 
 use super::{MargeApp, Phase, View};
+use crate::format;
 use crate::model::{NodeId, Tree};
 use crate::places::Place;
 use crate::ui::fonts::{Weight, font, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, caption, icon_button};
-use crate::util;
 
 /// Breadcrumb entries shown before collapsing the start into "…".
 const MAX_CRUMBS: usize = 3;
@@ -28,14 +28,14 @@ enum Pick {
 pub(crate) fn picker_labels(scanning: Option<&Path>, tree: Option<&Tree>) -> (String, String) {
     match (scanning, tree) {
         (Some(target), _) => (
-            util::folder_name(target),
+            crate::system::fs::folder_name(target),
             tr("Analyse en cours…").to_owned(),
         ),
         (None, Some(t)) => (
-            util::folder_name(&t.root_path),
+            crate::system::fs::folder_name(&t.root_path),
             trf(
                 "{} · {} fichiers",
-                &[&util::size(t.root().size), &util::count(t.root().files)],
+                &[&format::size(t.root().size), &format::count(t.root().files)],
             ),
         ),
         (None, None) => (tr("Choisir un dossier").to_owned(), String::new()),
@@ -133,8 +133,12 @@ impl MargeApp {
         let mut go = None;
         ui.horizontal(|ui| {
             let p = palette(ui.ctx());
-            let root =
-                text(util::folder_name(&tree.root_path), 13.0, Weight::Regular).color(p.muted);
+            let root = text(
+                crate::system::fs::folder_name(&tree.root_path),
+                13.0,
+                Weight::Regular,
+            )
+            .color(p.muted);
             if ui.add(egui::Button::new(root).frame(false)).clicked() {
                 go = Some(crate::model::ROOT);
             }
@@ -309,7 +313,7 @@ fn scan_info(ui: &mut Ui, tree: &Tree, elapsed: Duration) -> bool {
     )
     .clicked();
     let errors = if tree.errors > 0 {
-        trf(" · {} inaccessibles", &[&util::count(tree.errors)])
+        trf(" · {} inaccessibles", &[&format::count(tree.errors)])
     } else {
         String::new()
     };

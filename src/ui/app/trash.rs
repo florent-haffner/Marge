@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::MargeApp;
+use crate::format;
 use crate::model::{NodeId, ROOT};
-use crate::util;
 use crate::{fs, safety};
 
 /// Items waiting for the user's confirmation before going to the trash.
@@ -121,7 +121,7 @@ impl MargeApp {
             None => self.toast(
                 trf(
                     "{} élément(s) mis à la corbeille · {} libérés",
-                    &[&done.len(), &util::size(freed)],
+                    &[&done.len(), &format::size(freed)],
                 ),
                 true,
             ),

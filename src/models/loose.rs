@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn groups_shards_and_skips_small_and_hidden_files() {
-        let dir = crate::util::test_dir();
+        let dir = crate::system::fs::test_dir();
         let root = dir.path();
         fs::create_dir_all(root.join("Downloads")).unwrap();
         fs::write(root.join("Downloads/Qwen3-8B-Q4_K_M.gguf"), vec![1u8; 8192]).unwrap();
