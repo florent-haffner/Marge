@@ -10,12 +10,12 @@ use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Stroke, Ui, vec
 
 use super::MargeApp;
 use crate::apps::{App, Removal};
+use crate::format;
 use crate::tabs::Browser;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, Choice, Confirm, caption, secondary_button};
-use crate::util;
 
 /// Keyboard shortcuts listed in the settings, under About.
 pub(crate) fn shortcuts() -> [(String, &'static str); 7] {
@@ -55,7 +55,7 @@ impl MargeApp {
                 &[
                     &pending.label,
                     &pending.nodes.len(),
-                    &util::size(pending.bytes),
+                    &format::size(pending.bytes),
                 ],
             ),
             action: tr("Mettre à la corbeille"),
@@ -72,7 +72,7 @@ impl MargeApp {
             listing(ui, 200.0, |ui| {
                 for &id in pending.nodes.iter().take(MAX_LISTED) {
                     ui.horizontal(|ui| {
-                        let size = format!("{:>9}", util::size(tree.node(id).size));
+                        let size = format!("{:>9}", format::size(tree.node(id).size));
                         ui.label(text(size, 12.0, Weight::Medium).color(p.muted));
                         ui.add(
                             egui::Label::new(text(tree.display_path(id), 12.5, Weight::Regular))
@@ -91,7 +91,7 @@ impl MargeApp {
                 ui.add_space(8.0);
                 let ack = trf(
                     "J'ai vérifié la liste de ces {} éléments",
-                    &[&util::count(pending.nodes.len() as u64)],
+                    &[&format::count(pending.nodes.len() as u64)],
                 );
                 ui.checkbox(&mut pending.acknowledged, text(ack, 13.0, Weight::Medium));
             }
@@ -120,7 +120,7 @@ impl MargeApp {
             title: trf("Vider « {} » ?", &[&target.label]),
             subtitle: trf(
                 "{} fichiers, {}",
-                &[&util::count(target.files), &util::size(target.size)],
+                &[&format::count(target.files), &format::size(target.size)],
             ),
             action: tr("Supprimer définitivement"),
             enabled: true,
@@ -199,7 +199,7 @@ impl MargeApp {
             width: 540.0,
             glyph: ph::SPARKLE,
             color: p.accent,
-            title: trf("Nettoyer {} ?", &[&util::size(total)]),
+            title: trf("Nettoyer {} ?", &[&format::size(total)]),
             subtitle: tr("Voici ce que Marge va faire. Décochez ce que vous voulez garder.").into(),
             action: tr("Nettoyer"),
             enabled: any,
@@ -215,7 +215,7 @@ impl MargeApp {
                         ui.label(text(&t.label, 13.0, Weight::Medium));
                         caption(ui, format!("· {}", t.group.label()));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(text(util::size(t.size), 13.0, Weight::Semibold));
+                            ui.label(text(format::size(t.size), 13.0, Weight::Semibold));
                         });
                     });
                 }
@@ -287,7 +287,7 @@ impl MargeApp {
             color: p.accent,
             title: trf(
                 "Fermer {} onglet(s) de {} ?",
-                &[&util::count(list.len() as u64), &browser.label()],
+                &[&format::count(list.len() as u64), &browser.label()],
             ),
             subtitle: tr("Leur liste est enregistrée avant : rien n'est perdu.").into(),
             action: tr("Enregistrer et fermer"),
@@ -306,7 +306,7 @@ impl MargeApp {
             ui.add_space(8.0);
             ui.label(
                 text(
-                    trf("{}  La liste sera enregistrée dans Documents › Marge › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).", &[&ph::FLOPPY_DISK, &util::stamp(util::now())]),
+                    trf("{}  La liste sera enregistrée dans Documents › Marge › « Onglets {} ».html, un fichier de favoris à réimporter dans n'importe quel navigateur (Fichier › Importer).", &[&ph::FLOPPY_DISK, &format::stamp(format::now())]),
                     12.5,
                     Weight::Regular,
                 )

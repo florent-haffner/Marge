@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn refused_paths_are_never_touched() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let f = dir.path().join("keep.txt");
         fs::write(&f, b"x").unwrap();
         let out = trash_all([f.as_path()], |_| false);
@@ -217,7 +217,7 @@ mod tests {
 
     #[test]
     fn scripts_are_written_executable() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let f = dir.path().join("x.sh");
         write_script(&f, "#!/bin/sh\n").unwrap();
         assert_eq!(fs::read_to_string(&f).unwrap(), "#!/bin/sh\n");
@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn sizes_a_tree() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         fs::create_dir_all(dir.path().join("a/b")).unwrap();
         fs::write(dir.path().join("a/b/x"), vec![0u8; 1000]).unwrap();
         fs::write(dir.path().join("y"), vec![0u8; 24]).unwrap();

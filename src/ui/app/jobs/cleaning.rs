@@ -3,9 +3,9 @@
 use super::Msg;
 use crate::autoclean;
 use crate::cleanup::{self, Target};
+use crate::format;
 use crate::i18n::{tr, trf};
 use crate::ui::app::MargeApp;
-use crate::util;
 
 impl MargeApp {
     pub fn refresh_autoclean(&mut self) {
@@ -61,14 +61,14 @@ impl MargeApp {
             let r = autoclean::run();
             let msg = if r.failed == 0 {
                 (
-                    trf("Caches vidés · {} libérés", &[&util::size(r.freed)]),
+                    trf("Caches vidés · {} libérés", &[&format::size(r.freed)]),
                     true,
                 )
             } else {
                 (
                     trf(
                         "Caches vidés · {} libérés, {} fichier(s) en cours d'utilisation laissés",
-                        &[&util::size(r.freed), &r.failed],
+                        &[&format::size(r.freed), &r.failed],
                     ),
                     false,
                 )

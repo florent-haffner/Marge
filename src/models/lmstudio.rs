@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn one_model_per_repository_folder() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let root = dir.path();
         let repo = root.join("lmstudio-community/Qwen3-8B-GGUF");
         fs::create_dir_all(&repo).unwrap();

@@ -4,10 +4,10 @@
 //! cleans only once the user has reviewed and allowed it.
 
 use crate::cleanup::{Group, Target};
+use crate::format;
 use crate::i18n::{tr, trf};
 use crate::ui::app::MargeApp;
 use crate::ui::plans::SmartPlan;
-use crate::util;
 
 /// Below this, there is nothing worth a button: caches that rebuild within
 /// seconds of a cleanup must not bring the « Nettoyer » button back.
@@ -99,14 +99,14 @@ pub(crate) fn wording(banner: &Banner) -> (String, String) {
         ),
         Banner::Done { freed, failed: 0 } => (
             tr("Système impeccable").into(),
-            trf("{} libérés à l'instant.", &[&util::size(*freed)]),
+            trf("{} libérés à l'instant.", &[&format::size(*freed)]),
         ),
         Banner::Done { freed, failed } => (
-            trf("{} libérés", &[&util::size(*freed)]),
+            trf("{} libérés", &[&format::size(*freed)]),
             trf("{} fichier(s) en cours d'utilisation laissés en place.", &[&failed]),
         ),
         Banner::Found { total, groups } => (
-            trf("{} peuvent être libérés sans risque", &[&util::size(*total)]),
+            trf("{} peuvent être libérés sans risque", &[&format::size(*total)]),
             if groups.iter().any(|(g, _)| *g == Group::Trash) {
                 tr("Des caches qui se reconstruisent seuls, de vieux fichiers temporaires et la corbeille. Jamais vos documents ni vos photos.")
             } else {

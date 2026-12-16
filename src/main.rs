@@ -11,7 +11,7 @@ use marge::browsers::{firefox, privacy, tabs};
 use marge::cleaning::{autoclean, cleanup};
 use marge::release::{selfupdate, update};
 use marge::system::{fs, places, volume};
-use marge::{apps, crash, i18n, models, notices, prefs, safety, util, video};
+use marge::{apps, crash, format, i18n, models, notices, prefs, safety, video};
 
 use std::path::PathBuf;
 
@@ -26,7 +26,7 @@ fn main() -> eframe::Result {
         let r = autoclean::run();
         println!(
             "Marge : {} libérés, {} échec(s)",
-            util::size(r.freed),
+            format::size(r.freed),
             r.failed
         );
         std::process::exit(i32::from(r.failed > 0));

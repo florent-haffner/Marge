@@ -1,11 +1,11 @@
 //! Scanning a folder, then analysing it for suggestions.
 
 use super::Msg;
+use crate::format;
 use crate::places;
 use crate::scan::{self, Progress};
 use crate::suggest;
 use crate::ui::app::{MargeApp, Phase};
-use crate::util;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,7 +60,7 @@ impl MargeApp {
         let generation = self.analysis_gen;
         self.analyzing = true;
         let cfg = suggest::Config {
-            now: util::now(),
+            now: format::now(),
             probe_videos: self.ffprobe,
             hash_duplicates: true,
         };

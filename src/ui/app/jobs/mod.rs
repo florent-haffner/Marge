@@ -13,13 +13,13 @@ use super::{MargeApp, Phase, UpdateJob};
 use crate::apps::{self, App, Leftover};
 use crate::autoclean;
 use crate::cleanup::Target;
+use crate::format;
 use crate::i18n::trf;
 use crate::model::ROOT;
 use crate::scan::ScanOutcome;
 use crate::suggest::Suggestion;
 use crate::tabs::{Browser, Tab};
 use crate::update::Release;
-use crate::util;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -181,7 +181,7 @@ impl MargeApp {
                 Msg::SmartCleaned(freed, failed) => {
                     self.smart_cleaning = false;
                     self.smart_done = Some((freed, failed));
-                    self.toast(trf("{} libérés", &[&util::size(freed)]), failed == 0);
+                    self.toast(trf("{} libérés", &[&format::size(freed)]), failed == 0);
                 }
                 Msg::AutoClean(status, msg) => {
                     self.autoclean = Some(status);
@@ -208,13 +208,13 @@ impl MargeApp {
         self.privacy_busy = false;
         match failed.first() {
             None => self.toast(
-                trf("Navigateurs nettoyés · {} libérés", &[&util::size(freed)]),
+                trf("Navigateurs nettoyés · {} libérés", &[&format::size(freed)]),
                 true,
             ),
             Some(e) => self.toast(
                 trf(
                     "{} libérés · {} élément(s) laissé(s) — {}",
-                    &[&util::size(freed), &failed.len(), &e],
+                    &[&format::size(freed), &failed.len(), &e],
                 ),
                 false,
             ),
@@ -227,14 +227,14 @@ impl MargeApp {
             None => self.toast(
                 trf(
                     "{} modèle(s) supprimé(s) · {} libérés",
-                    &[&n, &util::size(freed)],
+                    &[&n, &format::size(freed)],
                 ),
                 true,
             ),
             Some(e) => self.toast(
                 trf(
                     "{} libérés · {} modèle(s) laissé(s) — {}",
-                    &[&util::size(freed), &failed.len(), &e],
+                    &[&format::size(freed), &failed.len(), &e],
                 ),
                 false,
             ),
@@ -245,7 +245,7 @@ impl MargeApp {
     fn on_purged(&mut self, q: &crate::video::Quarantine, failed: &[marge::Error]) {
         match failed.first() {
             None => self.toast(
-                trf("{} libérés : originaux supprimés", &[&util::size(q.size)]),
+                trf("{} libérés : originaux supprimés", &[&format::size(q.size)]),
                 true,
             ),
             Some(e) => self.toast(
@@ -318,13 +318,13 @@ impl MargeApp {
     fn on_cleaned(&mut self, label: &str, failed: &[marge::Error], freed: u64) {
         match failed.first() {
             None => self.toast(
-                trf("{} vidé · {} libérés", &[&label, &util::size(freed)]),
+                trf("{} vidé · {} libérés", &[&label, &format::size(freed)]),
                 true,
             ),
             Some(err) => self.toast(
                 trf(
                     "{} : {} libérés, {} élément(s) en cours d'utilisation ou protégés — {}",
-                    &[&label, &util::size(freed), &failed.len(), &err],
+                    &[&label, &format::size(freed), &failed.len(), &err],
                 ),
                 false,
             ),

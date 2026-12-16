@@ -46,7 +46,7 @@ The library is grouped by role, one folder each:
 | `crash.rs`       | crash reports: `panic` hook, masking, prefilled GitHub issue                      |
 | `prefs.rs`       | preferences kept between launches (`settings.json`)                               |
 | `notices.rs`     | licence notices of the dependencies, embedded in the executable                  |
-| `util.rs`        | formatting of sizes, numbers, ages and dates; path canonicalisation               |
+| `format.rs`      | formatting of sizes, numbers, ages and dates; path canonicalisation               |
 | `error.rs`       | shared error type (`marge::Error`), messages in French                           |
 
 ## MCP server

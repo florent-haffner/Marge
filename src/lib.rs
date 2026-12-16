@@ -21,7 +21,7 @@
 //! - [`release`]: [`release::update`] looks for a newer release on GitHub,
 //!   [`release::selfupdate`] downloads, verifies and installs it in place;
 //! - [`i18n`] translates the interface (French source, English, Italian, German),
-//!   [`util`] formats sizes and dates;
+//!   [`format`] formats sizes and dates;
 //! - [`prefs`] keeps the user's preferences between launches, [`crash`] keeps
 //!   crash reports for the user to send, [`notices`] carries the licence notices
 //!   of the dependencies;
@@ -37,6 +37,7 @@ pub mod browsers;
 pub mod cleaning;
 pub mod crash;
 pub mod error;
+pub mod format;
 pub mod i18n;
 pub mod mcp;
 pub mod models;
@@ -45,7 +46,6 @@ pub mod prefs;
 pub mod release;
 pub mod safety;
 pub mod system;
-pub mod util;
 pub mod video;
 
 pub use error::{Error, Result};

@@ -4,6 +4,7 @@ use crate::i18n::{tr, trf};
 use egui::{Align, Layout, Margin, Sense, Ui};
 use egui_extras::{Column, TableBuilder, TableRow};
 
+use crate::format;
 use crate::fs;
 use crate::model::{Category, NodeId, Tree};
 use crate::ui::app::MargeApp;
@@ -12,7 +13,6 @@ use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::icons;
 use crate::ui::theme::{Palette, category_color, palette};
 use crate::ui::widgets::{caption, card, empty_state, icon_button, secondary_button};
-use crate::util;
 
 const ROW_HEIGHT: f32 = 30.0;
 
@@ -35,7 +35,7 @@ impl MargeApp {
         {
             return v.clone();
         }
-        let v = self.filter.apply(tree, self.focus, util::now());
+        let v = self.filter.apply(tree, self.focus, format::now());
         self.files_cache = Some((self.filter.clone(), self.focus, v.clone()));
         v
     }
@@ -127,7 +127,7 @@ fn filter_bar(ui: &mut Ui, filter: &mut FileFilter, focus_search: bool) {
 /// Why "trash them all" is not offered for these files, if it is not.
 pub(crate) fn bulk_trash_refusal(count: usize) -> Option<String> {
     (count > MAX_BULK_TRASH).then(|| {
-        trf("{} fichiers, c'est trop pour les vérifier : affinez les filtres (au plus {} à la fois).", &[&util::count(count as u64), &MAX_BULK_TRASH])
+        trf("{} fichiers, c'est trop pour les vérifier : affinez les filtres (au plus {} à la fois).", &[&format::count(count as u64), &MAX_BULK_TRASH])
     })
 }
 
@@ -151,9 +151,9 @@ fn summary(ui: &mut Ui, tree: &Tree, files: &[NodeId]) -> bool {
     let total: u64 = files.iter().map(|&id| tree.node(id).size).sum();
     let mut trash_all = false;
     ui.horizontal(|ui| {
-        let count = trf("{} fichiers", &[&util::count(files.len() as u64)]);
+        let count = trf("{} fichiers", &[&format::count(files.len() as u64)]);
         ui.label(text(count, 13.5, Weight::Semibold));
-        caption(ui, format!("· {}", util::size(total)));
+        caption(ui, format!("· {}", format::size(total)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if files.is_empty() {
                 return;
@@ -277,16 +277,16 @@ fn file_row(
             .on_hover_text(tree.display_path(id));
     });
     row.col(|ui| {
-        ui.label(text(util::size(n.size), 13.0, Weight::Semibold));
+        ui.label(text(format::size(n.size), 13.0, Weight::Semibold));
     });
     row.col(|ui| {
         ui.label(muted(n.category.label().into()));
     });
     row.col(|ui| {
-        ui.label(muted(util::date(n.mtime)));
+        ui.label(muted(format::date(n.mtime)));
     });
     row.col(|ui| {
-        ui.label(muted(util::date(n.atime)));
+        ui.label(muted(format::date(n.atime)));
     });
     let hovered = row.response().hovered();
     let mut action = None;

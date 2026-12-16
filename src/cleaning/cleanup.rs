@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn empties_content_but_keeps_root() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let root = dir.path().join("cache");
         fs::create_dir_all(root.join("a/b")).unwrap();
         fs::write(root.join("a/b/x"), vec![0u8; 1000]).unwrap();

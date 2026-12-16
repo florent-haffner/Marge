@@ -1,12 +1,12 @@
 //! The three windows of a batch: confirmation, report, emptying the originals.
 
+use crate::format;
 use crate::i18n::{tr, trf};
 use crate::ui::app::MargeApp;
 use crate::ui::app::jobs::Msg;
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{self, caption, primary_button, secondary_button};
-use crate::util;
 use crate::video::{self, Encoder, Queue};
 use egui::{Align, Layout};
 
@@ -28,7 +28,7 @@ impl MargeApp {
                 ph::FILM_STRIP,
                 p.accent,
                 &trf("Optimiser {} vidéo(s) ?", &[&n]),
-                &trf("Gain estimé : {} · encodage sur cet ordinateur", &[&util::size(gain)]),
+                &trf("Gain estimé : {} · encodage sur cet ordinateur", &[&format::size(gain)]),
             );
             ui.add_space(10.0);
             egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
@@ -36,14 +36,14 @@ impl MargeApp {
                     ui.horizontal(|ui| {
                         ui.checkbox(on, "");
                         ui.add(
-                            egui::Label::new(text(util::folder_name(path), 12.5, Weight::Regular))
+                            egui::Label::new(text(format::folder_name(path), 12.5, Weight::Regular))
                                 .truncate(),
                         )
                         .on_hover_text(path.display().to_string());
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             caption(
                                 ui,
-                                format!("{} → −{}", util::size(*size), util::size(*saving)),
+                                format!("{} → −{}", format::size(*size), format::size(*saving)),
                             );
                         });
                     });
@@ -128,7 +128,7 @@ impl MargeApp {
                         ui.add(egui::Label::new(text(name, 12.5, Weight::Regular)).truncate());
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             ui.label(
-                                text(format!("−{}", util::size(*saved)), 12.5, Weight::Semibold)
+                                text(format!("−{}", format::size(*saved)), 12.5, Weight::Semibold)
                                     .color(p.good),
                             );
                         });
@@ -148,7 +148,7 @@ impl MargeApp {
             if !r.done.is_empty() {
                 ui.label(
                     text(
-                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Marge proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &util::date(util::now() + video::KEEP_DAYS * 86_400)]),
+                        trf("{}  Les originaux sont dans « {} » jusqu'au {} : vérifiez les vidéos dans Plex, Marge proposera ensuite de libérer la place.", &[&ph::ARCHIVE, &kept.display(), &format::date(format::now() + video::KEEP_DAYS * 86_400)]),
                         12.5,
                         Weight::Regular,
                     )
@@ -195,16 +195,19 @@ impl MargeApp {
             color: p.danger,
             title: trf(
                 "Supprimer définitivement {} original(aux) ?",
-                &[&util::count(q.files)],
+                &[&format::count(q.files)],
             ),
-            subtitle: trf("{} libérés · sans retour possible", &[&util::size(q.size)]),
+            subtitle: trf(
+                "{} libérés · sans retour possible",
+                &[&format::size(q.size)],
+            ),
             action: tr("Supprimer définitivement"),
             enabled: true,
         };
         let choice = widgets::confirm(ctx, &spec, |ui| {
             ui.label(
                 text(
-                    trf("{}  Les vidéos de « {} » ont été remplacées par leur version optimisée le {}. Un partage réseau n'a pas de corbeille : ces originaux seront effacés pour de bon.", &[&ph::WARNING, &q.path.display(), &util::date(q.since)]),
+                    trf("{}  Les vidéos de « {} » ont été remplacées par leur version optimisée le {}. Un partage réseau n'a pas de corbeille : ces originaux seront effacés pour de bon.", &[&ph::WARNING, &q.path.display(), &format::date(q.since)]),
                     12.5,
                     Weight::Regular,
                 )

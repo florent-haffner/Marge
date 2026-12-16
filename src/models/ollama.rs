@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn shared_blobs_are_counted_once() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let root = dir.path();
         blob(root, "sha256:aa", &[0u8; 4096]);
         blob(root, "sha256:bb", &[0u8; 8192]);

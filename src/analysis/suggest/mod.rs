@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn detects_common_cases() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let r = dir.path();
         fs::create_dir_all(r.join("proj/node_modules/lib")).unwrap();
         fs::write(r.join("proj/package.json"), "{}").unwrap();
@@ -225,7 +225,7 @@ mod tests {
 
         let tree = scan(r, &ScanOptions::default(), Arc::default()).unwrap();
         let cfg = Config {
-            now: crate::util::now(),
+            now: crate::format::now(),
             probe_videos: false,
             hash_duplicates: true,
         };
@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn small_files_and_hidden_folders_are_never_proposed() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let r = dir.path();
         // Old temporary files: one tiny, one inside a hidden app folder.
         fs::write(r.join("petit.tmp"), b"lock").unwrap();
@@ -259,7 +259,7 @@ mod tests {
 
         let tree = scan(r, &ScanOptions::default(), Arc::default()).unwrap();
         let cfg = Config {
-            now: crate::util::now(),
+            now: crate::format::now(),
             probe_videos: false,
             hash_duplicates: true,
         };
@@ -279,7 +279,7 @@ mod tests {
     /// scanned and offered, while other hidden folders are left out.
     #[test]
     fn hidden_skipped_but_regenerable_caches_kept() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let r = dir.path();
         fs::create_dir_all(r.join("projet/.venv/lib")).unwrap();
         fs::write(r.join("projet/.venv/lib/big.so"), vec![2u8; 60 << 20]).unwrap();
@@ -297,7 +297,7 @@ mod tests {
         );
         assert!(tree.find(&r.join("projet/.venv")).is_some(), "cache kept");
         let cfg = Config {
-            now: crate::util::now(),
+            now: crate::format::now(),
             probe_videos: false,
             hash_duplicates: false,
         };
@@ -313,7 +313,7 @@ mod tests {
     /// files must get the same suggestions as anywhere else.
     #[test]
     fn shares_mounted_under_run_get_suggestions() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let r = dir.path();
         let data: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
         fs::write(r.join("a.bin"), &data).unwrap();
@@ -325,7 +325,7 @@ mod tests {
         // Same files, as seen through the share (paths only, never touched).
         tree.root_path = "/run/user/1000/gvfs/smb-share:server=nas,share=films".into();
         let cfg = Config {
-            now: crate::util::now(),
+            now: crate::format::now(),
             probe_videos: false,
             hash_duplicates: false,
         };

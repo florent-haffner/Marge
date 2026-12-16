@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn firefox_history_only_in_a_profile() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let h = dir.path();
         let roots =
             crate::browsers::tabs::session::roots(crate::browsers::tabs::Browser::Firefox, h);

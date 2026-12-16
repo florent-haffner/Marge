@@ -70,7 +70,7 @@ pub fn duration(secs: f32) -> String {
 
 /// Throughput as the user thinks of it: gigabytes of video per hour.
 pub fn per_hour(bytes_per_sec: f32) -> String {
-    format!("{}/h", crate::util::size((bytes_per_sec * 3600.0) as u64))
+    format!("{}/h", crate::format::size((bytes_per_sec * 3600.0) as u64))
 }
 
 #[cfg(test)]

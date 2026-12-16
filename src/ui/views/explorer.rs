@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Margin, Rect, Response, Ui, pos2, vec2};
 
+use crate::format;
 use crate::fs;
 use crate::model::{Category, NodeId, ROOT, Tree};
 use crate::ui::app::MargeApp;
@@ -16,7 +17,6 @@ use crate::ui::theme::{Palette, category_color, palette};
 use crate::ui::widgets::{
     self, TreemapEvent, caption, card, icon_button, legend, list_row, secondary_button,
 };
-use crate::util;
 
 const ROW_HEIGHT: f32 = 26.0;
 /// Children listed per folder in the tree (the treemap shows the rest).
@@ -65,7 +65,7 @@ pub(crate) fn visible_rows(tree: &Tree, expanded: &HashSet<NodeId>) -> Vec<(Node
 /// Name shown for a node: the scanned folder's own name for the root.
 pub(crate) fn node_title(tree: &Tree, id: NodeId) -> String {
     if id == ROOT {
-        util::folder_name(&tree.root_path)
+        format::folder_name(&tree.root_path)
     } else {
         tree.node(id).name.to_string()
     }
@@ -204,7 +204,7 @@ fn tree_row(ui: &mut Ui, tree: &Tree, row: &TreeRow) -> Option<Action> {
     painter.text(
         pos2(rect.right() - 6.0, y),
         Align2::RIGHT_CENTER,
-        util::size(n.size),
+        format::size(n.size),
         font(12.0, Weight::Regular),
         p.muted,
     );
@@ -341,9 +341,9 @@ fn header(ui: &mut Ui, tree: &Tree, focus: NodeId) -> Option<Action> {
             let summary = trf(
                 "{} · {} fichiers · {} dossiers",
                 &[
-                    &util::size(n.size),
-                    &util::count(n.files),
-                    &util::count(n.dirs),
+                    &format::size(n.size),
+                    &format::count(n.files),
+                    &format::count(n.dirs),
                 ],
             );
             caption(ui, summary).on_hover_text(tree.path(focus).display().to_string());
@@ -381,9 +381,9 @@ fn selection_bar(ui: &mut Ui, tree: &Tree, sel: NodeId) -> Option<Action> {
                         trf(
                             "{} · modifié le {} · ouvert le {}",
                             &[
-                                &util::size(n.size),
-                                &util::date(n.mtime),
-                                &util::date(n.atime),
+                                &format::size(n.size),
+                                &format::date(n.mtime),
+                                &format::date(n.atime),
                             ],
                         ),
                     );

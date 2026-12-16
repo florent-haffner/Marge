@@ -46,7 +46,7 @@ mod tests {
 
     #[test]
     fn reports_the_volume_of_a_folder() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let s = space(dir.path()).unwrap();
         assert!(s.total > 0);
         assert!(s.available <= s.total);
@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn missing_path_has_no_space() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         assert_eq!(space(&dir.path().join("n-existe-pas")), None);
     }
 

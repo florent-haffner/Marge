@@ -6,6 +6,7 @@ use crate::i18n::{tr, trf};
 use egui::{Align, Layout, Margin, Ui, vec2};
 
 use crate::cleanup::Group;
+use crate::format;
 use crate::places;
 use crate::ui::app::{MargeApp, View};
 use crate::ui::fonts::{Weight, icon as ph, text};
@@ -13,7 +14,6 @@ use crate::ui::theme::palette;
 use crate::ui::widgets::{
     self, caption, card, chip, disk_ring, icon_badge, primary_button, secondary_button,
 };
-use crate::util;
 
 use super::smart::{Banner, proposed, wording};
 
@@ -65,7 +65,7 @@ impl MargeApp {
         {
             out.push(Advice {
                 glyph: ph::TRASH,
-                title: trf("La corbeille occupe {}", &[&util::size(trash.size)]),
+                title: trf("La corbeille occupe {}", &[&format::size(trash.size)]),
                 body: tr("Les fichiers de la corbeille prennent toujours de la place tant qu'elle n'est pas vidée.").into(),
                 button: tr("Vider…"),
                 action: AdviceAction::EmptyTrash,
@@ -88,7 +88,7 @@ impl MargeApp {
         if kept > 0 {
             out.push(Advice {
                 glyph: ph::FILM_STRIP,
-                title: trf("{} d'originaux de vidéos gardés de côté", &[&util::size(kept)]),
+                title: trf("{} d'originaux de vidéos gardés de côté", &[&format::size(kept)]),
                 body: tr("Les vidéos optimisées les ont remplacés. Une fois vérifiées, les originaux peuvent partir.").into(),
                 button: tr("Voir…"),
                 action: AdviceAction::PurgeOriginals,
@@ -194,7 +194,7 @@ impl MargeApp {
                     for (group, size) in groups {
                         chip(
                             ui,
-                            &format!("{} · {}", group.label(), util::size(*size)),
+                            &format!("{} · {}", group.label(), format::size(*size)),
                             p.accent,
                         );
                     }
@@ -208,7 +208,7 @@ impl MargeApp {
                 if let Banner::Found { total, .. } = &banner
                     && primary_button(
                         ui,
-                        &trf("{}  Nettoyer {}…", &[&ph::BROOM, &util::size(*total)]),
+                        &trf("{}  Nettoyer {}…", &[&ph::BROOM, &format::size(*total)]),
                     )
                     .clicked()
                 {
@@ -290,8 +290,8 @@ fn freeable_figure(ui: &mut Ui, banner: &Banner) {
         caption(ui, tr("LIBÉRABLE SANS RISQUE"));
         ui.add_space(4.0);
         let big = match banner {
-            Banner::Found { total, .. } => util::size(*total),
-            Banner::Done { freed, .. } => util::size(*freed),
+            Banner::Found { total, .. } => format::size(*total),
+            Banner::Done { freed, .. } => format::size(*freed),
             Banner::Clean | Banner::Searching | Banner::Cleaning => "…".to_owned(),
         };
         ui.label(text(big, 46.0, Weight::Bold).color(p.text));
@@ -350,10 +350,10 @@ fn disk_card(ui: &mut Ui, space: Option<crate::volume::Space>, freeable: u64) {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.add_space(14.0);
                 caption(ui, tr("ESPACE DISQUE"));
-                ui.label(text(util::size(space.available), 40.0, Weight::Bold).color(p.text));
+                ui.label(text(format::size(space.available), 40.0, Weight::Bold).color(p.text));
                 ui.label(
                     text(
-                        trf("libres sur {}", &[&util::size(space.total)]),
+                        trf("libres sur {}", &[&format::size(space.total)]),
                         14.0,
                         Weight::Regular,
                     )
@@ -365,7 +365,7 @@ fn disk_card(ui: &mut Ui, space: Option<crate::volume::Space>, freeable: u64) {
                         let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), egui::Sense::hover());
                         ui.painter().circle_filled(r.center(), 4.0, color);
                         ui.label(text(label, 12.5, Weight::Regular).color(p.muted));
-                        ui.label(text(util::size(value), 12.5, Weight::Semibold).color(p.text));
+                        ui.label(text(format::size(value), 12.5, Weight::Semibold).color(p.text));
                     });
                 };
                 row(

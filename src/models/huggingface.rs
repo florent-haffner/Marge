@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn measures_each_repository() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let hub = dir.path();
         let repo = hub.join("models--unsloth--Qwen3-8B-GGUF");
         fs::create_dir_all(repo.join("blobs")).unwrap();

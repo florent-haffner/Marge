@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn profiles_are_read_from_local_state() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let root = dir.path();
         std::fs::write(
             root.join("Local State"),

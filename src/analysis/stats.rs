@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn figures_add_up() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let r = dir.path();
         fs::create_dir_all(r.join("photos")).unwrap();
         let files = [
@@ -227,7 +227,7 @@ mod tests {
                 .unwrap();
         }
         let tree = scan(r, &ScanOptions::default(), Default::default()).unwrap();
-        let s = Stats::compute(&tree, ROOT, crate::util::now());
+        let s = Stats::compute(&tree, ROOT, crate::format::now());
         assert_eq!(s.files, 4);
         let sum = |v: &[Bucket]| {
             v.iter()
@@ -251,7 +251,7 @@ mod tests {
         let photos = Stats::compute(
             &tree,
             tree.find(&r.join("photos")).unwrap(),
-            crate::util::now(),
+            crate::format::now(),
         );
         assert_eq!(photos.files, 2);
         assert_eq!(photos.by_category.len(), 1);

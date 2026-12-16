@@ -7,6 +7,7 @@ use crate::i18n::{tr, trf};
 use egui::{Align, Align2, CornerRadius, Layout, Rect, Sense, Stroke, StrokeKind, Ui, vec2};
 
 use crate::cleanup::{Group, Target};
+use crate::format;
 use crate::privacy::{Item, Kind};
 use crate::tabs::Browser;
 use crate::ui::app::MargeApp;
@@ -17,7 +18,6 @@ use crate::ui::theme::palette;
 use crate::ui::widgets::{
     self, Choice, Confirm, badge_heading, caption, card, primary_button, secondary_button,
 };
-use crate::util;
 
 /// One line of the card: a browser, its cache target and its other data.
 pub(crate) struct Row<'a> {
@@ -111,7 +111,7 @@ fn toggle_pill(ui: &mut Ui, label: &str, size: u64, on: bool, risky: bool) -> bo
     // Firefox's history frees nothing: its database also holds the bookmarks.
     let caption = match size {
         0 => label.to_owned(),
-        _ => format!("{label} · {}", util::size(size)),
+        _ => format!("{label} · {}", format::size(size)),
     };
     let galley = ui
         .painter()
@@ -326,7 +326,7 @@ impl MargeApp {
                     let can = !self.privacy_busy
                         && (!plan.items.is_empty() || !plan.caches.is_empty())
                         && selected_open.is_empty();
-                    let label = trf("{}  Nettoyer · {}", &[&ph::BROOM, &util::size(size)]);
+                    let label = trf("{}  Nettoyer · {}", &[&ph::BROOM, &format::size(size)]);
                     let button = ui.add_enabled_ui(can, |ui| primary_button(ui, &label));
                     if button.inner.clicked() {
                         go = true;
@@ -360,7 +360,7 @@ impl MargeApp {
             color: p.accent,
             title: trf(
                 "Nettoyer les navigateurs · {} ?",
-                &[&util::size(plan.size())],
+                &[&format::size(plan.size())],
             ),
             subtitle: tr("Suppression définitive. Les navigateurs doivent rester fermés.").into(),
             action: tr("Nettoyer"),
@@ -383,7 +383,7 @@ impl MargeApp {
                     ui.label(text(icons::cleanup(c.id), 15.0, Weight::Regular).color(p.accent));
                     ui.label(text(trf("{} — cache", &[&c.label]), 13.0, Weight::Medium));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(text(util::size(c.size), 13.0, Weight::Semibold));
+                        ui.label(text(format::size(c.size), 13.0, Weight::Semibold));
                     });
                 });
             }
@@ -412,7 +412,7 @@ impl MargeApp {
                     });
                     if i.size > 0 {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(text(util::size(i.size), 13.0, Weight::Semibold));
+                            ui.label(text(format::size(i.size), 13.0, Weight::Semibold));
                         });
                     }
                 });

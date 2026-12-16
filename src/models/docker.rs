@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn reads_models_json_and_counts_shared_files_once() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         let root = dir.path();
         fs::create_dir_all(root.join("blobs/sha256")).unwrap();
         let mut gguf = b"GGUF".to_vec();
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn no_store_no_models() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         assert!(discover(dir.path()).is_empty());
     }
 }

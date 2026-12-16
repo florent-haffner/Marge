@@ -160,7 +160,7 @@ fn trash_asks_for_confirmation_and_cancel_keeps_the_file() {
         .state()
         .tree
         .as_ref()
-        .and_then(|t| t.find(&marge::util::canonical(&film).expect("path")));
+        .and_then(|t| t.find(&marge::format::canonical(&film).expect("path")));
     let id = id.expect("film in tree");
     h.state_mut().ask_trash(vec![id], "« film.mkv »");
     h.run_steps(3);
@@ -184,7 +184,7 @@ fn a_file_modified_since_the_scan_stays_in_place() {
         .state()
         .tree
         .as_ref()
-        .and_then(|t| t.find(&marge::util::canonical(&film).expect("path")))
+        .and_then(|t| t.find(&marge::format::canonical(&film).expect("path")))
         .expect("film in tree");
 
     // Modified after the scan (another time than the scanned one).
@@ -281,7 +281,7 @@ fn trashing_several_files_needs_the_list_checked() {
     let ids: Vec<_> = [&film, &notes]
         .iter()
         .filter_map(|p| {
-            let p = marge::util::canonical(p).ok()?;
+            let p = marge::format::canonical(p).ok()?;
             h.state().tree.as_ref()?.find(&p)
         })
         .collect();
@@ -575,7 +575,7 @@ fn video_batch_is_confirmed_then_followed() {
     });
     h.state_mut().quarantines = vec![Quarantine {
         path: dir.path().join(QUARANTINE),
-        since: marge::util::now() - 40 * 86_400,
+        since: marge::format::now() - 40 * 86_400,
         size: 3 << 30,
         files: 4,
     }];

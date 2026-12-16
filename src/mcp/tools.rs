@@ -12,9 +12,9 @@ use crate::analysis::scan::{Progress, scan};
 use crate::analysis::stats::Stats;
 use crate::analysis::suggest;
 use crate::cleaning::cleanup;
+use crate::format;
 use crate::models::{self, Removal};
 use crate::system::{places, volume};
-use crate::util;
 
 /// Most items any list returns.
 const MAX_LIMIT: u64 = 100;
@@ -133,7 +133,7 @@ fn folder(args: &Value) -> Result<(PathBuf, usize), String> {
 
 /// Size in bytes and as people read it.
 fn size(bytes: u64) -> Value {
-    json!({ "bytes": bytes, "human": util::size(bytes) })
+    json!({ "bytes": bytes, "human": format::size(bytes) })
 }
 
 fn day(ts: i64) -> Value {
@@ -193,7 +193,7 @@ fn entry(tree: &Tree, id: NodeId) -> Value {
 
 fn analyze_folder(path: &Path, limit: usize) -> Result<Value, String> {
     let tree = scan_folder(path)?;
-    let stats = Stats::compute(&tree, ROOT, util::now());
+    let stats = Stats::compute(&tree, ROOT, format::now());
     let mut files = tree.files_under(ROOT);
     files.sort_by_key(|&id| std::cmp::Reverse(tree.node(id).size));
     files.truncate(limit);
@@ -215,7 +215,7 @@ fn analyze_folder(path: &Path, limit: usize) -> Result<Value, String> {
 fn suggestions(path: &Path, limit: usize) -> Result<Value, String> {
     let tree = scan_folder(path)?;
     let cfg = suggest::Config {
-        now: util::now(),
+        now: format::now(),
         // Probing every video with ffprobe is slow: the extension is enough here.
         probe_videos: false,
         hash_duplicates: true,

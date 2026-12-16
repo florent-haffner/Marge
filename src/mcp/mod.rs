@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn analyze_folder_reports_a_folder() {
-        let dir = crate::util::test_dir();
+        let dir = crate::format::test_dir();
         std::fs::create_dir_all(dir.path().join("a")).unwrap();
         std::fs::write(dir.path().join("a/big.bin"), vec![0u8; 50_000]).unwrap();
         std::fs::write(dir.path().join("small.txt"), b"hello").unwrap();

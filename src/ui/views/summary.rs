@@ -6,6 +6,7 @@ use crate::i18n::{tr, trf};
 use egui::{Align, Color32, Layout, Ui, vec2};
 
 use super::{Nav, ellipsize};
+use crate::format;
 use crate::model::{Category, ROOT, Tree};
 use crate::stats::{Bucket, DAY, Stats};
 use crate::suggest::Suggestion;
@@ -18,7 +19,6 @@ use crate::ui::widgets::{
     BarRow, ValueRow, bar_list, caption, card, donut, grid, section_title, skeleton, stat_card,
     value_row, volume_card,
 };
-use crate::util;
 
 /// Minimum idle days of each age bucket (see `stats::AGE_BUCKETS`).
 const AGE_FILTER_DAYS: [u32; 6] = [0, 30, 182, 365, 730, 1825];
@@ -44,21 +44,21 @@ pub(crate) fn key_figures(stats: &Stats, recoverable: Option<u64>, p: &Palette) 
         Figure {
             glyph: ph::HARD_DRIVES,
             label: tr("Taille totale"),
-            value: util::size(stats.total_size),
-            hint: trf("{} dossiers", &[&util::count(stats.dirs)]),
+            value: format::size(stats.total_size),
+            hint: trf("{} dossiers", &[&format::count(stats.dirs)]),
             color: p.accent,
         },
         Figure {
             glyph: ph::FILES,
             label: tr("Fichiers"),
-            value: util::count(stats.files),
-            hint: trf("{} en moyenne", &[&util::size(average)]),
+            value: format::count(stats.files),
+            hint: trf("{} en moyenne", &[&format::size(average)]),
             color: series_color(1),
         },
         Figure {
             glyph: ph::CLOCK,
             label: tr("Âge médian"),
-            value: util::age(stats.median_age_days * DAY),
+            value: format::age(stats.median_age_days * DAY),
             hint: tr("pondéré par la taille").into(),
             color: series_color(3),
         },
@@ -76,7 +76,7 @@ pub(crate) fn key_figures(stats: &Stats, recoverable: Option<u64>, p: &Palette) 
         Figure {
             glyph: ph::SPARKLE,
             label: tr("Récupérable"),
-            value: recoverable.map_or_else(|| "…".into(), util::size),
+            value: recoverable.map_or_else(|| "…".into(), format::size),
             hint: tr("selon les suggestions").into(),
             color: p.good,
         },
@@ -106,7 +106,7 @@ fn bucket_rows(buckets: &[Bucket], color: impl Fn(usize) -> Color32) -> Vec<BarR
         .map(|(i, b)| BarRow {
             label: crate::stats::bucket_label(b.label).into(),
             value: b.size,
-            caption: format!("{} · {}", util::size(b.size), util::count(b.count)),
+            caption: format!("{} · {}", format::size(b.size), format::count(b.count)),
             color: color(i),
         })
         .collect()
@@ -184,7 +184,7 @@ fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
                 .map(|(cat, s, _)| (cat.label().to_owned(), *s, category_color(*cat)))
                 .collect();
             ui.allocate_ui(vec2(190.0, 210.0), |ui| {
-                donut(ui, &slices, &util::size(stats.total_size), tr("au total"));
+                donut(ui, &slices, &format::size(stats.total_size), tr("au total"));
             });
             ui.add_space(8.0);
             ui.vertical(|ui| {
@@ -196,7 +196,7 @@ fn types_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
                         glyph: icons::category(*cat),
                         glyph_color: p.muted,
                         label: cat.label(),
-                        value: format!("{}  ·  {}", util::size(*size), util::count(*count)),
+                        value: format!("{}  ·  {}", format::size(*size), format::count(*count)),
                         value_color: p.muted,
                         value_weight: Weight::Regular,
                     };
@@ -233,9 +233,9 @@ fn age_card(ui: &mut Ui, stats: &Stats, tree: &Tree, p: &Palette) -> Option<Nav>
                     "Plus ancien : {} ({}) · plus récent : {} ({})",
                     &[
                         &ellipsize(&tree.node(o).name, 28),
-                        &util::date(tree.node(o).mtime),
+                        &format::date(tree.node(o).mtime),
                         &ellipsize(&tree.node(n).name, 28),
-                        &util::date(tree.node(n).mtime),
+                        &format::date(tree.node(n).mtime),
                     ],
                 ),
             );
@@ -268,7 +268,7 @@ fn extensions_card(ui: &mut Ui, stats: &Stats) -> Option<Nav> {
             .map(|(ext, s, n)| BarRow {
                 label: format!(".{ext}"),
                 value: *s,
-                caption: format!("{} · {}", util::size(*s), util::count(*n)),
+                caption: format!("{} · {}", format::size(*s), format::count(*n)),
                 color: category_color(Category::from_extension(Some(ext))),
             })
             .collect();
@@ -297,7 +297,7 @@ fn folders_card(ui: &mut Ui, stats: &Stats, tree: &Tree) -> Option<Nav> {
                 BarRow {
                     label: ellipsize(&n.name, 18),
                     value: n.size,
-                    caption: format!("{} · {}", util::size(n.size), ellipsize(&parent, 16)),
+                    caption: format!("{} · {}", format::size(n.size), ellipsize(&parent, 16)),
                     color: series_color(i),
                 }
             })
@@ -353,7 +353,7 @@ fn suggestions_card(ui: &mut Ui, suggestions: Option<&[Suggestion]>, p: &Palette
                 glyph: icons::suggestion(s.kind),
                 glyph_color: color,
                 label: &s.title,
-                value: util::size(s.savings),
+                value: format::size(s.savings),
                 value_color: color,
                 value_weight: Weight::Semibold,
             };

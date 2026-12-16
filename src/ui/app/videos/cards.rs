@@ -2,13 +2,13 @@
 //! originals kept aside.
 
 use super::{BannerAction, Batch};
+use crate::format;
 use crate::i18n::{tr, trf};
 use crate::ui::fonts::{Weight, icon as ph, text};
 use crate::ui::theme::palette;
 use crate::ui::widgets::{
     self, badge_heading, caption, card, icon_badge, primary_button, secondary_button,
 };
-use crate::util;
 use crate::video::{self, Quarantine, Queue};
 use egui::{Align, Layout, Ui};
 
@@ -127,7 +127,7 @@ fn batch_figures(b: &Batch) -> [(&'static str, String, String); 4] {
         ),
         (
             tr("Gagné"),
-            util::size(b.saved),
+            format::size(b.saved),
             trf("{} vidéo(s) remplacée(s)", &[&b.done.len()]),
         ),
         (
@@ -184,7 +184,7 @@ pub(super) fn quarantine_card(ui: &mut Ui, q: &Quarantine, now: i64) -> Option<B
                 ui.spacing_mut().item_spacing.y = 1.0;
                 let days = (now - q.since).max(0) / 86_400;
                 ui.label(text(
-                    trf("Originaux remplacés : {} ({} fichier(s), depuis {} jour(s))", &[&util::size(q.size), &util::count(q.files), &days]),
+                    trf("Originaux remplacés : {} ({} fichier(s), depuis {} jour(s))", &[&format::size(q.size), &format::count(q.files), &days]),
                     15.0,
                     Weight::Semibold,
                 ));
@@ -193,7 +193,7 @@ pub(super) fn quarantine_card(ui: &mut Ui, q: &Quarantine, now: i64) -> Option<B
                     if due {
                         trf("Les {} jours sont passés : vérifiez les vidéos optimisées dans Plex, puis libérez la place. {}", &[&video::KEEP_DAYS, &q.path.display()])
                     } else {
-                        trf("Gardés le temps de vérifier les vidéos optimisées ; vidage proposé le {}. {}", &[&util::date(q.since + video::KEEP_DAYS * 86_400), &q.path.display()])
+                        trf("Gardés le temps de vérifier les vidéos optimisées ; vidage proposé le {}. {}", &[&format::date(q.since + video::KEEP_DAYS * 86_400), &q.path.display()])
                     },
                 );
             });

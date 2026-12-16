@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use egui::{Align, CornerRadius, Layout, Margin, Sense, Ui, vec2};
 
+use crate::format;
 use crate::fs;
 use crate::model::{NodeId, Tree};
 use crate::suggest::{Action, Item, Kind, Severity, Suggestion};
@@ -16,7 +17,6 @@ use crate::ui::widgets::{
     caption, card, chip, danger_button, empty_state, icon_badge, icon_button, primary_button,
     secondary_button, skeleton, title_bar, total_figure,
 };
-use crate::util;
 
 /// Items listed per card (the selection and the script include all of them).
 const MAX_ITEMS: usize = 300;
@@ -227,7 +227,7 @@ fn card_head(ui: &mut Ui, s: &Suggestion, index: usize, open: bool, p: &Palette)
             });
             caption(
                 ui,
-                trf("{} élément(s)", &[&util::count(s.items.len() as u64)]),
+                trf("{} élément(s)", &[&format::count(s.items.len() as u64)]),
             );
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -247,7 +247,7 @@ fn card_head(ui: &mut Ui, s: &Suggestion, index: usize, open: bool, p: &Palette)
                 font(14.0, Weight::Regular),
                 p.muted,
             );
-            ui.label(text(util::size(s.savings), 18.0, Weight::Bold).color(sev));
+            ui.label(text(format::size(s.savings), 18.0, Weight::Bold).color(sev));
         });
     });
     let resp = head.response.interact(Sense::click());
@@ -353,7 +353,7 @@ fn item_row(
         ui.painter().text(
             r.right_center(),
             egui::Align2::RIGHT_CENTER,
-            util::size(item.savings),
+            format::size(item.savings),
             font(12.5, Weight::Semibold),
             p.good,
         );

@@ -23,6 +23,7 @@ use super::theme;
 use crate::apps::{App, Leftover};
 use crate::autoclean;
 use crate::cleanup::Target;
+use crate::format;
 use crate::model::{NodeId, ROOT, Tree};
 use crate::places::{self, Place};
 use crate::prefs::ThemeChoice;
@@ -33,7 +34,6 @@ use crate::tabs::{Browser, Tab};
 use crate::ui::file_filter::FileFilter;
 use crate::ui::plans::{BrowserPicks, ModelPlan, PrivacyPlan, SmartPlan};
 use crate::update::Release;
-use crate::util;
 use crate::volume::{self, Space};
 pub(crate) use dialogs::shortcuts as shortcut_list;
 use egui::ThemePreference;
@@ -370,7 +370,7 @@ impl MargeApp {
     pub fn stats(&mut self) -> Option<&Stats> {
         let tree = self.tree.as_ref()?;
         if self.stats.as_ref().is_none_or(|s| s.focus != self.focus) {
-            self.stats = Some(Stats::compute(tree, self.focus, util::now()));
+            self.stats = Some(Stats::compute(tree, self.focus, format::now()));
         }
         self.stats.as_ref()
     }

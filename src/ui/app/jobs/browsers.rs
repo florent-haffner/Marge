@@ -2,10 +2,10 @@
 
 use super::Msg;
 use crate::cleanup::{self, Target};
+use crate::format;
 use crate::i18n::tr;
 use crate::tabs::{self, Browser, Tab};
 use crate::ui::app::MargeApp;
-use crate::util;
 
 impl MargeApp {
     /// Measures browser history, cookies and sessions.
@@ -95,7 +95,7 @@ impl MargeApp {
             let n = list.len();
             let result = tabs::save_dir()
                 .ok_or(marge::Error::NoHome)
-                .and_then(|dir| tabs::save_and_close(b, list, &dir, &util::stamp(util::now())))
+                .and_then(|dir| tabs::save_and_close(b, list, &dir, &format::stamp(format::now())))
                 .map(|path| (n, path));
             mb.send(Msg::TabsClosed(b, result));
         });
